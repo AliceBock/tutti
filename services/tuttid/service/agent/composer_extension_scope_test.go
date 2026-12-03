@@ -83,6 +83,12 @@ func TestComposerLiveModelScopeIgnoresSelectedModel(t *testing.T) {
 	if got := newComposerLiveModelScopeForInput(input, settings).key(); got != initialKey {
 		t.Fatalf("model selection changed discovery scope key = %q, want %q", got, initialKey)
 	}
+	disabled := false
+	settings.BrowserUse = &disabled
+	settings.ComputerUse = &disabled
+	if got := newComposerLiveModelScopeForInput(input, settings).key(); got != initialKey {
+		t.Fatalf("disabled browser/computer toggle changed discovery scope key = %q, want %q", got, initialKey)
+	}
 }
 
 func TestComposerRuntimeContextSelectsNewestExactLiveSession(t *testing.T) {

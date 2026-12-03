@@ -143,6 +143,69 @@ func validateExtensionModelDefault(service *Service, model string) error {
 	)
 }
 
+func TestValidateAgentComposerDefaultsPatchUsesObservedExtensionReasoningOptions(t *testing.T) {
+	ctx := context.Background()
+	runtime, service := newExtensionComposerValidationService(t)
+	service.ExtensionComposerProfiles = extensionComposerProfileResolverStub{
+		profile: ExtensionComposerProfile{
+			ModelConfigOptionID:     "model",
+			ReasoningConfigOptionID: "thought_level",
+		},
+	}
+	cwd := resolvedComposerValidationCwd(t, service, t.TempDir())
+	runtime.startHook = func(input RuntimeStartInput, session ProviderRuntimeSession) ProviderRuntimeSession {
+		if input.Visible == nil || *input.Visible {
+			return session
+		}
+		session.RuntimeContext = map[string]any{
+			"configOptions": []any{
+				map[string]any{
+					"id":           "model",
+					"currentValue": "gemini-4-neon",
+					"options":      []any{map[string]any{"value": "gemini-4-neon", "name": "Gemini 4 Neon"}},
+				},
+				map[string]any{
+					"id":           "reasoning_effort",
+					"runtimeId":    "thought_level",
+					"currentValue": "medium",
+					"options": []any{
+						map[string]any{"value": "low", "name": "Low"},
+						map[string]any{"value": "medium", "name": "Medium"},
+						map[string]any{"value": "high", "name": "High"},
+					},
+				},
+			},
+		}
+		return session
+	}
+
+	options, err := service.GetComposerOptions(ctx, ComposerOptionsInput{
+		AgentTargetID: extensionComposerValidationTargetID,
+		Provider:      "acp:gemini",
+		WorkspaceID:   "workspace-a",
+		Cwd:           cwd,
+		Settings:      ComposerSettings{ReasoningEffort: "high"},
+	})
+	if err != nil {
+		t.Fatalf("GetComposerOptions() error = %v", err)
+	}
+	if !options.ReasoningConfig.Configurable || options.EffectiveSettings.ReasoningEffort != "high" {
+		t.Fatalf("reasoning config = %#v, effective = %#v, want requested high honored", options.ReasoningConfig, options.EffectiveSettings)
+	}
+	high := "high"
+	if err := service.ValidateAgentComposerDefaultsPatch(ctx, extensionComposerValidationTargetID, preferencesbiz.AgentComposerDefaultsPatch{
+		preferencesbiz.AgentComposerDefaultsFieldReasoningEffort: &high,
+	}); err != nil {
+		t.Fatalf("ValidateAgentComposerDefaultsPatch(high) error = %v", err)
+	}
+	ultra := "ultra"
+	if err := service.ValidateAgentComposerDefaultsPatch(ctx, extensionComposerValidationTargetID, preferencesbiz.AgentComposerDefaultsPatch{
+		preferencesbiz.AgentComposerDefaultsFieldReasoningEffort: &ultra,
+	}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("ValidateAgentComposerDefaultsPatch(ultra) error = %v, want ErrInvalidArgument", err)
+	}
+}
+
 func composerValidationConfigHasValue(config ComposerConfigOption, value string) bool {
 	for _, option := range config.Options {
 		if option.Value == value {

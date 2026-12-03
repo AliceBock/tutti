@@ -150,7 +150,7 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 		}
 	}
 	supported := acpConfigOptionIDs(startResult)
-	modelsAPI := acpModelsResultPresent(startResult)
+	modelsAPI := acpModelsResultPresent(startResult) && !supported["model"]
 	if len(supported) == 0 && !modelsAPI {
 		a.logStandardACPStartupDiagnostics("config_options.skipped", map[string]any{
 			"room_id":             session.RoomID,
@@ -786,13 +786,23 @@ func sessionSettingsWithDeclaredACPConfig(
 ) *SessionSettings {
 	settings := normalizeSessionSettings(base, provider, defaultPermissionModeID)
 	hasSettings := base != nil
-	if model := asString(config[strings.TrimSpace(modelConfigOptionID)]); model != "" {
-		settings.Model = model
-		hasSettings = true
+	if modelID := strings.TrimSpace(modelConfigOptionID); modelID != "" {
+		if model := firstNonEmpty(
+			asString(config[modelID]),
+			asString(config[canonicalACPConfigOptionID(modelID)]),
+		); model != "" {
+			settings.Model = model
+			hasSettings = true
+		}
 	}
-	if reasoning := asString(config[strings.TrimSpace(reasoningConfigOptionID)]); reasoning != "" {
-		settings.ReasoningEffort = reasoning
-		hasSettings = true
+	if reasoningID := strings.TrimSpace(reasoningConfigOptionID); reasoningID != "" {
+		if reasoning := firstNonEmpty(
+			asString(config[reasoningID]),
+			asString(config[canonicalACPConfigOptionID(reasoningID)]),
+		); reasoning != "" {
+			settings.ReasoningEffort = reasoning
+			hasSettings = true
+		}
 	}
 	if !hasSettings {
 		return nil

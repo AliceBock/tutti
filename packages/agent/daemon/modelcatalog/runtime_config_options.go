@@ -43,7 +43,7 @@ func appendRuntimeConfigOptionModels(
 	for _, rawOption := range rawOptions {
 		if model, ok := NormalizeRuntimeConfigOptionModel(rawOption); ok {
 			if groupLabel != "" {
-				suffix := "(" + groupLabel + ")"
+				suffix := "· " + groupLabel
 				if !strings.HasSuffix(model.DisplayName, suffix) {
 					model.DisplayName = model.DisplayName + " " + suffix
 				}

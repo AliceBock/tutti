@@ -27,6 +27,9 @@ func applyACPModelsResult(state *acpLiveState, raw json.RawMessage, descriptionM
 	if state == nil || len(raw) == 0 {
 		return
 	}
+	if acpStateHasModelConfigOption(state.configOptionDescriptors) {
+		return
+	}
 	var payload struct {
 		Models *struct {
 			AvailableModels []acpModelInfo `json:"availableModels"`
@@ -80,6 +83,18 @@ func applyACPModelsResult(state *acpLiveState, raw json.RawMessage, descriptionM
 		descriptors = append(descriptors, descriptor)
 	}
 	applyACPConfigOptionDescriptors(state, descriptors)
+}
+
+func acpStateHasModelConfigOption(descriptors []map[string]any) bool {
+	for _, descriptor := range descriptors {
+		if strings.TrimSpace(asString(descriptor["id"])) != "model" {
+			continue
+		}
+		if len(configOptionEntries(descriptor["options"])) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // normalizeACPModelDescription converts the standalone credit multiplier into

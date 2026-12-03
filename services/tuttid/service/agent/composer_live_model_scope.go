@@ -102,6 +102,12 @@ func composerSettingsSignature(settings ComposerSettings) string {
 	// successful catalog unreachable as soon as the composer acknowledges the
 	// advertised default model and reloads its options.
 	settings.Model = ""
+	if settings.BrowserUse != nil && !*settings.BrowserUse {
+		settings.BrowserUse = nil
+	}
+	if settings.ComputerUse != nil && !*settings.ComputerUse {
+		settings.ComputerUse = nil
+	}
 	payload, _ := json.Marshal(settings)
 	digest := sha256.Sum256(payload)
 	return fmt.Sprintf("%x", digest[:8])

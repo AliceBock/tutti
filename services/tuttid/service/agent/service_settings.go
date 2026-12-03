@@ -191,6 +191,7 @@ func (s *Service) UpdateSettings(ctx context.Context, workspaceID string, agentS
 	// catalog. Let its adapter resolve active updates; the daemon-side catalog
 	// remains the authority for pre-session create/resume only.
 	if (settings.Model != nil || settings.ReasoningEffort != nil) &&
+		agentprovider.Normalize(provider) != "" &&
 		!composerProviderUsesModelReasoningCatalog(provider) {
 		clampedReasoningEffort := s.clampReasoningEffortForModel(
 			ctx,

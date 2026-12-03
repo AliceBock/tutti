@@ -157,8 +157,8 @@ func TestParseRuntimeConfigOptionModelsFlattensOptionGroups(t *testing.T) {
 		t.Fatalf("ParseRuntimeConfigOptionModels() = (%#v, %t), want 2 grouped models", models, advertised)
 	}
 	if models[0].ID != `["deepseek-official","deepseek-v4-flash"]` ||
-		models[0].DisplayName != "deepseek-v4-flash (DeepSeek)" ||
-		models[1].DisplayName != "DeepSeek-V4-Pro (DeepSeek)" {
+		models[0].DisplayName != "deepseek-v4-flash · DeepSeek" ||
+		models[1].DisplayName != "DeepSeek-V4-Pro · DeepSeek" {
 		t.Fatalf("flattened models = %#v", models)
 	}
 }

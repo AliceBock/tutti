@@ -77,9 +77,24 @@ func (s *Service) ValidateAgentComposerDefaultsPatch(
 				return fmt.Errorf("%w: permission mode is not supported by agent target", ErrInvalidArgument)
 			}
 		case preferencesbiz.AgentComposerDefaultsFieldReasoningEffort:
-			reasoningConfig := composerReasoningConfigForSelectedModel(options)
-			if err := validateComposerDefaultOption(field, selected, reasoningConfig.Configurable, reasoningConfig.Options); err != nil {
-				return err
+			if providerTargetRefKind(launch.ProviderTargetRef) == "agent_extension" {
+				observedReasoning, observed := s.liveComposerReasoningOptionsForTarget(
+					launch.Provider,
+					agentTargetID,
+				)
+				if !observed {
+					reasoningConfig := composerReasoningConfigForSelectedModel(options)
+					observed = reasoningConfig.Configurable
+					observedReasoning = reasoningConfig.Options
+				}
+				if err := validateComposerDefaultOption(field, selected, observed, observedReasoning); err != nil {
+					return err
+				}
+			} else {
+				reasoningConfig := composerReasoningConfigForSelectedModel(options)
+				if err := validateComposerDefaultOption(field, selected, reasoningConfig.Configurable, reasoningConfig.Options); err != nil {
+					return err
+				}
 			}
 		case preferencesbiz.AgentComposerDefaultsFieldSpeed:
 			if err := validateComposerDefaultOption(field, selected, options.SpeedConfig.Configurable, options.SpeedConfig.Options); err != nil {

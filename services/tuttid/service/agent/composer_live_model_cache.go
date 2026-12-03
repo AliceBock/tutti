@@ -17,11 +17,12 @@ type composerLiveModelCache struct {
 }
 
 type composerLiveModelCacheEntry struct {
-	agentTargetID  string
-	cachedAt       time.Time
-	options        []ComposerConfigOptionValue
-	provider       string
-	runtimeContext map[string]any
+	agentTargetID    string
+	cachedAt         time.Time
+	options          []ComposerConfigOptionValue
+	reasoningOptions []ComposerConfigOptionValue
+	provider         string
+	runtimeContext   map[string]any
 }
 
 func newComposerLiveModelCache() *composerLiveModelCache {
@@ -70,7 +71,12 @@ func (c *composerLiveModelCache) set(scope composerLiveModelScope, now time.Time
 		// separate last-known-good target catalog for sparse defaults patches,
 		// which carry no workspace/cwd and therefore cannot safely rediscover
 		// the menu's descriptor at mutation time.
-		c.targetCatalogs[key] = entry
+		targetEntry := c.targetCatalogs[key]
+		targetEntry.agentTargetID = entry.agentTargetID
+		targetEntry.cachedAt = now
+		targetEntry.provider = entry.provider
+		targetEntry.options = cloneComposerConfigOptionValues(options)
+		c.targetCatalogs[key] = targetEntry
 	}
 }
 
@@ -95,6 +101,68 @@ func (c *composerLiveModelCache) optionsForTarget(
 			continue
 		}
 		for _, option := range entry.options {
+			value := strings.TrimSpace(option.Value)
+			if value == "" {
+				continue
+			}
+			if _, ok := seen[value]; ok {
+				continue
+			}
+			seen[value] = struct{}{}
+			result = append(result, option)
+		}
+	}
+	return cloneComposerConfigOptionValues(result), len(result) > 0
+}
+
+func (c *composerLiveModelCache) setReasoningOptions(
+	scope composerLiveModelScope,
+	now time.Time,
+	options []ComposerConfigOptionValue,
+) {
+	if c == nil || len(options) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	key := scope.key()
+	entry := c.entries[key]
+	entry.agentTargetID = strings.TrimSpace(scope.agentTargetID)
+	entry.cachedAt = now
+	entry.reasoningOptions = cloneComposerConfigOptionValues(options)
+	entry.provider = agentprovider.NormalizeOpen(scope.provider)
+	c.entries[key] = entry
+	if entry.agentTargetID != "" {
+		targetEntry := c.targetCatalogs[key]
+		targetEntry.agentTargetID = entry.agentTargetID
+		targetEntry.cachedAt = now
+		targetEntry.provider = entry.provider
+		targetEntry.reasoningOptions = cloneComposerConfigOptionValues(options)
+		c.targetCatalogs[key] = targetEntry
+	}
+}
+
+func (c *composerLiveModelCache) reasoningOptionsForTarget(
+	provider string,
+	agentTargetID string,
+) ([]ComposerConfigOptionValue, bool) {
+	if c == nil {
+		return nil, false
+	}
+	provider = agentprovider.NormalizeOpen(provider)
+	agentTargetID = strings.TrimSpace(agentTargetID)
+	if provider == "" || agentTargetID == "" {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	result := make([]ComposerConfigOptionValue, 0)
+	seen := make(map[string]struct{})
+	for _, entry := range c.targetCatalogs {
+		if entry.provider != provider || entry.agentTargetID != agentTargetID {
+			continue
+		}
+		for _, option := range entry.reasoningOptions {
 			value := strings.TrimSpace(option.Value)
 			if value == "" {
 				continue
@@ -257,6 +325,27 @@ func (s *Service) liveComposerModelOptionsForTarget(
 	// the sparse patch has no scope with which to rediscover it. Create still
 	// validates the selected default against its actual caller scope.
 	return s.liveComposerModelCache().optionsForTarget(
+		provider,
+		agentTargetID,
+	)
+}
+
+func (s *Service) setLiveComposerReasoningOptionsForScope(
+	scope composerLiveModelScope,
+	now time.Time,
+	options []ComposerConfigOptionValue,
+) {
+	if len(options) == 0 {
+		return
+	}
+	s.liveComposerModelCache().setReasoningOptions(scope, now, options)
+}
+
+func (s *Service) liveComposerReasoningOptionsForTarget(
+	provider string,
+	agentTargetID string,
+) ([]ComposerConfigOptionValue, bool) {
+	return s.liveComposerModelCache().reasoningOptionsForTarget(
 		provider,
 		agentTargetID,
 	)

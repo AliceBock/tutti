@@ -234,6 +234,75 @@ func TestApplyACPModelsResultToleratesAlternateMetadataShapes(t *testing.T) {
 	}
 }
 
+func TestApplyACPModelsResultPreservesModernModelConfigOption(t *testing.T) {
+	state := newACPLiveState()
+	raw := json.RawMessage(`{
+		"configOptions": [
+			{
+				"id": "model",
+				"currentValue": "gemini-4-neon",
+				"options": [
+					{"value": "gemini-4-neon", "name": "Gemini 4 Neon"},
+					{"value": "gemini-4-carbon", "name": "Gemini 4 Carbon"}
+				]
+			},
+			{
+				"id": "thought_level",
+				"currentValue": "high",
+				"options": [
+					{"value": "low", "name": "Low"},
+					{"value": "high", "name": "High"}
+				]
+			}
+		],
+		"models": {
+			"currentModelId": "gemini-4-neon-high",
+			"availableModels": [
+				{"modelId": "gemini-4-neon-low", "name": "Gemini 4 Neon (Low)"},
+				{"modelId": "gemini-4-neon-high", "name": "Gemini 4 Neon (High)"},
+				{"modelId": "gemini-4-carbon-high", "name": "Gemini 4 Carbon (High)"}
+			]
+		}
+	}`)
+	applyACPConfigOptionsResult(&state, raw, "model", "")
+	applyACPModelsResult(&state, raw, "")
+
+	if state.modelsAPI {
+		t.Fatal("modelsAPI = true, want false when configOptions already defines model")
+	}
+	options := extractModelOptionsFromRuntimeDescriptorsForTest(state.configOptionDescriptors)
+	if len(options) != 2 {
+		t.Fatalf("model options = %#v, want 2 modern base models", options)
+	}
+	if options[0]["value"] != "gemini-4-neon" || options[1]["value"] != "gemini-4-carbon" {
+		t.Fatalf("model options = %#v, want clean base model ids", options)
+	}
+	if state.configOptions["model"] != "gemini-4-neon" {
+		t.Fatalf("current model = %#v, want gemini-4-neon", state.configOptions["model"])
+	}
+}
+
+func TestSessionSettingsWithDeclaredACPConfigReadsCanonicalReasoningKey(t *testing.T) {
+	config := canonicalACPConfigForRuntimeContext(map[string]any{
+		"model":         "gemini-4-neon",
+		"thought_level": "high",
+	})
+	settings := sessionSettingsWithDeclaredACPConfig(
+		nil,
+		"acp:antigravity",
+		"default",
+		config,
+		"model",
+		"thought_level",
+	)
+	if settings == nil {
+		t.Fatal("settings = nil, want non-nil")
+	}
+	if settings.Model != "gemini-4-neon" || settings.ReasoningEffort != "high" {
+		t.Fatalf("settings = %#v, want model=gemini-4-neon reasoning=high", settings)
+	}
+}
+
 func extractModelOptionsFromRuntimeDescriptorsForTest(descriptors []map[string]any) []map[string]any {
 	for _, descriptor := range descriptors {
 		if descriptor["id"] != "model" {

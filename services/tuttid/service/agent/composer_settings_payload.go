@@ -3,6 +3,7 @@ package agent
 import (
 	"strings"
 
+	"github.com/tutti-os/tutti/services/tuttid/biz/agentprovider"
 	preferencesbiz "github.com/tutti-os/tutti/services/tuttid/biz/preferences"
 )
 
@@ -138,7 +139,7 @@ func createSessionInputFromPersisted(session PersistedSession) CreateSessionInpu
 		input.ComputerUse = &value
 	}
 	if reasoningEffort := strings.TrimSpace(settings.ReasoningEffort); reasoningEffort != "" {
-		if !composerProviderUsesModelReasoningCatalog(session.Provider) {
+		if agentprovider.Normalize(session.Provider) != "" && !composerProviderUsesModelReasoningCatalog(session.Provider) {
 			reasoningEffort = normalizeReasoningEffortForProvider(session.Provider, reasoningEffort)
 		}
 		input.ReasoningEffort = &reasoningEffort

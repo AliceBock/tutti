@@ -86,8 +86,10 @@ func (s *Service) mergeRuntimeComposerContextForComposerOptions(
 		if config, current := composerReasoningConfigFromRuntimeOption(
 			reasoningOption,
 			configValues,
+			requestSettings.ReasoningEffort,
 			locale,
 		); len(config.Options) > 0 {
+			s.setLiveComposerReasoningOptionsForScope(scope, time.Now().UTC(), config.Options)
 			options.ReasoningConfig = config
 			options.EffectiveSettings.ReasoningEffort = current
 			options.RuntimeContext["reasoningEffort"] = nullableString(current)
@@ -328,23 +330,28 @@ func stringSliceFromAny(value any) []string {
 func composerReasoningConfigFromRuntimeOption(
 	option map[string]any,
 	configValues map[string]any,
+	requestedValue string,
 	locale string,
 ) (ComposerConfigOption, string) {
 	values := composerConfigOptionValuesFromAny(option["options"])
-	current := runtimeConfigOptionCurrentValue(option, configValues)
-	if current == "" && len(values) > 0 {
-		current = values[0].Value
-	}
+	runtimeCurrent := runtimeConfigOptionCurrentValue(option, configValues)
+	requestedValue = strings.TrimSpace(requestedValue)
 	config := ComposerConfigOption{
 		Configurable: len(values) > 0,
-		CurrentValue: current,
-		DefaultValue: current,
 		Options:      make([]ComposerConfigOptionValue, 0, len(values)),
 	}
+	requestedMatched := false
+	runtimeMatched := false
 	for _, value := range values {
 		optionValue := strings.TrimSpace(value.Value)
 		if optionValue == "" {
 			continue
+		}
+		if optionValue == requestedValue {
+			requestedMatched = true
+		}
+		if optionValue == runtimeCurrent {
+			runtimeMatched = true
 		}
 		label, description := reasoningEffortDisplay(optionValue, locale, value.Description)
 		if text := strings.TrimSpace(value.Label); text != "" {
@@ -357,11 +364,16 @@ func composerReasoningConfigFromRuntimeOption(
 			Value:       optionValue,
 		})
 	}
-	if current == "" && len(config.Options) > 0 {
-		current = config.Options[0].Value
-		config.CurrentValue = current
-		config.DefaultValue = current
+	defaultValue := runtimeCurrent
+	if (!runtimeMatched || defaultValue == "") && len(config.Options) > 0 {
+		defaultValue = config.Options[0].Value
 	}
+	current := defaultValue
+	if requestedMatched {
+		current = requestedValue
+	}
+	config.CurrentValue = current
+	config.DefaultValue = defaultValue
 	return config, current
 }
 

@@ -69,6 +69,49 @@ func TestServiceUpdateSettingsRejectsCodexSaverModeForExistingSession(t *testing
 	}
 }
 
+func TestServiceUpdateSettingsPreservesExtensionReasoningEffort(t *testing.T) {
+	runtime := newFakeRuntime()
+	reader := &settingsUpdateSessionReader{
+		fakeSessionReader: &fakeSessionReader{sessions: map[string]PersistedSession{
+			"ws-1:ext-session": {
+				ID:                "ext-session",
+				WorkspaceID:       "ws-1",
+				AgentTargetID:     "extension:dsh",
+				Provider:          "acp:dsh",
+				ProviderSessionID: "provider-ext-1",
+				Cwd:               "/workspace",
+				Settings: ComposerSettings{
+					Model:           `["deepseek-official","deepseek-v4-flash"]`,
+					ReasoningEffort: "high",
+				},
+				CreatedAtUnixMS: 100,
+				UpdatedAtUnixMS: 200,
+				LastEventUnixMS: 200,
+			},
+		}},
+		updatedAtUnixMS: 300,
+	}
+	service := newTestService(runtime)
+	service.SessionReader = reader
+	nextModel := `["deepseek-account","deepseek-v4-pro"]`
+	nextReasoning := "max"
+
+	session, err := service.UpdateSettings(context.Background(), "ws-1", "ext-session", ComposerSettingsPatch{
+		Model:           &nextModel,
+		ReasoningEffort: &nextReasoning,
+	})
+	if err != nil {
+		t.Fatalf("UpdateSettings returned error: %v", err)
+	}
+	if session.Settings == nil || session.Settings.Model != nextModel || session.Settings.ReasoningEffort != "max" {
+		t.Fatalf("UpdateSettings session settings = %#v, want model=%q reasoning=max", session.Settings, nextModel)
+	}
+	resumed := createSessionInputFromPersisted(reader.sessions["ws-1:ext-session"])
+	if resumed.ReasoningEffort == nil || *resumed.ReasoningEffort != "max" {
+		t.Fatalf("createSessionInputFromPersisted reasoningEffort = %v, want max", resumed.ReasoningEffort)
+	}
+}
+
 func TestServiceUpdateSettingsSerializesWithHistoricalResume(t *testing.T) {
 	baseRuntime := newFakeRuntime()
 	runtime := &blockingResumeRuntime{

@@ -20,7 +20,7 @@ func (p serviceHostSettingsPolicy) NormalizePersistedSettings(
 	patch agenthost.ComposerSettingsPatch,
 ) agenthost.ComposerSettings {
 	settings = normalizeObservedComposerSettingsForProvider(session.Provider, settings)
-	if patch.Model != nil || patch.ReasoningEffort != nil {
+	if (patch.Model != nil || patch.ReasoningEffort != nil) && agentprovider.Normalize(session.Provider) != "" {
 		settings.ReasoningEffort = clampReasoningEffortForModelWithCatalog(
 			ctx,
 			p.catalog,
