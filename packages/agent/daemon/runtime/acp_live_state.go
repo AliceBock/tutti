@@ -530,20 +530,31 @@ func acpConfigOptionAdvertisesValue(state acpLiveState, configID string, value s
 }
 
 func configOptionEntries(options any) []map[string]any {
+	var raw []map[string]any
 	switch items := options.(type) {
 	case []map[string]any:
-		return items
+		raw = items
 	case []any:
-		out := make([]map[string]any, 0, len(items))
+		raw = make([]map[string]any, 0, len(items))
 		for _, item := range items {
 			if option, ok := item.(map[string]any); ok {
-				out = append(out, option)
+				raw = append(raw, option)
 			}
 		}
-		return out
 	default:
 		return nil
 	}
+	out := make([]map[string]any, 0, len(raw))
+	for _, option := range raw {
+		if strings.TrimSpace(asString(option["value"])) == "" {
+			if nested := configOptionEntries(option["options"]); len(nested) > 0 {
+				out = append(out, nested...)
+				continue
+			}
+		}
+		out = append(out, option)
+	}
+	return out
 }
 
 func cloneConfigOptionDescriptors(descriptors []map[string]any) []map[string]any {

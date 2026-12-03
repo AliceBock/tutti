@@ -133,3 +133,30 @@ func TestParseRuntimeConfigOptionModelsDistinguishesMissingDescriptor(t *testing
 		t.Fatalf("ParseRuntimeConfigOptionModels() = (%#v, %t), want missing descriptor", models, advertised)
 	}
 }
+
+func TestParseRuntimeConfigOptionModelsFlattensOptionGroups(t *testing.T) {
+	t.Parallel()
+
+	models, advertised, err := ParseRuntimeConfigOptionModels([]map[string]any{{
+		"id": "model",
+		"options": []any{
+			map[string]any{
+				"group": "deepseek-official",
+				"name":  "DeepSeek",
+				"options": []any{
+					map[string]any{"value": `["deepseek-official","deepseek-v4-flash"]`, "name": "deepseek-v4-flash"},
+					map[string]any{"value": `["deepseek-official","deepseek-v4-pro"]`, "name": "DeepSeek-V4-Pro"},
+				},
+			},
+		},
+	}}, "model")
+	if err != nil {
+		t.Fatalf("ParseRuntimeConfigOptionModels() error = %v", err)
+	}
+	if !advertised || len(models) != 2 {
+		t.Fatalf("ParseRuntimeConfigOptionModels() = (%#v, %t), want 2 grouped models", models, advertised)
+	}
+	if models[0].ID != `["deepseek-official","deepseek-v4-flash"]` || models[1].DisplayName != "DeepSeek-V4-Pro" {
+		t.Fatalf("flattened models = %#v", models)
+	}
+}

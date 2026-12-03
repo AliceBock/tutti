@@ -154,6 +154,9 @@ func composerConfigOptionValuesFromAny(input any) []ComposerConfigOptionValue {
 		optionMap := anyMap(raw)
 		value := strings.TrimSpace(stringFromAny(optionMap["value"]))
 		if value == "" {
+			if nested := composerConfigOptionValuesFromAny(optionMap["options"]); len(nested) > 0 {
+				options = append(options, nested...)
+			}
 			continue
 		}
 		label := strings.TrimSpace(stringFromAny(optionMap["label"]))

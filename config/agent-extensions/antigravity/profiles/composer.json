@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "tutti.agent.composer.v1",
+  "configOptions": {
+    "model": {
+      "acpOptionId": "model"
+    },
+    "reasoning": {
+      "acpOptionId": "thought_level"
+    },
+    "permission": {
+      "acpOptionId": "mode"
+    }
+  },
+  "permissionModes": [
+    {
+      "runtimeId": "default",
+      "semantic": "ask-before-write"
+    },
+    {
+      "runtimeId": "accept-edits",
+      "semantic": "auto"
+    }
+  ],
+  "workflowModes": {
+    "plan": {
+      "enabledRuntimeId": "plan",
+      "disabledRuntimeId": "default"
+    }
+  }
+}

@@ -32,7 +32,8 @@
     }
   },
   "profiles": {
-    "discovery": "profiles/discovery.json"
+    "discovery": "profiles/discovery.json",
+    "composer": "profiles/composer.json"
   },
   "localizationInfo": {
     "defaultLocale": "en",

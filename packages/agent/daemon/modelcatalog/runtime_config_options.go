@@ -29,15 +29,29 @@ func ParseRuntimeConfigOptionModels(value any, modelOptionID string) ([]ModelOpt
 		if strings.TrimSpace(descriptor.ID) != modelOptionID {
 			continue
 		}
-		models := make([]ModelOption, 0, len(descriptor.Options))
-		for _, rawOption := range descriptor.Options {
-			if model, ok := NormalizeRuntimeConfigOptionModel(rawOption); ok {
-				models = append(models, model)
-			}
-		}
+		models := appendRuntimeConfigOptionModels(nil, descriptor.Options)
 		return models, true, nil
 	}
 	return nil, false, nil
+}
+
+func appendRuntimeConfigOptionModels(
+	models []ModelOption,
+	rawOptions []json.RawMessage,
+) []ModelOption {
+	for _, rawOption := range rawOptions {
+		if model, ok := NormalizeRuntimeConfigOptionModel(rawOption); ok {
+			models = append(models, model)
+			continue
+		}
+		var group struct {
+			Options []json.RawMessage `json:"options"`
+		}
+		if err := json.Unmarshal(rawOption, &group); err == nil && len(group.Options) > 0 {
+			models = appendRuntimeConfigOptionModels(models, group.Options)
+		}
+	}
+	return models
 }
 
 // NormalizeRuntimeConfigOptionModel converts one provider-neutral model option
