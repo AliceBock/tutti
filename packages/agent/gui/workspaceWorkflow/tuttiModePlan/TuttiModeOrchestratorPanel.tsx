@@ -460,7 +460,7 @@ function RoleSelect({
       <SelectTrigger size="sm" aria-label={ariaLabel} className="w-full">
         <SelectValue placeholder={emptyLabel} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent style={{ zIndex: "var(--z-panel-popover)" }}>
         <SelectItem value={INHERIT_VALUE}>{inheritLabel}</SelectItem>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>

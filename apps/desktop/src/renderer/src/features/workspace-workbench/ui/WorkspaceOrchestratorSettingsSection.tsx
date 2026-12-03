@@ -302,7 +302,7 @@ export function WorkspaceOrchestratorSettingsSection() {
             </SelectTrigger>
             <SelectContent
               className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "var(--z-panel-popover)" }}
+              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
             >
               <SelectItem value="single_agent">
                 {t("workspace.settings.agent.orchestrator.executionSingle")}
@@ -372,7 +372,7 @@ export function WorkspaceOrchestratorSettingsSection() {
                   </SelectTrigger>
                   <SelectContent
               className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "var(--z-panel-popover)" }}
+              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
             >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
@@ -404,7 +404,7 @@ export function WorkspaceOrchestratorSettingsSection() {
                   </SelectTrigger>
                   <SelectContent
               className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "var(--z-panel-popover)" }}
+              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
             >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
@@ -436,7 +436,7 @@ export function WorkspaceOrchestratorSettingsSection() {
                   </SelectTrigger>
                   <SelectContent
               className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "var(--z-panel-popover)" }}
+              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
             >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}

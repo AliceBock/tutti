@@ -141,7 +141,9 @@ test("workspace settings exposes Orchestrator under Agent tabs", () => {
     orchestratorSource.match(/<SelectContent\b/g) ?? []
   ).length;
   const popoverZIndexCount = (
-    orchestratorSource.match(/zIndex:\s*"var\(--z-panel-popover\)"/g) ?? []
+    orchestratorSource.match(
+      /zIndex:\s*"calc\(var\(--z-panel-popover\) \+ 1\)"/g
+    ) ?? []
   ).length;
   assert.ok(selectContentCount >= 4);
   assert.equal(popoverZIndexCount, selectContentCount);
