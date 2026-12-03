@@ -119,9 +119,10 @@ func orchestratorRolesFromGenerated(
 			return
 		}
 		roles[role] = orchestratorprofilebiz.Assignment{
-			AgentTargetID:   orchestratorTrimmedString(assignment.AgentTargetId),
-			Model:           orchestratorTrimmedString(assignment.Model),
-			ReasoningEffort: orchestratorTrimmedString(assignment.ReasoningEffort),
+			AgentTargetID:    orchestratorTrimmedString(assignment.AgentTargetId),
+			Model:            orchestratorTrimmedString(assignment.Model),
+			ReasoningEffort:  orchestratorTrimmedString(assignment.ReasoningEffort),
+			PermissionModeID: orchestratorTrimmedString(assignment.PermissionModeId),
 		}
 	}
 	assign(orchestratorprofilebiz.RolePlanner, bindings.Planner)
@@ -150,13 +151,14 @@ func generatedOrchestratorRoleBindings(
 	bindings := tuttigenerated.OrchestratorRoleBindings{}
 	assignment := func(role orchestratorprofilebiz.Role) *tuttigenerated.OrchestratorRoleAssignment {
 		value, ok := roles[role]
-		if !ok || (!value.Assigned() && value.Model == "" && value.ReasoningEffort == "") {
+		if !ok || (!value.Assigned() && value.Model == "" && value.ReasoningEffort == "" && value.PermissionModeID == "") {
 			return nil
 		}
 		return &tuttigenerated.OrchestratorRoleAssignment{
-			AgentTargetId:   orchestratorOptionalString(value.AgentTargetID),
-			Model:           orchestratorOptionalString(value.Model),
-			ReasoningEffort: orchestratorOptionalString(value.ReasoningEffort),
+			AgentTargetId:    orchestratorOptionalString(value.AgentTargetID),
+			Model:            orchestratorOptionalString(value.Model),
+			ReasoningEffort:  orchestratorOptionalString(value.ReasoningEffort),
+			PermissionModeId: orchestratorOptionalString(value.PermissionModeID),
 		}
 	}
 	bindings.Planner = assignment(orchestratorprofilebiz.RolePlanner)

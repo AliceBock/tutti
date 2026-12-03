@@ -94,6 +94,7 @@ type RoleLaunch struct {
 	AgentTargetID         string
 	Model                 string
 	ReasoningEffort       string
+	PermissionModeID      string
 	SessionID             string
 	ClientSubmitID        string
 	Prompt                string

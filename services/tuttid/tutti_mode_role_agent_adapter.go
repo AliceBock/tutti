@@ -44,6 +44,8 @@ func (adapter tuttiModeRoleAgentAdapter) ExecuteRole(
 		readOnly := "read-only"
 		permissionModeID = &readOnly
 		strictPermissionMode = true
+	} else if trimmed := strings.TrimSpace(launch.PermissionModeID); trimmed != "" {
+		permissionModeID = &trimmed
 	}
 	result, err := adapter.Sessions.CreateWithResult(
 		ctx,

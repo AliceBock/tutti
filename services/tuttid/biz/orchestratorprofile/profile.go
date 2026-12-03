@@ -45,9 +45,10 @@ func (role Role) Valid() bool {
 // Assignment is one role's launch tuple. Model and ReasoningEffort are
 // optional; an empty value inherits the target's default.
 type Assignment struct {
-	AgentTargetID   string `json:"agentTargetId,omitempty"`
-	Model           string `json:"model,omitempty"`
-	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	AgentTargetID    string `json:"agentTargetId,omitempty"`
+	Model            string `json:"model,omitempty"`
+	ReasoningEffort  string `json:"reasoningEffort,omitempty"`
+	PermissionModeID string `json:"permissionModeId,omitempty"`
 }
 
 // Assigned reports whether the binding selects an Agent target.
@@ -57,9 +58,10 @@ func (assignment Assignment) Assigned() bool {
 
 func (assignment Assignment) normalized() Assignment {
 	return Assignment{
-		AgentTargetID:   strings.TrimSpace(assignment.AgentTargetID),
-		Model:           strings.TrimSpace(assignment.Model),
-		ReasoningEffort: strings.TrimSpace(assignment.ReasoningEffort),
+		AgentTargetID:    strings.TrimSpace(assignment.AgentTargetID),
+		Model:            strings.TrimSpace(assignment.Model),
+		ReasoningEffort:  strings.TrimSpace(assignment.ReasoningEffort),
+		PermissionModeID: strings.TrimSpace(assignment.PermissionModeID),
 	}
 }
 
@@ -69,6 +71,9 @@ func (assignment Assignment) validate(role Role) error {
 	}
 	if assignment.ReasoningEffort != "" && !assignment.Assigned() {
 		return fmt.Errorf("%s reasoningEffort requires an agentTargetId: %w", role, ErrInvalidProfile)
+	}
+	if assignment.PermissionModeID != "" && !assignment.Assigned() {
+		return fmt.Errorf("%s permissionModeId requires an agentTargetId: %w", role, ErrInvalidProfile)
 	}
 	return nil
 }

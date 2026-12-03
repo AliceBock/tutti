@@ -192,6 +192,7 @@ func (service Service) dispatchRole(
 		AgentTargetID:         assignment.AgentTargetID,
 		Model:                 assignment.Model,
 		ReasoningEffort:       assignment.ReasoningEffort,
+		PermissionModeID:      assignment.PermissionModeID,
 		SessionID:             sessionID,
 		ClientSubmitID:        clientSubmitID,
 		Prompt:                prompt,

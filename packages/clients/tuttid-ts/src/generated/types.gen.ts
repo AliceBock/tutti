@@ -3355,6 +3355,10 @@ export type OrchestratorRoleAssignment = {
    * Optional reasoning effort passed to the Agent target.
    */
   reasoningEffort?: string;
+  /**
+   * Optional permission mode override passed to non-read-only Agent targets.
+   */
+  permissionModeId?: string;
 };
 
 export type OrchestratorRoleBindings = {

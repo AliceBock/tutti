@@ -15318,6 +15318,9 @@ components:
         reasoningEffort:
           type: string
           description: Optional reasoning effort passed to the Agent target.
+        permissionModeId:
+          type: string
+          description: Optional permission mode override passed to non-read-only Agent targets.
     OrchestratorRoleBindings:
       type: object
       additionalProperties: false

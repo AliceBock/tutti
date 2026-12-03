@@ -674,6 +674,8 @@ export const en = {
           agent: "Agent",
           model: "Model",
           reasoningEffort: "Reasoning effort",
+          permissionMode: "Permissions",
+          readOnlyEnforced: "Read-only",
           inherit: "Inherit",
           noAgents: "No enabled Agents found",
           save: "Save",

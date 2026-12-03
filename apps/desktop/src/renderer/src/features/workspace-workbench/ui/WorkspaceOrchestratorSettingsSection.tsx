@@ -22,6 +22,12 @@ import {
 } from "./workspaceSettingsFieldStyles";
 
 const INHERIT_VALUE = "__inherit__";
+const READ_ONLY_VALUE = "__read_only__";
+const READ_ONLY_ROLES = new Set<RoleKey>(["reviewer", "architecture_advisor"]);
+const wideSelectContentClass = workspaceSettingsSelectContentClass.replace(
+  "w-[var(--radix-select-trigger-width)]",
+  "min-w-[var(--radix-select-trigger-width)] w-max max-w-[360px]"
+);
 const ROLE_KEYS = [
   "planner",
   "executor",
@@ -36,6 +42,7 @@ interface RoleDraft {
   agentTargetId: string;
   model: string;
   reasoningEffort: string;
+  permissionModeId: string;
 }
 
 interface OrchestratorDraft {
@@ -47,11 +54,36 @@ interface OrchestratorDraft {
 
 function emptyRoles(): Record<RoleKey, RoleDraft> {
   return {
-    planner: { agentTargetId: "", model: "", reasoningEffort: "" },
-    executor: { agentTargetId: "", model: "", reasoningEffort: "" },
-    reviewer: { agentTargetId: "", model: "", reasoningEffort: "" },
-    repair_planner: { agentTargetId: "", model: "", reasoningEffort: "" },
-    architecture_advisor: { agentTargetId: "", model: "", reasoningEffort: "" }
+    planner: {
+      agentTargetId: "",
+      model: "",
+      reasoningEffort: "",
+      permissionModeId: ""
+    },
+    executor: {
+      agentTargetId: "",
+      model: "",
+      reasoningEffort: "",
+      permissionModeId: ""
+    },
+    reviewer: {
+      agentTargetId: "",
+      model: "",
+      reasoningEffort: "",
+      permissionModeId: ""
+    },
+    repair_planner: {
+      agentTargetId: "",
+      model: "",
+      reasoningEffort: "",
+      permissionModeId: ""
+    },
+    architecture_advisor: {
+      agentTargetId: "",
+      model: "",
+      reasoningEffort: "",
+      permissionModeId: ""
+    }
   };
 }
 
@@ -63,7 +95,8 @@ function draftFromProfile(profile: OrchestratorRoleProfile): OrchestratorDraft {
       roles[key] = {
         agentTargetId: raw.agentTargetId.trim(),
         model: raw.model?.trim() ?? "",
-        reasoningEffort: raw.reasoningEffort?.trim() ?? ""
+        reasoningEffort: raw.reasoningEffort?.trim() ?? "",
+        permissionModeId: raw.permissionModeId?.trim() ?? ""
       };
     }
   }
@@ -191,7 +224,10 @@ export function WorkspaceOrchestratorSettingsSection() {
             model: targetChanged ? "" : (patch.model ?? current.model),
             reasoningEffort: targetChanged
               ? ""
-              : (patch.reasoningEffort ?? current.reasoningEffort)
+              : (patch.reasoningEffort ?? current.reasoningEffort),
+            permissionModeId: targetChanged
+              ? ""
+              : (patch.permissionModeId ?? current.permissionModeId)
           }
         }
       };
@@ -219,7 +255,12 @@ export function WorkspaceOrchestratorSettingsSection() {
     try {
       const roles: Record<
         string,
-        { agentTargetId: string; model?: string; reasoningEffort?: string }
+        {
+          agentTargetId: string;
+          model?: string;
+          reasoningEffort?: string;
+          permissionModeId?: string;
+        }
       > = {};
       for (const key of ROLE_KEYS) {
         const assignment = draft.roles[key];
@@ -229,6 +270,9 @@ export function WorkspaceOrchestratorSettingsSection() {
               ...(assignment.model ? { model: assignment.model } : {}),
               ...(assignment.reasoningEffort
                 ? { reasoningEffort: assignment.reasoningEffort }
+                : {}),
+              ...(!READ_ONLY_ROLES.has(key) && assignment.permissionModeId
+                ? { permissionModeId: assignment.permissionModeId }
                 : {})
             }
           : { agentTargetId: "" };
@@ -360,13 +404,18 @@ export function WorkspaceOrchestratorSettingsSection() {
           const models = options?.models ?? [];
           const efforts =
             (assignment.model &&
-              options?.reasoningOptionsByModel?.[assignment.model]?.length
+            options?.reasoningOptionsByModel?.[assignment.model]?.length
               ? options.reasoningOptionsByModel[assignment.model]
               : options?.reasoningEfforts) ?? [];
+          const permissionModes = options?.permissionModes ?? [];
+          const isReadOnlyRole = READ_ONLY_ROLES.has(role);
+          const selectedModelLabel =
+            models.find((item) => item.value === assignment.model)?.label ??
+            assignment.model;
           return (
             <div
               key={role}
-              className="grid grid-cols-1 items-end gap-2.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--transparency-block)] p-3 sm:grid-cols-3"
+              className="grid grid-cols-1 items-end gap-2.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--transparency-block)] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.85fr)_minmax(0,0.95fr)]"
             >
               <div className="flex flex-col gap-1.5">
                 <span className="text-[12px] font-medium text-[var(--text-primary)]">
@@ -418,18 +467,25 @@ export function WorkspaceOrchestratorSettingsSection() {
                     })
                   }
                 >
-                  <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
+                  <SelectTrigger
+                    className={workspaceSettingsSelectTriggerClass}
+                    title={selectedModelLabel || undefined}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent
-              className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
-            >
+                    className={wideSelectContentClass}
+                    style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
+                  >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>
                     {models.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
+                      <SelectItem
+                        key={item.value}
+                        title={item.label}
+                        value={item.value}
+                      >
                         {item.label}
                       </SelectItem>
                     ))}
@@ -466,6 +522,53 @@ export function WorkspaceOrchestratorSettingsSection() {
                         {item.label}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12px] text-[var(--text-secondary)]">
+                  {t("workspace.settings.agent.orchestrator.permissionMode")}
+                  {isTargetLoading && !isReadOnlyRole ? " …" : ""}
+                </span>
+                <Select
+                  disabled={!assignment.agentTargetId || isReadOnlyRole}
+                  value={
+                    isReadOnlyRole
+                      ? READ_ONLY_VALUE
+                      : assignment.permissionModeId || INHERIT_VALUE
+                  }
+                  onValueChange={(value) =>
+                    updateRole(role, {
+                      permissionModeId: value === INHERIT_VALUE ? "" : value
+                    })
+                  }
+                >
+                  <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    className={wideSelectContentClass}
+                    style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
+                  >
+                    {isReadOnlyRole ? (
+                      <SelectItem value={READ_ONLY_VALUE}>
+                        {t(
+                          "workspace.settings.agent.orchestrator.readOnlyEnforced"
+                        )}
+                      </SelectItem>
+                    ) : (
+                      <>
+                        <SelectItem value={INHERIT_VALUE}>
+                          {t("workspace.settings.agent.orchestrator.inherit")}
+                        </SelectItem>
+                        {permissionModes.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </>
+                    )}
                   </SelectContent>
                 </Select>
               </div>

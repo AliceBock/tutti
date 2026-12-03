@@ -8778,6 +8778,9 @@ type OrchestratorRoleAssignment struct {
 	// Model Optional model override passed to the Agent target.
 	Model *string `json:"model,omitempty"`
 
+	// PermissionModeId Optional permission mode override passed to non-read-only Agent targets.
+	PermissionModeId *string `json:"permissionModeId,omitempty"`
+
 	// ReasoningEffort Optional reasoning effort passed to the Agent target.
 	ReasoningEffort *string `json:"reasoningEffort,omitempty"`
 }

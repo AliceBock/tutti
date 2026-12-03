@@ -316,7 +316,7 @@ export function resolveMentionGroupItems(
     return [];
   }
   if (groupId === "files") {
-    return [...rawGroups.opened_files, ...rawGroups.agent_generated_files];
+    return [...rawGroups.agent_generated_files, ...rawGroups.opened_files];
   }
   if (groupId === "my_sessions" || groupId === "collab_sessions") {
     return rawGroups.sessions.filter(

@@ -87,6 +87,7 @@ export interface OrchestratorTargetOptionsResult {
   models: { value: string; label: string }[];
   reasoningEfforts: { value: string; label: string }[];
   reasoningOptionsByModel: Record<string, { value: string; label: string }[]>;
+  permissionModes: { value: string; label: string }[];
 }
 
 export interface PutModelPlanInput {
@@ -406,7 +407,11 @@ export function createDesktopWorkspaceSettingsClient(input: {
             label: option.label
           })
         ),
-        reasoningOptionsByModel
+        reasoningOptionsByModel,
+        permissionModes: (options.permissionConfig?.modes ?? []).map((mode) => ({
+          value: mode.id,
+          label: mode.label || mode.id
+        }))
       };
     },
     async createAutomationRule(workspaceID, body) {

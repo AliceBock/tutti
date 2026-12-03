@@ -77,7 +77,11 @@ export function buildAgentMentionGroups(input: {
   if (provenanceGroups) {
     return provenanceGroups;
   }
-  const orderedGroupIds = groupIdsForFilter(input.currentFilter);
+  const orderedGroupIds =
+    input.currentFilter === "file" &&
+    input.rawGroups.agent_generated_files.length > 0
+      ? (["agent_generated_files", "opened_files"] as const)
+      : groupIdsForFilter(input.currentFilter);
   return orderedGroupIds
     .map((groupId) => {
       const rawItems = resolveMentionGroupItems(groupId, input.rawGroups);

@@ -649,6 +649,8 @@ export const zhCN = {
           agent: "Agent",
           model: "模型",
           reasoningEffort: "思考强度",
+          permissionMode: "执行权限",
+          readOnlyEnforced: "只读",
           inherit: "继承默认",
           noAgents: "未发现已启用的 Agent",
           save: "保存",

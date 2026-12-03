@@ -2577,22 +2577,22 @@ describe("AgentMentionSearchController", () => {
         filter: "file",
         groups: [
           {
-            id: "opened_files",
-            items: [
-              expect.objectContaining({
-                kind: "file",
-                name: "README.md",
-                path: "/workspace/README.md"
-              })
-            ]
-          },
-          {
             id: "agent_generated_files",
             items: [
               expect.objectContaining({
                 kind: "file",
                 name: "report.md",
                 path: "/workspace/output/report.md"
+              })
+            ]
+          },
+          {
+            id: "opened_files",
+            items: [
+              expect.objectContaining({
+                kind: "file",
+                name: "README.md",
+                path: "/workspace/README.md"
               })
             ]
           }
@@ -2735,7 +2735,6 @@ describe("AgentMentionSearchController", () => {
       expect(states.at(-1)).toMatchObject({
         status: "ready",
         groups: [
-          expect.objectContaining({ id: "opened_files" }),
           {
             id: "agent_generated_files",
             items: [
@@ -2756,7 +2755,8 @@ describe("AgentMentionSearchController", () => {
             totalCount: 2,
             visibleCount: 2,
             hasMore: false
-          }
+          },
+          expect.objectContaining({ id: "opened_files" })
         ]
       })
     );
@@ -2782,7 +2782,6 @@ describe("AgentMentionSearchController", () => {
     await waitForFast(() =>
       expect(states.at(-1)).toMatchObject({
         groups: [
-          expect.objectContaining({ id: "opened_files" }),
           {
             id: "agent_generated_files",
             items: [
@@ -2806,7 +2805,8 @@ describe("AgentMentionSearchController", () => {
                 path: "/workspace/demo/static/styles.css"
               })
             ]
-          }
+          },
+          expect.objectContaining({ id: "opened_files" })
         ]
       })
     );
@@ -3115,9 +3115,6 @@ describe("AgentMentionSearchController", () => {
     await waitForFast(() => {
       expect(states.at(-1)?.groups).toEqual([
         expect.objectContaining({
-          id: "opened_files"
-        }),
-        expect.objectContaining({
           id: "agent_generated_files",
           items: [
             expect.objectContaining({
@@ -3131,6 +3128,9 @@ describe("AgentMentionSearchController", () => {
               path: "/workspace/demo/static/styles.css"
             })
           ]
+        }),
+        expect.objectContaining({
+          id: "opened_files"
         })
       ]);
     });
@@ -3432,20 +3432,20 @@ describe("AgentMentionSearchController", () => {
     await waitForFast(() =>
       expect(states.at(-1)?.groups).toEqual([
         expect.objectContaining({
-          id: "opened_files",
-          items: [
-            expect.objectContaining({
-              mentionNavigation: "workspace-folder",
-              path: "/workspace/src"
-            })
-          ]
-        }),
-        expect.objectContaining({
           id: "agent_generated_files",
           items: [
             expect.objectContaining({
               mentionNavigation: "agent-generated-folder",
               path: "/workspace/generated"
+            })
+          ]
+        }),
+        expect.objectContaining({
+          id: "opened_files",
+          items: [
+            expect.objectContaining({
+              mentionNavigation: "workspace-folder",
+              path: "/workspace/src"
             })
           ]
         })
