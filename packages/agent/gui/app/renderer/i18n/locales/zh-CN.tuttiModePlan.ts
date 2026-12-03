@@ -59,7 +59,8 @@ export const zhCNTuttiModePlan = {
   issueCreateFailed:
     "已核准的计划未能创建 Issue：{{message}}。请让 Agent 修订计划",
   orchestratorTitle: "编排角色",
-  orchestratorDescription: "为每个交付角色指定 Agent target，改动在下一阶段生效",
+  orchestratorDescription:
+    "为每个交付角色指定 Agent target，改动在下一阶段生效",
   orchestratorRolePlanner: "规划",
   orchestratorRoleExecutor: "执行",
   orchestratorRoleReviewer: "评审",
@@ -81,6 +82,7 @@ export const zhCNTuttiModePlan = {
   orchestratorSaving: "保存中",
   orchestratorSaved: "已保存",
   orchestratorInvalidRounds: "最大轮次需为 1-10",
+  orchestratorModelWithoutTarget: "模型与推理强度需先选择 Agent target",
   orchestratorSaveFailed: "无法保存编排角色配置",
   orchestratorDecisionFailed: "无法记录闭环决策",
   orchestratorLoopTitle: "评审闭环",

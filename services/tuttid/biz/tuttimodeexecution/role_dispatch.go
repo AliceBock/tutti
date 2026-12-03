@@ -76,7 +76,10 @@ type RoleDispatchTarget interface {
 
 // RoleSessionObservation reports whether a delegated session is busy.
 type RoleSessionObservation struct {
-	Busy bool
+	Found   bool
+	Busy    bool
+	TurnID  string
+	Settled bool
 }
 
 // RoleLaunch is the exact delegated session request.

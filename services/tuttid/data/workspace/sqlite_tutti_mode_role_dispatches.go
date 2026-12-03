@@ -16,9 +16,11 @@ func (s *SQLiteStore) AdmitTuttiModeRoleDispatch(
 	ctx context.Context,
 	admission executionbiz.RoleDispatchAdmission,
 ) (executionbiz.RoleDispatch, error) {
-	admission.DispatchID = executionbiz.RoleDispatchID(
-		admission.ExecutionID, admission.Round, admission.Role, admission.ClientSubmitID,
-	)
+	if strings.TrimSpace(admission.DispatchID) == "" {
+		admission.DispatchID = executionbiz.RoleDispatchID(
+			admission.ExecutionID, admission.Round, admission.Role, admission.ClientSubmitID,
+		)
+	}
 	if _, err := s.writeDB.ExecContext(ctx, `
 INSERT OR IGNORE INTO workspace_tutti_role_dispatches (
   workspace_id, dispatch_id, execution_id, issue_id, checkpoint_id,

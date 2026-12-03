@@ -55,6 +55,12 @@ func changedLocalFilePaths(
 			index++
 		}
 		physicalPath := filepath.Join(topLevel, filepath.FromSlash(relativePath))
+		// Git status covers the whole repository top level, which can sit above
+		// the requested `within` search root. Keep only paths inside that scope
+		// so a parent repository never leaks foreign changes into mentions.
+		if _, within := relativePathWithinRoot(searchRootPath, physicalPath); !within {
+			continue
+		}
 		logicalPath, ok := logicalPathWithinRoot(root, physicalPath)
 		if !ok {
 			continue

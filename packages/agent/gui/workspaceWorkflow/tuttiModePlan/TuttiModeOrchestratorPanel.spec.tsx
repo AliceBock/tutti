@@ -31,6 +31,7 @@ const labels: TuttiModeOrchestratorPanelLabels = {
   saving: "Saving",
   saved: "Saved",
   invalidRounds: "Max rounds must be 1-10",
+  modelWithoutTarget: "Model and effort require an Agent target",
   saveFailed: "Couldn't save",
   loopTitle: "Review loop",
   loopRound: (current, max) => `Round ${current}/${max}`,
@@ -238,6 +239,12 @@ describe("TuttiModeOrchestratorPanel", () => {
       />
     );
     expect(screen.getByText(labels.loopDecisionFailed)).toBeTruthy();
+  });
+
+  it("renders a distinct model-without-target validation message", () => {
+    renderPanel({ validationError: "model_without_target" });
+    expect(screen.getByText(labels.modelWithoutTarget)).toBeTruthy();
+    expect(screen.queryByText(labels.invalidRounds)).toBeNull();
   });
 
   it("hides the loop gate before execution starts", () => {

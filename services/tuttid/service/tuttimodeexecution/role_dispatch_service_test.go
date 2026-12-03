@@ -116,6 +116,7 @@ type recordingRoleTarget struct {
 	launches []executionbiz.RoleLaunch
 	err      error
 	index    int
+	observe  func() (executionbiz.RoleSessionObservation, error)
 }
 
 func (target *recordingRoleTarget) ExecuteRole(
@@ -133,9 +134,12 @@ func (target *recordingRoleTarget) ExecuteRole(
 	}, nil
 }
 
-func (*recordingRoleTarget) ObserveRoleSession(
+func (target *recordingRoleTarget) ObserveRoleSession(
 	context.Context, string, string,
 ) (executionbiz.RoleSessionObservation, error) {
+	if target.observe != nil {
+		return target.observe()
+	}
 	return executionbiz.RoleSessionObservation{}, nil
 }
 
@@ -440,5 +444,76 @@ func TestDecideLoopRepairPromptMentionsMultiAgentBridge(t *testing.T) {
 	if len(target.launches) != 1 ||
 		!strings.Contains(target.launches[0].Prompt, "my-to-tickets") {
 		t.Fatalf("multi-agent repair prompt = %#v", target.launches)
+	}
+}
+
+type roleTargetValidatorFunc func(context.Context, string) error
+
+func (validate roleTargetValidatorFunc) ValidateRoleTarget(ctx context.Context, id string) error {
+	return validate(ctx, id)
+}
+
+func TestRoleTargetOverrideRejectedBeforeAdmission(t *testing.T) {
+	store := &loopDecisionStoreStub{}
+	service := Service{Loops: store, RoleTargets: roleTargetValidatorFunc(func(_ context.Context, id string) error {
+		if id == "enabled" {
+			return nil
+		}
+		return errors.New("target disabled")
+	})}
+	input := LoopDecisionInput{
+		WorkspaceID: "w", IssueID: "i", CheckpointID: "c", ExpectedGraphRevision: 1,
+		RequestID: "r", Decision: "direct_repair",
+		RoleTargetOverride: orchestratorprofilebiz.Assignment{AgentTargetID: " disabled "},
+	}
+	if _, err := service.DecideLoop(context.Background(), input); !errors.Is(err, executionbiz.ErrLoopDecisionRejected) || store.calls != 0 {
+		t.Fatalf("disabled override: err=%v admission calls=%d", err, store.calls)
+	}
+	input.RoleTargetOverride.AgentTargetID = " enabled "
+	if _, err := service.DecideLoop(context.Background(), input); err != nil || store.calls != 1 {
+		t.Fatalf("enabled override: err=%v admission calls=%d", err, store.calls)
+	}
+}
+
+func TestRecoverRoleDispatchReconcilesExistingTurn(t *testing.T) {
+	for _, test := range []struct {
+		name                      string
+		afterLaunchError, settled bool
+	}{
+		{name: "running"},
+		{name: "settled", settled: true},
+		{name: "found after ambiguous launch error", afterLaunchError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := newRoleDispatchStoreStub()
+			store.dispatches["dispatch"] = executionbiz.RoleDispatch{
+				ID: "dispatch", SessionID: "session", WorkspaceID: "workspace",
+				IssueID: "issue", Status: executionbiz.RoleDispatchPrepared,
+			}
+			target := &recordingRoleTarget{err: errors.New("launch response lost")}
+			target.observe = func() (executionbiz.RoleSessionObservation, error) {
+				if test.afterLaunchError && len(target.launches) == 0 {
+					return executionbiz.RoleSessionObservation{}, nil
+				}
+				return executionbiz.RoleSessionObservation{Found: true, TurnID: "observed-turn", Settled: test.settled}, nil
+			}
+			wakes := &roleWakeStub{}
+			service := Service{RoleDispatches: store, RoleDispatchTargets: target, RoleWakes: wakes}
+			if err := service.RecoverRoleDispatches(context.Background(), "workspace"); err != nil {
+				t.Fatal(err)
+			}
+			wantStatus, wantLaunches, wantWakes := executionbiz.RoleDispatchDispatched, 0, 0
+			if test.afterLaunchError {
+				wantLaunches = 1
+			}
+			if test.settled {
+				wantStatus, wantWakes = executionbiz.RoleDispatchSettled, 1
+			}
+			got := store.dispatches["dispatch"]
+			if got.Status != wantStatus || got.TurnID != "observed-turn" || len(target.launches) != wantLaunches ||
+				wakes.prepared != wantWakes || len(store.failures) != 0 {
+				t.Fatalf("dispatch=%#v launches=%d wakes=%d failures=%v", got, len(target.launches), wakes.prepared, store.failures)
+			}
+		})
 	}
 }

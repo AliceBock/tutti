@@ -187,6 +187,7 @@ const orchestratorLabels = {
   saving: "Saving",
   saved: "Saved",
   invalidRounds: "Max rounds must be 1-10",
+  modelWithoutTarget: "Model and effort require an Agent target",
   saveFailed: "Couldn't save",
   loopTitle: "Review loop",
   loopRound: (current: string, max: string) => `Round ${current}/${max}`,
@@ -305,8 +306,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         onAssignmentDraftChange={vi.fn()}
         onCancelReview={vi.fn()}
         onEffectChange={vi.fn()}
@@ -355,8 +356,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "materializing", title: "Ship the workflow" }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -376,8 +377,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "execution", issue }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -426,8 +427,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -444,8 +445,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "materializing", title: "Ship the updated workflow" }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -462,8 +463,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "execution", issue }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -498,8 +499,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
-      orchestratorLabels={orchestratorLabels}
-      workspaceId="workspace-1"
+        orchestratorLabels={orchestratorLabels}
+        workspaceId="workspace-1"
         {...actions}
       />
     );

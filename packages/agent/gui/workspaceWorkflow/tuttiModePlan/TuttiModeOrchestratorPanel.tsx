@@ -51,6 +51,7 @@ export interface TuttiModeOrchestratorPanelLabels {
   saving: string;
   saved: string;
   invalidRounds: string;
+  modelWithoutTarget: string;
   saveFailed: string;
   loopTitle: string;
   loopRound: (current: string, max: string) => string;
@@ -138,7 +139,11 @@ export function TuttiModeOrchestratorPanel({
     }
   }, [assignmentCatalog, draft.roles]);
   return (
-    <Card size="sm" className="w-full pt-2!" data-testid="tutti-orchestrator-panel">
+    <Card
+      size="sm"
+      className="w-full pt-2!"
+      data-testid="tutti-orchestrator-panel"
+    >
       <CardHeader className="gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[13px] font-medium text-foreground">
@@ -155,7 +160,9 @@ export function TuttiModeOrchestratorPanel({
             {saving ? labels.saving : labels.save}
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">{labels.description}</p>
+        <p className="text-[11px] text-muted-foreground">
+          {labels.description}
+        </p>
       </CardHeader>
       <CardContent className="grid gap-3">
         <div className="grid gap-2">
@@ -179,7 +186,9 @@ export function TuttiModeOrchestratorPanel({
                 </span>
                 <RoleSelect
                   ariaLabel={labels.agent}
-                  emptyLabel={agents.length === 0 ? labels.noAgents : labels.agent}
+                  emptyLabel={
+                    agents.length === 0 ? labels.noAgents : labels.agent
+                  }
                   value={assignment.agentTargetId}
                   options={agents.map((agent) => ({
                     label: agent.label,
@@ -241,7 +250,9 @@ export function TuttiModeOrchestratorPanel({
             ]}
             value={draft.executionMode}
             onValueChange={(value) =>
-              onExecutionModeChange(value as TuttiModeOrchestratorProfile["executionMode"])
+              onExecutionModeChange(
+                value as TuttiModeOrchestratorProfile["executionMode"]
+              )
             }
           />
           <span className="text-[11px] font-medium text-muted-foreground">
@@ -259,123 +270,128 @@ export function TuttiModeOrchestratorPanel({
               onMaxLoopRoundsChange(Number(event.target.value))
             }
           />
-
         </div>
 
         {showLoopGate ? (
-        <div
-          className="grid gap-2 rounded-lg border border-[var(--line-2)] bg-muted/30 px-3 py-2"
-          data-testid="tutti-orchestrator-loop"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium text-foreground">
-              {labels.loopTitle}
-            </span>
-            {loopState ? (
-              <Badge variant="secondary" size="sm">
-                {labels.loopRound(
-                  String(loopState.currentRound),
-                  String(loopState.maxRounds)
-                )}
-              </Badge>
-            ) : (
-              <span className="text-[11px] text-muted-foreground">
-                {labels.loopUnavailable}
+          <div
+            className="grid gap-2 rounded-lg border border-[var(--line-2)] bg-muted/30 px-3 py-2"
+            data-testid="tutti-orchestrator-loop"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-medium text-foreground">
+                {labels.loopTitle}
               </span>
-            )}
-            {loopState?.pendingGate === "review_verdict" ? (
-              <span className="text-[11px] text-muted-foreground">
-                {labels.loopGateReview}
-              </span>
-            ) : null}
-            {loopState?.pendingGate === "cap_reached" ? (
-              <span className="text-[11px] text-[var(--state-warning)]">
-                {labels.loopGateCap}
-              </span>
-            ) : null}
-            {loopState && !loopState.pendingGate ? (
-              <span className="text-[11px] text-muted-foreground">
-                {labels.loopNoGate}
-              </span>
-            ) : null}
-          </div>
-          {loopState?.pendingGate ? (
-            <div
-              className="flex flex-wrap items-center gap-2"
-              data-testid="tutti-orchestrator-override"
-            >
-              <span className="text-[11px] text-muted-foreground">
-                {labels.overrideLabel}
-              </span>
-              <RoleSelect
-                ariaLabel={labels.overrideLabel}
-                emptyLabel={labels.inherit}
-                value={overrideAgentTargetId}
-                options={agents.map((agent) => ({
-                  label: agent.label,
-                  value: agent.agentTargetId
-                }))}
-                inheritLabel={labels.inherit}
-                onChange={(value) => {
-                  if (value) {
-                    assignmentCatalog.loadAgentOptions(value);
-                  }
-                  onOverrideChange({ agentTargetId: value });
-                }}
-              />
-              <RoleSelect
-                ariaLabel={labels.model}
-                emptyLabel={labels.inherit}
-                value={overrideModel}
-                options={overrideOptions?.models.map((model) => ({
-                  label: model.label,
-                  value: model.value
-                })) ?? []}
-                inheritLabel={labels.inherit}
-                onChange={(value) => onOverrideChange({ model: value })}
-              />
-              <RoleSelect
-                ariaLabel={labels.reasoningEffort}
-                emptyLabel={labels.inherit}
-                value={overrideReasoningEffort}
-                options={overrideOptions?.reasoningEfforts.map((effort) => ({
-                  label: effort.label,
-                  value: effort.value
-                })) ?? []}
-                inheritLabel={labels.inherit}
-                onChange={(value) =>
-                  onOverrideChange({ reasoningEffort: value })
-                }
-              />
+              {loopState ? (
+                <Badge variant="secondary" size="sm">
+                  {labels.loopRound(
+                    String(loopState.currentRound),
+                    String(loopState.maxRounds)
+                  )}
+                </Badge>
+              ) : (
+                <span className="text-[11px] text-muted-foreground">
+                  {labels.loopUnavailable}
+                </span>
+              )}
+              {loopState?.pendingGate === "review_verdict" ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {labels.loopGateReview}
+                </span>
+              ) : null}
+              {loopState?.pendingGate === "cap_reached" ? (
+                <span className="text-[11px] text-[var(--state-warning)]">
+                  {labels.loopGateCap}
+                </span>
+              ) : null}
+              {loopState && !loopState.pendingGate ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {labels.loopNoGate}
+                </span>
+              ) : null}
             </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ["direct_repair", labels.decideDirect],
-                ["architecture_then_repair", labels.decideArchitecture],
-                ["stop_for_manual", labels.decideStop]
-              ] as const
-            ).map(([decision, label]) => {
-              const availability = gates.find(
-                (item) => item.decision === decision
-              );
-              return (
-                <Button
-                  key={decision}
-                  type="button"
-                  size="sm"
-                  variant={decision === "stop_for_manual" ? "secondary" : "default"}
-                  disabled={deciding || !availability?.enabled}
-                  data-testid={`tutti-orchestrator-decide-${decision}`}
-                  onClick={() => onDecide(decision)}
-                >
-                  {deciding ? labels.deciding : label}
-                </Button>
-              );
-            })}
+            {loopState?.pendingGate ? (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                data-testid="tutti-orchestrator-override"
+              >
+                <span className="text-[11px] text-muted-foreground">
+                  {labels.overrideLabel}
+                </span>
+                <RoleSelect
+                  ariaLabel={labels.overrideLabel}
+                  emptyLabel={labels.inherit}
+                  value={overrideAgentTargetId}
+                  options={agents.map((agent) => ({
+                    label: agent.label,
+                    value: agent.agentTargetId
+                  }))}
+                  inheritLabel={labels.inherit}
+                  onChange={(value) => {
+                    if (value) {
+                      assignmentCatalog.loadAgentOptions(value);
+                    }
+                    onOverrideChange({ agentTargetId: value });
+                  }}
+                />
+                <RoleSelect
+                  ariaLabel={labels.model}
+                  emptyLabel={labels.inherit}
+                  value={overrideModel}
+                  options={
+                    overrideOptions?.models.map((model) => ({
+                      label: model.label,
+                      value: model.value
+                    })) ?? []
+                  }
+                  inheritLabel={labels.inherit}
+                  onChange={(value) => onOverrideChange({ model: value })}
+                />
+                <RoleSelect
+                  ariaLabel={labels.reasoningEffort}
+                  emptyLabel={labels.inherit}
+                  value={overrideReasoningEffort}
+                  options={
+                    overrideOptions?.reasoningEfforts.map((effort) => ({
+                      label: effort.label,
+                      value: effort.value
+                    })) ?? []
+                  }
+                  inheritLabel={labels.inherit}
+                  onChange={(value) =>
+                    onOverrideChange({ reasoningEffort: value })
+                  }
+                />
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ["direct_repair", labels.decideDirect],
+                  ["architecture_then_repair", labels.decideArchitecture],
+                  ["stop_for_manual", labels.decideStop]
+                ] as const
+              ).map(([decision, label]) => {
+                const availability = gates.find(
+                  (item) => item.decision === decision
+                );
+                return (
+                  <Button
+                    key={decision}
+                    type="button"
+                    size="sm"
+                    variant={
+                      decision === "stop_for_manual" ? "secondary" : "default"
+                    }
+                    disabled={deciding || !availability?.enabled}
+                    data-testid={`tutti-orchestrator-decide-${decision}`}
+                    onClick={() => onDecide(decision)}
+                  >
+                    {deciding ? labels.deciding : label}
+                  </Button>
+                );
+              })}
+            </div>
           </div>
-        </div>
         ) : null}
 
         {dispatchStatus === "dispatched" ? (
@@ -396,7 +412,9 @@ export function TuttiModeOrchestratorPanel({
         ) : null}
         {validationError ? (
           <p className="text-[11px] text-[var(--state-danger)]">
-            {labels.invalidRounds}
+            {validationError === "model_without_target"
+              ? labels.modelWithoutTarget
+              : labels.invalidRounds}
           </p>
         ) : null}
         {saveError ? (

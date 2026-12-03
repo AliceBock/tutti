@@ -314,13 +314,17 @@ type SwitchReviewToSelfResult struct {
 }
 
 type Wake struct {
-	ID                  string
-	WorkspaceID         string
-	ExecutionID         string
-	IssueID             string
-	CheckpointID        string
-	CheckpointKind      CheckpointKind
-	CheckpointRevision  int64
+	ID                 string
+	WorkspaceID        string
+	ExecutionID        string
+	IssueID            string
+	CheckpointID       string
+	CheckpointKind     CheckpointKind
+	CheckpointRevision int64
+	// PendingGate is a non-persistent projection of the execution loop gate used
+	// only to render the wake prompt. The zero value means "not projected"; the
+	// prompt then falls back to the review-verdict gate.
+	PendingGate         GateKind
 	ReviewMode          ReviewMode
 	ReviewID            string
 	ReviewStatus        GoalReviewStatus

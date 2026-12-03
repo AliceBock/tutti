@@ -95,10 +95,11 @@ func TestRenderTuttiModeHostContextCarriesWorkedWorkflowExamples(t *testing.T) {
 	for _, expected := range []string{
 		"every plan command below is a shell command, not a built-in tool",
 		"update_plan, TodoWrite, plan mode",
+		"tutti plan roles --json",
 		"tutti agent list --json",
 		"tutti agent composer-options --agent-id <agent-id> --json",
 		"tutti plan propose --file /abs/path/plan.md --request-id plan-faq-v1",
-		"complete launch configuration: agentTargetId, model, and permissionModeId",
+		"A task without agentTargetId inherits the saved executor at materialization.",
 		"never invent these ids",
 		"model table is a tiering prior, never an availability source",
 		"semantic is \"full-access\" (codex: full-access, claude-code: bypassPermissions)",

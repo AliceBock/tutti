@@ -122,6 +122,7 @@ type Provider struct {
 	resumes          IssueResumes
 	activations      TuttiModeActivations
 	loopStates       IssueLoopStates
+	roles            OrchestratorRoles
 }
 
 // WithTuttiModeActivations wires the Tutti Mode activation reader used to gate
@@ -232,6 +233,7 @@ func (p Provider) Commands() []cliservice.Command {
 		p.newProposeCommand(),
 		p.newReviseCommand(),
 		p.newGetCommand(),
+		p.newRolesCommand(),
 		p.newIssueMutateCommand(),
 		p.newIssueScheduleCommand(),
 		p.newIssueAcknowledgeCommand(),

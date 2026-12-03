@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
@@ -117,6 +118,11 @@ func (service Service) DecideLoop(
 	if (override.Model != "" || override.ReasoningEffort != "") &&
 		override.AgentTargetID == "" {
 		return LoopDecisionResult{}, executionbiz.ErrLoopDecisionRejected
+	}
+	if override.AgentTargetID != "" && service.RoleTargets != nil {
+		if err := service.RoleTargets.ValidateRoleTarget(ctx, override.AgentTargetID); err != nil {
+			return LoopDecisionResult{}, fmt.Errorf("%w: %v", executionbiz.ErrLoopDecisionRejected, err)
+		}
 	}
 	input.RoleTargetOverride = override
 	digest, err := loopDecisionDigest(input, decision)

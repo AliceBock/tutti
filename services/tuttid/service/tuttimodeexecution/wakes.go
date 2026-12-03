@@ -365,6 +365,7 @@ func (service Service) DispatchClaimedMainWake(
 			"source activity advanced the wake deadline after claim",
 		)
 	}
+	wake = service.projectMainWakePendingGate(ctx, wake)
 	prompt := MainWakePrompt(wake)
 	sendTimeout := service.mainWakeSendTimeBudget(wake.LeaseExpiresAt.Sub(now))
 	sendCtx, cancelSend := context.WithTimeout(ctx, sendTimeout)
@@ -510,6 +511,28 @@ func (service Service) releaseClaimedMainWake(
 		message,
 		service.now(),
 	)
+}
+
+// projectMainWakePendingGate annotates a wake with the durable loop gate so the
+// prompt names the exact legal decision. A missing store, unreadable state, or
+// absent row leaves the gate unprojected and never blocks delivery; the prompt
+// then falls back to the review-verdict gate.
+func (service Service) projectMainWakePendingGate(
+	ctx context.Context,
+	wake executionbiz.Wake,
+) executionbiz.Wake {
+	store := service.loopStore()
+	if store == nil {
+		return wake
+	}
+	state, found, err := store.GetTuttiModeLoopState(
+		ctx, strings.TrimSpace(wake.WorkspaceID), strings.TrimSpace(wake.IssueID),
+	)
+	if err != nil || !found {
+		return wake
+	}
+	wake.PendingGate = state.PendingGate
+	return wake
 }
 
 func validateMainWakeIdentity(

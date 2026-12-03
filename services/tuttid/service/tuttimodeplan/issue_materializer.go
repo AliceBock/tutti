@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
+	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 	workflowbiz "github.com/tutti-os/tutti/services/tuttid/biz/workspaceworkflow"
 	workspaceservice "github.com/tutti-os/tutti/services/tuttid/service/workspace"
@@ -25,8 +26,43 @@ type WorkspaceIssueTarget interface {
 	GetTuttiModeExecutionByIssue(context.Context, string, string) (executionbiz.Aggregate, error)
 }
 
+type RoleAssignmentResolver interface {
+	ResolveRoleAssignment(context.Context, string, string) (orchestratorprofilebiz.Assignment, bool, error)
+}
+
 type WorkspaceIssueMaterializer struct {
 	Issues WorkspaceIssueTarget
+	Roles  RoleAssignmentResolver
+}
+
+func (materializer WorkspaceIssueMaterializer) applyExecutorDefaults(
+	ctx context.Context, input MaterializeIssueInput,
+) ([]ActionableItem, error) {
+	items := input.ActionableItems
+	if materializer.Roles == nil || !slices.ContainsFunc(items, func(item ActionableItem) bool {
+		return strings.TrimSpace(item.Task.AgentTargetID) == ""
+	}) {
+		return items, nil
+	}
+	executor, assigned, err := materializer.Roles.ResolveRoleAssignment(ctx, input.WorkspaceID, string(orchestratorprofilebiz.RoleExecutor))
+	if err != nil || !assigned || !executor.Assigned() {
+		return items, err
+	}
+	items = slices.Clone(items)
+	for index := range items {
+		task := &items[index].Task
+		if strings.TrimSpace(task.AgentTargetID) != "" {
+			continue
+		}
+		task.AgentTargetID = executor.AgentTargetID
+		if strings.TrimSpace(task.Model) == "" && strings.TrimSpace(task.ModelPlanID) == "" {
+			task.Model = executor.Model
+		}
+		if strings.TrimSpace(task.ReasoningEffort) == "" {
+			task.ReasoningEffort = executor.ReasoningEffort
+		}
+	}
+	return items, nil
 }
 
 func (materializer WorkspaceIssueMaterializer) MaterializeIssue(
@@ -53,6 +89,11 @@ func (materializer WorkspaceIssueMaterializer) MaterializeIssue(
 		(input.Review.Mode != "self" && input.Review.Mode != "independent") {
 		return "", ErrInvalidInput
 	}
+	items, err := materializer.applyExecutorDefaults(ctx, input)
+	if err != nil {
+		return "", fmt.Errorf("resolve first-round executor: %w", err)
+	}
+	input.ActionableItems = items
 	tasks := make([]workspaceservice.CreateIssueManagerTaskItemInput, 0, len(input.ActionableItems))
 	for _, item := range input.ActionableItems {
 		tasks = append(tasks, workspaceservice.CreateIssueManagerTaskItemInput{

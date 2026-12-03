@@ -212,18 +212,32 @@ func runRoleDispatchUsesOverrideAndChainsArchitecture(
 	if err != nil || !found || state.PendingGate != "review_verdict" {
 		return fmt.Errorf("loop state = %#v found=%v error=%w", state, found, err)
 	}
-	decision, err := driver.DecideLoop(ctx, LoopDecisionInput{
+	decisionInput := LoopDecisionInput{
 		WorkspaceID:           fixture.WorkspaceID,
 		IssueID:               issueID,
 		CheckpointID:          state.CheckpointID,
 		ExpectedGraphRevision: state.GraphRevision,
 		RequestID:             "role-dispatch-decision-1",
 		Decision:              "direct_repair",
-		RoleTargetOverride: &OrchestratorRoleAssignment{
-			AgentTargetID: "local:antigravity", Model: "gemini-3",
-			ReasoningEffort: "high",
-		},
-	})
+	}
+	for _, invalidTarget := range []string{"disabled-target", "missing-target"} {
+		decisionInput.RoleTargetOverride = &OrchestratorRoleAssignment{AgentTargetID: invalidTarget}
+		_, decisionErr := driver.DecideLoop(ctx, decisionInput)
+		unchanged, found, err := driver.GetLoopState(ctx, fixture.WorkspaceID, issueID)
+		if decisionErr == nil || err != nil || !found || unchanged != state {
+			return fmt.Errorf("invalid override %q: decision error=%v, loop state=%#v (was %#v), read error=%v",
+				invalidTarget, decisionErr, unchanged, state, err)
+		}
+		if launches := driver.RoleDispatchLaunches(); len(launches) != 0 {
+			return fmt.Errorf("invalid override %q launched roles: %#v", invalidTarget, launches)
+		}
+	}
+	// Reusing the request ID proves the rejected overrides did not admit a decision.
+	decisionInput.RoleTargetOverride = &OrchestratorRoleAssignment{
+		AgentTargetID: "local:antigravity", Model: "gemini-3",
+		ReasoningEffort: "high",
+	}
+	decision, err := driver.DecideLoop(ctx, decisionInput)
 	if err != nil {
 		return fmt.Errorf("DecideLoop(repair) error = %w", err)
 	}

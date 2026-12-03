@@ -207,3 +207,46 @@ func TestFailedIndependentReviewMainWakePromptFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestGoalReviewMainWakePromptUsesProjectedCapReachedGate(t *testing.T) {
+	prompt := MainWakePrompt(executionbiz.Wake{
+		IssueID: "issue-1", CheckpointID: "checkpoint-1",
+		CheckpointKind:     executionbiz.CheckpointKindAllTasksTerminal,
+		CheckpointRevision: 7,
+		ReviewMode:         executionbiz.ReviewModeIndependent,
+		ReviewID:           "review-1",
+		ReviewStatus:       executionbiz.GoalReviewStatusSubmitted,
+		ReviewVerdict:      executionbiz.GoalReviewVerdictMoreWork,
+		ReviewSummary:      "The acceptance test still fails.",
+		PendingGate:        executionbiz.GateKindCapReached,
+	})
+	for _, want := range []string{
+		"The loop round cap is reached. Only stop_for_manual is legal.",
+		"tutti plan issue loop-decision",
+		"--issue-id issue-1",
+		"--checkpoint-id checkpoint-1",
+		"--expected-graph-revision 7",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("MainWakePrompt() missing %q:\n%s", want, prompt)
+		}
+	}
+}
+
+func TestGoalReviewMainWakePromptFallsBackToReviewVerdictGate(t *testing.T) {
+	prompt := MainWakePrompt(executionbiz.Wake{
+		IssueID: "issue-1", CheckpointID: "checkpoint-1",
+		CheckpointKind:     executionbiz.CheckpointKindAllTasksTerminal,
+		CheckpointRevision: 7,
+		ReviewMode:         executionbiz.ReviewModeIndependent,
+		ReviewID:           "review-1",
+		ReviewStatus:       executionbiz.GoalReviewStatusSubmitted,
+		ReviewVerdict:      executionbiz.GoalReviewVerdictMoreWork,
+	})
+	if !strings.Contains(prompt, "tutti plan issue loop-decision") {
+		t.Fatalf("MainWakePrompt() missing the review-verdict gate:\n%s", prompt)
+	}
+	if strings.Contains(prompt, "The loop round cap is reached.") {
+		t.Fatalf("MainWakePrompt() must not claim a cap without a projected gate:\n%s", prompt)
+	}
+}

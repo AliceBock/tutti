@@ -127,3 +127,23 @@ func TestServiceRejectsInvalidProfiles(t *testing.T) {
 		t.Fatalf("Put() error = %v, want ErrInvalidProfile", err)
 	}
 }
+
+func TestValidateRoleTargetUsesCurrentCatalog(t *testing.T) {
+	service := Service{Targets: targetCatalogStub{targets: []agenttargetbiz.Target{
+		{ID: "enabled", Enabled: true},
+		{ID: "disabled", Enabled: false},
+	}}}
+	for _, test := range []struct {
+		id   string
+		want error
+	}{
+		{" enabled ", nil},
+		{"disabled", ErrDisabledAgentTarget},
+		{"missing", ErrUnknownAgentTarget},
+		{" ", ErrUnknownAgentTarget},
+	} {
+		if err := service.ValidateRoleTarget(context.Background(), test.id); !errors.Is(err, test.want) {
+			t.Errorf("target %q: got %v, want %v", test.id, err, test.want)
+		}
+	}
+}

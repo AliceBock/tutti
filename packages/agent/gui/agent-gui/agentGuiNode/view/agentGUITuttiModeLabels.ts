@@ -177,11 +177,17 @@ export function agentGUITuttiModeLabels(
     },
     tuttiModeOrchestratorPanel: {
       title: t("agentHost.agentGui.tuttiModePlan.orchestratorTitle"),
-      description: t("agentHost.agentGui.tuttiModePlan.orchestratorDescription"),
+      description: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDescription"
+      ),
       roleLabel: {
         planner: t("agentHost.agentGui.tuttiModePlan.orchestratorRolePlanner"),
-        executor: t("agentHost.agentGui.tuttiModePlan.orchestratorRoleExecutor"),
-        reviewer: t("agentHost.agentGui.tuttiModePlan.orchestratorRoleReviewer"),
+        executor: t(
+          "agentHost.agentGui.tuttiModePlan.orchestratorRoleExecutor"
+        ),
+        reviewer: t(
+          "agentHost.agentGui.tuttiModePlan.orchestratorRoleReviewer"
+        ),
         repair_planner: t(
           "agentHost.agentGui.tuttiModePlan.orchestratorRoleRepairPlanner"
         ),
@@ -196,7 +202,9 @@ export function agentGUITuttiModeLabels(
       ),
       inherit: t("agentHost.agentGui.tuttiModePlan.orchestratorInherit"),
       noAgents: t("agentHost.agentGui.tuttiModePlan.orchestratorNoAgents"),
-      executionMode: t("agentHost.agentGui.tuttiModePlan.orchestratorExecutionMode"),
+      executionMode: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorExecutionMode"
+      ),
       executionModeSingle: t(
         "agentHost.agentGui.tuttiModePlan.orchestratorExecutionSingle"
       ),
@@ -217,6 +225,9 @@ export function agentGUITuttiModeLabels(
       invalidRounds: t(
         "agentHost.agentGui.tuttiModePlan.orchestratorInvalidRounds"
       ),
+      modelWithoutTarget: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorModelWithoutTarget"
+      ),
       saveFailed: t("agentHost.agentGui.tuttiModePlan.orchestratorSaveFailed"),
       loopTitle: t("agentHost.agentGui.tuttiModePlan.orchestratorLoopTitle"),
       loopRound: (current, max) =>
@@ -228,7 +239,9 @@ export function agentGUITuttiModeLabels(
       loopGateReview: t(
         "agentHost.agentGui.tuttiModePlan.orchestratorLoopGateReview"
       ),
-      loopGateCap: t("agentHost.agentGui.tuttiModePlan.orchestratorLoopGateCap"),
+      loopGateCap: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorLoopGateCap"
+      ),
       decideDirect: t(
         "agentHost.agentGui.tuttiModePlan.orchestratorDecideDirect"
       ),
