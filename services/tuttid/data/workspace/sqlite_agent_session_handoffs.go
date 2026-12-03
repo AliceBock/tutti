@@ -56,3 +56,50 @@ RETURNING target_agent_session_id
 	}
 	return destinationID, nil
 }
+
+// ListPairedAgentSessionHandoffIDs returns every other non-deleted session ID
+// in the same workspace transitively linked to agentSessionID through
+// agent_session_handoffs.
+func (s *SQLiteStore) ListPairedAgentSessionHandoffIDs(ctx context.Context, workspaceID, agentSessionID string) ([]string, error) {
+	rows, err := s.writeDB.QueryContext(ctx, `
+WITH RECURSIVE paired(session_id) AS (
+  SELECT ?
+  UNION
+  SELECT CASE
+    WHEN h.source_agent_session_id = p.session_id THEN h.target_agent_session_id
+    ELSE h.source_agent_session_id
+  END
+  FROM agent_session_handoffs AS h
+  JOIN paired AS p
+    ON h.workspace_id = ?
+   AND (h.source_agent_session_id = p.session_id OR h.target_agent_session_id = p.session_id)
+)
+SELECT p.session_id
+FROM paired AS p
+JOIN workspace_agent_sessions AS s
+  ON s.workspace_id = ?
+ AND s.agent_session_id = p.session_id
+ AND s.deleted_at_unix_ms = 0
+WHERE p.session_id != ?
+ORDER BY p.session_id ASC
+`, agentSessionID, workspaceID, workspaceID, agentSessionID)
+	if err != nil {
+		return nil, fmt.Errorf("list paired agent session handoffs: %w", err)
+	}
+	defer rows.Close()
+
+	var paired []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan paired agent session handoff: %w", err)
+		}
+		if id != "" {
+			paired = append(paired, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate paired agent session handoffs: %w", err)
+	}
+	return paired, nil
+}

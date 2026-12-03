@@ -369,6 +369,57 @@ func TestServiceUpdateTitleRejectsOverlongTitle(t *testing.T) {
 	}
 }
 
+type fakeHandoffSessionReader struct {
+	paired map[string][]string
+}
+
+func (f fakeHandoffSessionReader) ListPairedAgentSessionHandoffIDs(_ context.Context, workspaceID string, agentSessionID string) ([]string, error) {
+	return append([]string(nil), f.paired[workspaceID+":"+agentSessionID]...), nil
+}
+
+func TestServiceUpdateTitleSyncsPairedHandoffSessions(t *testing.T) {
+	runtime := newFakeRuntime()
+	reader := &fakeSessionReader{
+		sessions: map[string]PersistedSession{
+			"ws-1:session-codex": {
+				ID: "session-codex", WorkspaceID: "ws-1", Provider: "codex", Cwd: "/workspace", Title: "Old codex", CreatedAtUnixMS: 1, UpdatedAtUnixMS: 10,
+			},
+			"ws-1:session-dsh": {
+				ID: "session-dsh", WorkspaceID: "ws-1", Provider: "acp:dsh", Cwd: "/workspace", Title: "Old dsh", CreatedAtUnixMS: 2, UpdatedAtUnixMS: 11,
+			},
+			"ws-1:session-agy": {
+				ID: "session-agy", WorkspaceID: "ws-1", Provider: "acp:antigravity", Cwd: "/workspace", Title: "Old agy", CreatedAtUnixMS: 3, UpdatedAtUnixMS: 12,
+			},
+			"ws-1:session-other": {
+				ID: "session-other", WorkspaceID: "ws-1", Provider: "codex", Cwd: "/workspace", Title: "Unrelated", CreatedAtUnixMS: 4, UpdatedAtUnixMS: 13,
+			},
+		},
+	}
+	service := newIsolatedAgentService(runtime)
+	service.SessionReader = reader
+	service.HandoffSessionReader = fakeHandoffSessionReader{
+		paired: map[string][]string{
+			"ws-1:session-codex": {"session-dsh", "session-agy", "session-missing"},
+		},
+	}
+
+	session, err := service.UpdateTitle(context.Background(), "ws-1", "session-codex", "Unified Task Title")
+	if err != nil {
+		t.Fatalf("UpdateTitle returned error: %v", err)
+	}
+	if value(session.Title) != "Unified Task Title" {
+		t.Fatalf("primary title = %q, want Unified Task Title", value(session.Title))
+	}
+	for _, id := range []string{"session-codex", "session-dsh", "session-agy"} {
+		if got := reader.sessions["ws-1:"+id].Title; got != "Unified Task Title" {
+			t.Fatalf("session %s title = %q, want Unified Task Title", id, got)
+		}
+	}
+	if got := reader.sessions["ws-1:session-other"].Title; got != "Unrelated" {
+		t.Fatalf("unrelated session title = %q, want Unrelated", got)
+	}
+}
+
 func TestServiceCreateResolvesProviderFromAgentTarget(t *testing.T) {
 	runtime := newFakeRuntime()
 	// Service.Create validates the Claude composer model via a hidden live

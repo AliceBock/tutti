@@ -55,8 +55,9 @@ type ServiceRuntimeConfig struct {
 }
 
 type ServiceSessionConfig struct {
-	Initializer       SessionInitializer
-	Reader            SessionReader
+	Initializer          SessionInitializer
+	Reader               SessionReader
+	HandoffSessionReader HandoffSessionReader
 	DeletedSessions   agenthost.DeletedSessionStore
 	PurgeStore        agenthost.SessionPurgeStore
 	DeletionGuard     agenthost.SessionDeletionGuard
@@ -120,6 +121,7 @@ func (s *Service) applyConfig(config ServiceConfig) {
 	s.SessionInitializer = config.Sessions.Initializer
 	s.WorkspaceAgentResolver = config.Composer.WorkspaceAgentResolver
 	s.SessionReader = config.Sessions.Reader
+	s.HandoffSessionReader = config.Sessions.HandoffSessionReader
 	s.SessionPurgeStore = config.Sessions.PurgeStore
 	s.SessionDeletionGuard = config.Sessions.DeletionGuard
 	s.AgentSessionResourceReleaser = config.Resources.AgentSessionResourceReleaser

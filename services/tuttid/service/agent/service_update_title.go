@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/tutti-os/tutti/packages/agent/daemon/titletext"
@@ -40,6 +41,7 @@ func (s *Service) UpdateTitle(ctx context.Context, workspaceID string, agentSess
 		}
 		return Session{}, err
 	}
+	s.syncPairedHandoffSessionTitles(ctx, workspaceID, agentSessionID, title)
 	persisted := persistedSessionFromHost(result.Canonical)
 	if strings.TrimSpace(result.Session.ID) != "" {
 		service := serviceSession(
@@ -55,4 +57,42 @@ func (s *Service) UpdateTitle(ctx context.Context, workspaceID string, agentSess
 		persisted,
 		s.persistedSessionCanResume(ctx, persisted),
 	))
+}
+
+func (s *Service) syncPairedHandoffSessionTitles(
+	ctx context.Context,
+	workspaceID string,
+	sourceSessionID string,
+	title string,
+) {
+	if s == nil || s.HandoffSessionReader == nil {
+		return
+	}
+	pairedIDs, err := s.HandoffSessionReader.ListPairedAgentSessionHandoffIDs(ctx, workspaceID, sourceSessionID)
+	if err != nil {
+		slog.Warn("list paired handoff sessions for title sync failed",
+			"workspace_id", workspaceID,
+			"agent_session_id", sourceSessionID,
+			"error", err,
+		)
+		return
+	}
+	for _, pairedID := range pairedIDs {
+		pairedID = strings.TrimSpace(pairedID)
+		if pairedID == "" || pairedID == sourceSessionID {
+			continue
+		}
+		if _, err := s.ApplicationHost().UpdateTitle(ctx, agenthost.UpdateTitleInput{
+			WorkspaceID:    workspaceID,
+			AgentSessionID: pairedID,
+			Title:          title,
+		}); err != nil {
+			slog.Warn("sync paired handoff session title failed",
+				"workspace_id", workspaceID,
+				"source_agent_session_id", sourceSessionID,
+				"paired_agent_session_id", pairedID,
+				"error", err,
+			)
+		}
+	}
 }

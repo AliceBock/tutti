@@ -425,8 +425,9 @@ func buildDaemonAPI(
 			ModelPlans:               modelPlansStore,
 		},
 		Sessions: agentservice.ServiceSessionConfig{
-			Initializer:       agentActivityProjection,
-			Reader:            agentActivityProjection,
+			Initializer:          agentActivityProjection,
+			Reader:               agentActivityProjection,
+			HandoffSessionReader: func() agentservice.HandoffSessionReader { r, _ := store.(agentservice.HandoffSessionReader); return r }(),
 			DeletedSessions:   agentActivityProjection,
 			PurgeStore:        agentSessionPurgeStore,
 			DeletionGuard:     sessionDeletionGuard,

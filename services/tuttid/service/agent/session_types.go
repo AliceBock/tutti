@@ -35,6 +35,7 @@ type Service struct {
 	SessionInitializer             SessionInitializer
 	WorkspaceAgentResolver         WorkspaceAgentResolver
 	SessionReader                  SessionReader
+	HandoffSessionReader           HandoffSessionReader
 	SessionPurgeStore              agenthost.SessionPurgeStore
 	SessionDeletionGuard           agenthost.SessionDeletionGuard
 	AgentSessionResourceReleaser   AgentSessionResourceReleaser
@@ -613,6 +614,10 @@ type SessionSettingsUpdater interface {
 
 type SessionTitleUpdater interface {
 	UpdateSessionTitle(context.Context, string, string, string) (PersistedSession, bool, error)
+}
+
+type HandoffSessionReader interface {
+	ListPairedAgentSessionHandoffIDs(ctx context.Context, workspaceID string, agentSessionID string) ([]string, error)
 }
 
 // ProviderRuntimeSession is an adapter/controller-private snapshot. Its
