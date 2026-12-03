@@ -893,7 +893,7 @@ export class WorkspaceSettingsService implements IWorkspaceSettingsService {
     agentTargetID: string
   ): Promise<OrchestratorTargetOptionsResult> {
     if (!this.dependencies.client.getOrchestratorTargetOptions) {
-      return { models: [], reasoningEfforts: [] };
+      return { models: [], reasoningEfforts: [], reasoningOptionsByModel: {} };
     }
     return await this.dependencies.client.getOrchestratorTargetOptions(
       workspaceID,

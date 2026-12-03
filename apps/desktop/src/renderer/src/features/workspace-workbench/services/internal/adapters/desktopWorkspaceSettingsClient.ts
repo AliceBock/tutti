@@ -86,6 +86,7 @@ export interface AutomationTargetCatalogResult {
 export interface OrchestratorTargetOptionsResult {
   models: { value: string; label: string }[];
   reasoningEfforts: { value: string; label: string }[];
+  reasoningOptionsByModel: Record<string, { value: string; label: string }[]>;
 }
 
 export interface PutModelPlanInput {
@@ -380,6 +381,20 @@ export function createDesktopWorkspaceSettingsClient(input: {
         provider as AgentTarget["provider"],
         { agentTargetId: agentTargetID, workspaceId: workspaceID }
       );
+      const reasoningOptionsByModel: Record<
+        string,
+        { value: string; label: string }[]
+      > = {};
+      for (const [modelID, list] of Object.entries(
+        options.reasoningOptionsByModel ?? {}
+      )) {
+        if (Array.isArray(list)) {
+          reasoningOptionsByModel[modelID] = list.map((option) => ({
+            value: option.value,
+            label: option.label
+          }));
+        }
+      }
       return {
         models: (options.modelConfig?.options ?? []).map((option) => ({
           value: option.value,
@@ -390,7 +405,8 @@ export function createDesktopWorkspaceSettingsClient(input: {
             value: option.value,
             label: option.label
           })
-        )
+        ),
+        reasoningOptionsByModel
       };
     },
     async createAutomationRule(workspaceID, body) {

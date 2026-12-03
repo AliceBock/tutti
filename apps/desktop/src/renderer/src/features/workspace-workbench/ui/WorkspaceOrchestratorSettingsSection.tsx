@@ -97,6 +97,9 @@ export function WorkspaceOrchestratorSettingsSection() {
   const [optionsByTarget, setOptionsByTarget] = useState<
     Record<string, OrchestratorTargetOptionsResult>
   >({});
+  const [loadingTargets, setLoadingTargets] = useState<Record<string, boolean>>(
+    {}
+  );
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -115,6 +118,7 @@ export function WorkspaceOrchestratorSettingsSection() {
       if (!workspaceID || !target) return;
       if (loadedTargetsRef.current.has(target.id)) return;
       loadedTargetsRef.current.add(target.id);
+      setLoadingTargets((prev) => ({ ...prev, [target.id]: true }));
       try {
         const result = await service.getOrchestratorTargetOptions(
           workspaceID,
@@ -124,6 +128,8 @@ export function WorkspaceOrchestratorSettingsSection() {
         setOptionsByTarget((prev) => ({ ...prev, [target.id]: result }));
       } catch {
         loadedTargetsRef.current.delete(target.id);
+      } finally {
+        setLoadingTargets((prev) => ({ ...prev, [target.id]: false }));
       }
     },
     [service, workspaceID]
@@ -144,6 +150,11 @@ export function WorkspaceOrchestratorSettingsSection() {
       const nextDraft = draftFromProfile(profile);
       setDraft(nextDraft);
       const targetMap = new Map(allTargets.map((item) => [item.id, item]));
+      for (const target of allTargets) {
+        if (target.enabled) {
+          void loadTargetOptions(target);
+        }
+      }
       for (const role of ROLE_KEYS) {
         const assignedID = nextDraft.roles[role].agentTargetId;
         if (assignedID) {
@@ -343,8 +354,15 @@ export function WorkspaceOrchestratorSettingsSection() {
           const options = assignment.agentTargetId
             ? optionsByTarget[assignment.agentTargetId]
             : undefined;
+          const isTargetLoading = Boolean(
+            assignment.agentTargetId && loadingTargets[assignment.agentTargetId]
+          );
           const models = options?.models ?? [];
-          const efforts = options?.reasoningEfforts ?? [];
+          const efforts =
+            (assignment.model &&
+              options?.reasoningOptionsByModel?.[assignment.model]?.length
+              ? options.reasoningOptionsByModel[assignment.model]
+              : options?.reasoningEfforts) ?? [];
           return (
             <div
               key={role}
@@ -389,6 +407,7 @@ export function WorkspaceOrchestratorSettingsSection() {
               <div className="flex flex-col gap-1.5">
                 <span className="text-[12px] text-[var(--text-secondary)]">
                   {t("workspace.settings.agent.orchestrator.model")}
+                  {isTargetLoading ? " …" : ""}
                 </span>
                 <Select
                   disabled={!assignment.agentTargetId}
@@ -421,6 +440,7 @@ export function WorkspaceOrchestratorSettingsSection() {
               <div className="flex flex-col gap-1.5">
                 <span className="text-[12px] text-[var(--text-secondary)]">
                   {t("workspace.settings.agent.orchestrator.reasoningEffort")}
+                  {isTargetLoading ? " …" : ""}
                 </span>
                 <Select
                   disabled={!assignment.agentTargetId}
