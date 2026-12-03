@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import {
   AGENT_GUI_PROVIDER_RAIL_PREFERENCES_EVENT,
   agentGUIProviderRailOrderStorageKey,
@@ -6,6 +6,10 @@ import {
   serializeAgentGUIProviderRailPreferences,
   type AgentGUIProviderRailPreferences
 } from "../model/agentGuiProviderRailOrder";
+
+export const AgentGUIProviderRailHiddenTargetsContext = createContext<
+  readonly string[] | undefined
+>(undefined);
 
 function readAgentGUIProviderRailPreferences(
   storageKey: string

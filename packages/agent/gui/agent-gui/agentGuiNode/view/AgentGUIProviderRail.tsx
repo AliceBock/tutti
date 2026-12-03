@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -42,7 +43,10 @@ import { isBetaAgentProvider } from "../../../shared/managedAgentProviders";
 import betaTagAssetUrl from "../../../app/renderer/assets/icons/agent-vinyl-beta-tag.svg";
 import styles from "../AgentGUINode.styles";
 import { AgentGUIProviderManagerDialog } from "./AgentGUIProviderManagerDialog";
-import { useAgentGUIProviderRailPreferences } from "./useAgentGUIProviderRailPreferences";
+import {
+  AgentGUIProviderRailHiddenTargetsContext,
+  useAgentGUIProviderRailPreferences
+} from "./useAgentGUIProviderRailPreferences";
 import { AgentGUIOwnerAvatar } from "../AgentGUIOwnerAvatar";
 import { AgentTargetInfoTooltip } from "../../../shared/AgentTargetInfoTooltip";
 import { useAgentTargetInfoRenderer } from "../../../shared/AgentTargetInfoRendererContext";
@@ -210,6 +214,7 @@ export const AgentGUIProviderRail = memo(function AgentGUIProviderRail({
   onUpdateConversationFilter
 }: AgentGUIProviderRailProps): React.JSX.Element {
   "use memo";
+  const hiddenTargetIds = useContext(AgentGUIProviderRailHiddenTargetsContext);
   const {
     persistPreferences: persistProviderRailPreferences,
     preferences: providerRailPreferences
@@ -292,8 +297,8 @@ export const AgentGUIProviderRail = memo(function AgentGUIProviderRail({
       applyAgentGUIProviderRailVisibility(
         providerTiles,
         effectiveHiddenTargetIds
-      ),
-    [effectiveHiddenTargetIds, providerTiles]
+      ).filter((target) => !hiddenTargetIds?.includes(target.targetId)),
+    [effectiveHiddenTargetIds, hiddenTargetIds, providerTiles]
   );
   const allTileSelected = conversationFilter.kind === "all";
   const selectAllProviders = useCallback(() => {

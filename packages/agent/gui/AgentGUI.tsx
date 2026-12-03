@@ -18,6 +18,7 @@ import {
   type AgentGUINodeProps
 } from "./agent-gui/agentGuiNode/AgentGUINode";
 import { AgentGUIActivityHostProvider } from "./agentActivityHost";
+import { AgentGUIProviderRailHiddenTargetsContext } from "./agent-gui/agentGuiNode/view/useAgentGUIProviderRailPreferences";
 import { AgentGuiI18nProvider, type AgentGuiI18nLocale } from "./i18n/index";
 import {
   TuttiModePlanReviewRuntimeProvider,
@@ -67,6 +68,7 @@ export interface AgentGUIProps extends Omit<
   handoffAgentDirectory?: AgentGUIAgentDirectorySnapshot;
   allAgentsPresentation?: AgentGUIAllAgentsPresentation | null;
   renderAgentsEmpty?: AgentGUIAgentsEmptyRenderer;
+  providerRailHiddenTargetIds?: readonly string[];
   agentActivityRuntime: AgentGUIRuntime;
   agentSideConversationRuntime?: AgentSideConversationRuntime | null;
   agentHostApi?: AgentHostInputApi | null;
@@ -89,6 +91,7 @@ export const AgentGUI = memo(function AgentGUI({
   handoffAgentDirectory,
   allAgentsPresentation = null,
   renderAgentsEmpty,
+  providerRailHiddenTargetIds,
   disabled,
   i18n,
   locale,
@@ -217,7 +220,11 @@ export const AgentGUI = memo(function AgentGUI({
   );
   return (
     <TooltipProvider delayDuration={120} skipDelayDuration={0}>
-      {content}
+      <AgentGUIProviderRailHiddenTargetsContext.Provider
+        value={providerRailHiddenTargetIds}
+      >
+        {content}
+      </AgentGUIProviderRailHiddenTargetsContext.Provider>
     </TooltipProvider>
   );
 });

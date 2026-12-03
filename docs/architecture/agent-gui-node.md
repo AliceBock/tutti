@@ -3423,6 +3423,9 @@ descriptors. Its Enable/Disable control reads all Agent Targets from
 `IAgentsService` and persists the daemon-owned Agent Target `enabled` field.
 Tutti Agent is the built-in exception: its target is always enabled, its row
 cannot be disabled, and it has no separate developer visibility switch.
+The Desktop host omits `local:tutti-agent` from the left Agent filter rail
+through `providerRailHiddenTargetIds`. The exclusion applies only to the rail;
+existing Tutti Agent conversations still appear under All.
 Other disabled targets remain in this settings control plane so they can be
 re-enabled, but they are excluded from the AgentGUI agent projection and from
 CLI discovery and launch. The device-global provider-rail preferences remain

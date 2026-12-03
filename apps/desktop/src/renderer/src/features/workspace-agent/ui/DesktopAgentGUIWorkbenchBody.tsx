@@ -782,6 +782,7 @@ function DesktopAgentGUISurfaceImpl({
       <AgentGUI
         agentDirectory={agentDirectory}
         allAgentsPresentation={allAgentsPresentation}
+        providerRailHiddenTargetIds={DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS}
         renderAgentsEmpty={renderAgentsEmpty}
         agentActivityRuntime={agentActivityRuntime}
         agentSideConversationRuntime={
@@ -819,6 +820,8 @@ function DesktopAgentGUISurfaceImpl({
     </>
   );
 }
+
+const DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS = ["local:tutti-agent"] as const;
 
 export const DesktopAgentGUISurface = DesktopAgentGUISurfaceImpl;
 
