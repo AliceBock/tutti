@@ -29,7 +29,7 @@ func ParseRuntimeConfigOptionModels(value any, modelOptionID string) ([]ModelOpt
 		if strings.TrimSpace(descriptor.ID) != modelOptionID {
 			continue
 		}
-		models := appendRuntimeConfigOptionModels(nil, descriptor.Options)
+		models := appendRuntimeConfigOptionModels(nil, descriptor.Options, "")
 		return models, true, nil
 	}
 	return nil, false, nil
@@ -38,17 +38,28 @@ func ParseRuntimeConfigOptionModels(value any, modelOptionID string) ([]ModelOpt
 func appendRuntimeConfigOptionModels(
 	models []ModelOption,
 	rawOptions []json.RawMessage,
+	groupLabel string,
 ) []ModelOption {
 	for _, rawOption := range rawOptions {
 		if model, ok := NormalizeRuntimeConfigOptionModel(rawOption); ok {
+			if groupLabel != "" {
+				suffix := "(" + groupLabel + ")"
+				if !strings.HasSuffix(model.DisplayName, suffix) {
+					model.DisplayName = model.DisplayName + " " + suffix
+				}
+			}
 			models = append(models, model)
 			continue
 		}
 		var group struct {
+			Group   string            `json:"group"`
+			Name    string            `json:"name"`
+			Label   string            `json:"label"`
 			Options []json.RawMessage `json:"options"`
 		}
 		if err := json.Unmarshal(rawOption, &group); err == nil && len(group.Options) > 0 {
-			models = appendRuntimeConfigOptionModels(models, group.Options)
+			nextGroup := firstNonBlank(group.Label, group.Name, group.Group, groupLabel)
+			models = appendRuntimeConfigOptionModels(models, group.Options, nextGroup)
 		}
 	}
 	return models
