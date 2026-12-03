@@ -561,7 +561,7 @@ func (s *Service) mergeLiveComposerModelsForComposerOptions(
 			} else if persisted, ok := s.persistedLiveModelFallbackForScope(scope, now); ok {
 				liveModels = persisted
 				modelSource = runtimeLiveModelCatalogSource
-			} else {
+			} else if !input.skipHiddenLiveModelDiscovery {
 				discovered, err := s.discoverLiveComposerModels(ctx, input, effectiveSettings)
 				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					return ComposerOptions{}, err

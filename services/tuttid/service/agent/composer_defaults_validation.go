@@ -41,6 +41,7 @@ func (s *Service) ValidateAgentComposerDefaultsPatch(
 		AgentTargetID:            agentTargetID,
 		Provider:                 launch.Provider,
 		Settings:                 settings,
+		Section:                  ComposerOptionsSectionCore,
 		IncludeCapabilityCatalog: boolPointer(false),
 	})
 	if err != nil {
@@ -169,13 +170,27 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 		// state instead of treating old data as an explicit invalid request.
 		settings.PermissionModeID = ""
 	}
+	skipHiddenDiscovery := !modelExplicit && !reasoningEffortExplicit && settings.Speed == "" && settings.ReasoningEffort == ""
+	if skipHiddenDiscovery && s.AgentComposerDefaultsReader != nil && strings.TrimSpace(input.AgentTargetID) != "" {
+		defaults, err := s.AgentComposerDefaultsReader.GetAgentComposerDefaultsForTarget(ctx, strings.TrimSpace(input.AgentTargetID))
+		if err != nil {
+			return fmt.Errorf("get agent composer defaults for validation: %w", err)
+		}
+		if strings.TrimSpace(defaults.Model) != "" ||
+			strings.TrimSpace(defaults.ReasoningEffort) != "" ||
+			strings.TrimSpace(defaults.Speed) != "" {
+			skipHiddenDiscovery = false
+		}
+	}
 	options, err := s.GetComposerOptions(ctx, ComposerOptionsInput{
-		AgentTargetID:            input.AgentTargetID,
-		Provider:                 input.Provider,
-		WorkspaceID:              workspaceID,
-		Cwd:                      cwd,
-		Settings:                 settings,
-		IncludeCapabilityCatalog: boolPointer(false),
+		AgentTargetID:                input.AgentTargetID,
+		Provider:                     input.Provider,
+		WorkspaceID:                  workspaceID,
+		Cwd:                          cwd,
+		Settings:                     settings,
+		Section:                      ComposerOptionsSectionCore,
+		IncludeCapabilityCatalog:     boolPointer(false),
+		skipHiddenLiveModelDiscovery: skipHiddenDiscovery,
 	})
 	if err != nil {
 		return err

@@ -7,7 +7,9 @@ import { isWorkspaceAgentSessionNotFoundError } from "./workspaceAgentActivityDi
 type HandoffSession = Pick<
   AgentActivitySession,
   "agentSessionId" | "agentTargetId" | "cwd" | "railSectionKey"
->;
+> & {
+  title?: string | null;
+};
 
 export interface DesktopAgentHandoffRequest {
   workspaceId: string;
@@ -40,11 +42,13 @@ export async function resolveDesktopAgentHandoffSession(
     userProjectPath
   }: DesktopAgentHandoffRequest
 ): Promise<HandoffSession> {
-  const agentSessionId = await dependencies.reserve(
-    workspaceId,
-    sourceAgentSessionId,
-    agentTargetId
-  );
+  const [agentSessionId, sourceResult] = await Promise.all([
+    dependencies.reserve(workspaceId, sourceAgentSessionId, agentTargetId),
+    dependencies.getSession(workspaceId, sourceAgentSessionId).then(
+      (session) => ({ ok: true as const, session }),
+      (error: unknown) => ({ ok: false as const, error })
+    )
+  ]);
   const existing = await dependencies
     .getSession(workspaceId, agentSessionId)
     .catch((error: unknown) => {
@@ -55,20 +59,22 @@ export async function resolveDesktopAgentHandoffSession(
     return requireHandoffTarget(existing, agentSessionId, agentTargetId);
   }
 
-  const source = await dependencies.getSession(
-    workspaceId,
-    sourceAgentSessionId
-  );
+  if (!sourceResult.ok) {
+    throw sourceResult.error;
+  }
+  const source = sourceResult.session;
   const sectionKey = source.railSectionKey?.trim();
   const projectPath = userProjectPath?.trim();
   if (!sectionKey || (sectionKey !== "conversations" && !projectPath)) {
     throw new Error("Handoff source project is unavailable");
   }
+  const sourceTitle = source.title?.trim();
   const input: AgentActivityCreateSessionInput = {
     workspaceId,
     agentSessionId,
     agentTargetId,
     clientSubmitId: crypto.randomUUID(),
+    ...(sourceTitle ? { title: sourceTitle } : {}),
     ...(sectionKey === "conversations" || !projectPath
       ? {
           noProject: true,

@@ -91,9 +91,10 @@ type ComposerOptionsInput struct {
 	// discovery for internal probes and subscription checks that must not
 	// inherit the workspace target binding. It is daemon-only and must not be
 	// exposed as a user-facing session setting.
-	IgnoreModelPlanBinding   bool
-	providerTargetRef        map[string]any
-	extensionComposerProfile ExtensionComposerProfile
+	IgnoreModelPlanBinding       bool
+	skipHiddenLiveModelDiscovery bool
+	providerTargetRef            map[string]any
+	extensionComposerProfile     ExtensionComposerProfile
 }
 
 // ComposerOptionsSection lets callers consume the independent parts of the

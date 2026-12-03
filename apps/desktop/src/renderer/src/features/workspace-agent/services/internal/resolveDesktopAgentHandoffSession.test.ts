@@ -79,3 +79,37 @@ test("a handoff propagates a failed session lookup instead of creating a replace
     error
   );
 });
+
+test("a handoff inherits a non-empty source session title on creation", async () => {
+  const calls: unknown[] = [];
+  const target = {
+    agentSessionId: "paired",
+    agentTargetId: "local:codex",
+    cwd: "C:/Users/test/SMARTLM-worktree",
+    title: "Refactor auth flow"
+  };
+  await resolveDesktopAgentHandoffSession(
+    {
+      reserve: async () => "paired",
+      async getSession(_workspaceId, id) {
+        if (id === "source") {
+          return {
+            agentSessionId: "source",
+            agentTargetId: "extension:dsh",
+            cwd: "C:/Users/test/SMARTLM-worktree",
+            railSectionKey: "project:smartlm",
+            title: "  Refactor auth flow  "
+          };
+        }
+        throw missingSession;
+      },
+      async createSession(input) {
+        calls.push(input);
+        return target;
+      }
+    },
+    request
+  );
+  assert.equal(calls.length, 1);
+  assert.equal((calls[0] as { title?: string }).title, "Refactor auth flow");
+});

@@ -206,6 +206,32 @@ func TestValidateAgentComposerDefaultsPatchUsesObservedExtensionReasoningOptions
 	}
 }
 
+func TestServiceCreateSkipsHiddenDiscoveryForColdDefaultExtensionLaunch(t *testing.T) {
+	ctx := context.Background()
+	runtime, service := newExtensionComposerValidationService(t)
+	cwd := resolvedComposerValidationCwd(t, service, t.TempDir())
+	hiddenStarts := 0
+	runtime.startHook = func(input RuntimeStartInput, session ProviderRuntimeSession) ProviderRuntimeSession {
+		if input.Visible != nil && !*input.Visible {
+			hiddenStarts++
+		}
+		return session
+	}
+
+	if _, err := service.Create(ctx, "workspace-cold-handoff", CreateSessionInput{
+		AgentTargetID: extensionComposerValidationTargetID,
+		Cwd:           &cwd,
+	}); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if hiddenStarts != 0 {
+		t.Fatalf("hidden discovery starts = %d, want 0 for cold default extension launch", hiddenStarts)
+	}
+	if starts := visibleRuntimeStarts(runtime.startCalls); len(starts) != 1 {
+		t.Fatalf("visible starts = %d, want 1", len(starts))
+	}
+}
+
 func composerValidationConfigHasValue(config ComposerConfigOption, value string) bool {
 	for _, option := range config.Options {
 		if option.Value == value {

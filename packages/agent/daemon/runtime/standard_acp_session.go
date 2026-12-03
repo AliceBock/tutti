@@ -492,10 +492,40 @@ func (a *standardACPAdapter) startInitializedClient(
 	return client, initializeResult, err
 }
 
+const standardACPConnectorCapabilitiesTTL = 5 * time.Minute
+
+func (a *standardACPAdapter) cachedConnectorCapabilities() (ConnectorCapabilities, bool) {
+	if a == nil {
+		return ConnectorCapabilities{}, false
+	}
+	a.connectorCapMu.Lock()
+	defer a.connectorCapMu.Unlock()
+	if !a.connectorCapCached || time.Since(a.connectorCapAt) >= standardACPConnectorCapabilitiesTTL {
+		return ConnectorCapabilities{}, false
+	}
+	return a.connectorCapValue, true
+}
+
+func (a *standardACPAdapter) recordConnectorCapabilities(initializeResult json.RawMessage) ConnectorCapabilities {
+	capabilities := ConnectorCapabilities{HTTPMCP: standardACPHTTPMCPSupported(initializeResult)}
+	if a == nil {
+		return capabilities
+	}
+	a.connectorCapMu.Lock()
+	a.connectorCapCached = true
+	a.connectorCapValue = capabilities
+	a.connectorCapAt = time.Now()
+	a.connectorCapMu.Unlock()
+	return capabilities
+}
+
 func (a *standardACPAdapter) ConnectorCapabilities(
 	ctx context.Context,
 	session Session,
 ) (ConnectorCapabilities, error) {
+	if cached, ok := a.cachedConnectorCapabilities(); ok {
+		return cached, nil
+	}
 	client, initializeResult, _, err := a.startClient(ctx, session, false, false)
 	if err != nil {
 		return ConnectorCapabilities{}, err
@@ -503,7 +533,7 @@ func (a *standardACPAdapter) ConnectorCapabilities(
 	if err := client.Close(); err != nil {
 		slog.WarnContext(ctx, "close ACP Connector capability probe", "provider", a.Provider(), "error", err)
 	}
-	return ConnectorCapabilities{HTTPMCP: standardACPHTTPMCPSupported(initializeResult)}, nil
+	return a.recordConnectorCapabilities(initializeResult), nil
 }
 
 func (a *standardACPAdapter) startClient(
@@ -657,6 +687,7 @@ func (a *standardACPAdapter) startClient(
 		"elapsed_ms":       time.Since(initializeStartedAt).Milliseconds(),
 		"agent_info":       acpAgentInfo(initializeResult),
 	})
+	a.recordConnectorCapabilities(initializeResult)
 
 	if runBeforeNewSession && a.config.beforeNewSession != nil {
 		beforeNewSessionStartedAt := time.Now()

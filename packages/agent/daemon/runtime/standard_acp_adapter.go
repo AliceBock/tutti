@@ -167,6 +167,10 @@ type standardACPAdapter struct {
 	promptImageMaterializer    providerPromptImageMaterializer
 	lifecycleMu                sync.Mutex
 	lifecycleLocks             map[string]*standardACPSessionLock
+	connectorCapMu             sync.Mutex
+	connectorCapCached         bool
+	connectorCapValue          ConnectorCapabilities
+	connectorCapAt             time.Time
 }
 
 type standardACPSession struct {

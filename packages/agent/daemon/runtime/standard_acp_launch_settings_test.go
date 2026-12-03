@@ -619,6 +619,56 @@ func TestStandardACPConnectorCapabilitiesRequireExplicitHTTPDeclaration(t *testi
 	}
 }
 
+func TestStandardACPConnectorCapabilitiesCachesProbeAndStartInitialize(t *testing.T) {
+	t.Parallel()
+
+	t.Run("probe reuses cached capability", func(t *testing.T) {
+		t.Parallel()
+		transport := newStandardACPTransport("Capability ACP", "capability-session")
+		transport.conn.supportsHTTPMCP = true
+		adapter, err := NewStandardACPAdapter(StandardACPAdapterConfig{
+			Provider: "acp:capability", Name: "capability-acp", DisplayName: "Capability ACP", Command: []string{"capability-acp", "stdio"},
+		}, transport, LegacyHostMetadata())
+		if err != nil {
+			t.Fatalf("NewStandardACPAdapter: %v", err)
+		}
+		capAdapter := adapter.(ConnectorCapabilityAdapter)
+		first, err := capAdapter.ConnectorCapabilities(t.Context(), standardTestSession("acp:capability"))
+		if err != nil || !first.HTTPMCP {
+			t.Fatalf("first ConnectorCapabilities = %+v, %v; want HTTPMCP=true", first, err)
+		}
+		second, err := capAdapter.ConnectorCapabilities(t.Context(), standardTestSession("acp:capability"))
+		if err != nil || !second.HTTPMCP {
+			t.Fatalf("second ConnectorCapabilities = %+v, %v; want HTTPMCP=true", second, err)
+		}
+		if len(transport.specs) != 1 {
+			t.Fatalf("transport starts = %d, want 1 (cached probe)", len(transport.specs))
+		}
+	})
+
+	t.Run("Start populates connector capability cache", func(t *testing.T) {
+		t.Parallel()
+		transport := newStandardACPTransport("Capability ACP", "capability-session")
+		transport.conn.supportsHTTPMCP = false
+		adapter, err := NewStandardACPAdapter(StandardACPAdapterConfig{
+			Provider: "acp:capability", Name: "capability-acp", DisplayName: "Capability ACP", Command: []string{"capability-acp", "stdio"},
+		}, transport, LegacyHostMetadata())
+		if err != nil {
+			t.Fatalf("NewStandardACPAdapter: %v", err)
+		}
+		if _, err := adapter.Start(t.Context(), standardTestSession("acp:capability")); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		capabilities, err := adapter.(ConnectorCapabilityAdapter).ConnectorCapabilities(t.Context(), standardTestSession("acp:capability"))
+		if err != nil || capabilities.HTTPMCP {
+			t.Fatalf("ConnectorCapabilities after Start = %+v, %v; want HTTPMCP=false", capabilities, err)
+		}
+		if len(transport.specs) != 1 {
+			t.Fatalf("transport starts = %d, want 1 (reused Start initialize)", len(transport.specs))
+		}
+	})
+}
+
 func TestStandardACPSetModelCarriesAdvertisedPerModelReasoningMetadata(t *testing.T) {
 	t.Parallel()
 
