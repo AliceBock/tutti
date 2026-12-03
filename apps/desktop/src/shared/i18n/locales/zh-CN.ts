@@ -635,7 +635,36 @@ export const zhCN = {
           agents: "Agent Runtime",
           automation: "自动化",
           customAgents: "自定义 Agent",
-          general: "通用设置"
+          general: "通用设置",
+          orchestrator: "角色编排"
+        },
+        orchestrator: {
+          title: "工作流角色编排",
+          description:
+            "为每个交付阶段分配对应的 Agent、模型和思考强度，可在运行前或循环轮次之间随时更换",
+          executionMode: "执行模式",
+          executionSingle: "单 Agent",
+          executionMulti: "多 Agent",
+          maxLoopRounds: "最大循环轮次",
+          agent: "Agent",
+          model: "模型",
+          reasoningEffort: "思考强度",
+          inherit: "继承默认",
+          noAgents: "未发现已启用的 Agent",
+          save: "保存",
+          saving: "正在保存…",
+          saved: "已保存",
+          loadFailed: "无法加载角色编排配置",
+          saveFailed: "保存角色编排配置失败",
+          invalidRounds: "最大循环轮次需在 1 到 10 之间",
+          retry: "重试",
+          roles: {
+            planner: "方案规划",
+            executor: "执行落地",
+            reviewer: "独立只读审核",
+            repair_planner: "修复规划",
+            architecture_advisor: "架构拆分"
+          }
         }
       },
       appearance: {

@@ -101,7 +101,8 @@ export type WorkspaceSettingsAgentTab =
   | "agents"
   | "connectors"
   | "customAgents"
-  | "automation";
+  | "automation"
+  | "orchestrator";
 
 export type WorkspaceModelPlanProtocol = "anthropic" | "openai";
 

@@ -6,6 +6,8 @@ import type {
 import type {
   AgentTarget,
   AutomationRule,
+  OrchestratorRoleProfile,
+  OrchestratorRoleProfileUpdate,
   PutAutomationRuleRequest,
   PutWorkspaceAgentRequest,
   TuttidClient
@@ -79,6 +81,11 @@ export type PutAutomationRuleInput = PutAutomationRuleRequest;
 export interface AutomationTargetCatalogResult {
   permissionModes: { id: string; label: string }[];
   tools: { id: string; label: string }[];
+}
+
+export interface OrchestratorTargetOptionsResult {
+  models: { value: string; label: string }[];
+  reasoningEfforts: { value: string; label: string }[];
 }
 
 export interface PutModelPlanInput {
@@ -200,6 +207,18 @@ export interface DesktopWorkspaceSettingsClient {
     provider: string,
     agentTargetID: string
   ): Promise<AutomationTargetCatalogResult>;
+  getOrchestratorRoleProfile?(
+    workspaceID: string
+  ): Promise<OrchestratorRoleProfile>;
+  putOrchestratorRoleProfile?(
+    workspaceID: string,
+    input: OrchestratorRoleProfileUpdate
+  ): Promise<OrchestratorRoleProfile>;
+  getOrchestratorTargetOptions?(
+    workspaceID: string,
+    provider: string,
+    agentTargetID: string
+  ): Promise<OrchestratorTargetOptionsResult>;
   updateAutomationRule(
     workspaceID: string,
     automationRuleID: string,
@@ -254,12 +273,14 @@ export function createDesktopWorkspaceSettingsClient(input: {
     | "deleteAutomationRule"
     | "deleteWorkspaceAgent"
     | "getAgentProviderComposerOptions"
+    | "getWorkspaceOrchestratorRoleProfile"
     | "listWorkspaceDeletedAgentSessions"
     | "listAgentTargets"
     | "listAutomationRules"
     | "listWorkspaceAgents"
     | "purgeWorkspaceDeletedAgentSession"
     | "purgeWorkspaceDeletedAgentSessions"
+    | "putWorkspaceOrchestratorRoleProfile"
     | "restoreWorkspaceDeletedAgentSession"
     | "setSystemAgentTargetEnabled"
     | "updateAutomationRule"
@@ -341,6 +362,35 @@ export function createDesktopWorkspaceSettingsClient(input: {
               option.kind !== "skill" && option.status !== "unsupported"
           )
           .map((option) => ({ id: option.id, label: option.label }))
+      };
+    },
+    async getOrchestratorRoleProfile(workspaceID) {
+      return await input.tuttidClient.getWorkspaceOrchestratorRoleProfile(
+        workspaceID
+      );
+    },
+    async putOrchestratorRoleProfile(workspaceID, body) {
+      return await input.tuttidClient.putWorkspaceOrchestratorRoleProfile(
+        workspaceID,
+        body
+      );
+    },
+    async getOrchestratorTargetOptions(workspaceID, provider, agentTargetID) {
+      const options = await input.tuttidClient.getAgentProviderComposerOptions(
+        provider as AgentTarget["provider"],
+        { agentTargetId: agentTargetID, workspaceId: workspaceID }
+      );
+      return {
+        models: (options.modelConfig?.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.label
+        })),
+        reasoningEfforts: (options.reasoningConfig?.options ?? []).map(
+          (option) => ({
+            value: option.value,
+            label: option.label
+          })
+        )
       };
     },
     async createAutomationRule(workspaceID, body) {

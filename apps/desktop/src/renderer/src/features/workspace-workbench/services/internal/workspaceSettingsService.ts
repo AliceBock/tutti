@@ -66,7 +66,15 @@ import type {
   WorkspaceSettingsWorkspaceInput
 } from "../workspaceSettingsService.interface";
 import type { WorkspaceSettingsAgentTab } from "../workspaceSettingsTypes";
-import type { DesktopWorkspaceSettingsClient } from "./adapters/desktopWorkspaceSettingsClient.ts";
+import type {
+  AgentTarget,
+  OrchestratorRoleProfile,
+  OrchestratorRoleProfileUpdate
+} from "@tutti-os/client-tuttid-ts";
+import type {
+  DesktopWorkspaceSettingsClient,
+  OrchestratorTargetOptionsResult
+} from "./adapters/desktopWorkspaceSettingsClient.ts";
 import { formatWorkspaceSettingsBytes } from "../workspaceSettingsFormat.ts";
 import { createWorkspaceSettingsStore } from "./workspaceSettingsStore.ts";
 import { writeDeveloperPanelVisible } from "./developerPanelVisibility.ts";
@@ -211,6 +219,9 @@ export class WorkspaceSettingsService implements IWorkspaceSettingsService {
     } else if (options?.pane === "automation-rules") {
       this.store.activeSection = "agent";
       this.store.agentTab = "automation";
+    } else if (options?.pane === "orchestrator") {
+      this.store.activeSection = "agent";
+      this.store.agentTab = "orchestrator";
     }
     const wasOpen = this.store.open;
     this.store.open = true;
@@ -846,6 +857,49 @@ export class WorkspaceSettingsService implements IWorkspaceSettingsService {
     } finally {
       this.store.developerLogs.exporting = false;
     }
+  }
+
+  listAgentTargets(): Promise<AgentTarget[]> {
+    return this.dependencies.client.listAgentTargets();
+  }
+
+  async getOrchestratorRoleProfile(
+    workspaceID: string
+  ): Promise<OrchestratorRoleProfile> {
+    if (!this.dependencies.client.getOrchestratorRoleProfile) {
+      throw new Error("Orchestrator role profile client unavailable");
+    }
+    return await this.dependencies.client.getOrchestratorRoleProfile(
+      workspaceID
+    );
+  }
+
+  async putOrchestratorRoleProfile(
+    workspaceID: string,
+    input: OrchestratorRoleProfileUpdate
+  ): Promise<OrchestratorRoleProfile> {
+    if (!this.dependencies.client.putOrchestratorRoleProfile) {
+      throw new Error("Orchestrator role profile client unavailable");
+    }
+    return await this.dependencies.client.putOrchestratorRoleProfile(
+      workspaceID,
+      input
+    );
+  }
+
+  async getOrchestratorTargetOptions(
+    workspaceID: string,
+    provider: string,
+    agentTargetID: string
+  ): Promise<OrchestratorTargetOptionsResult> {
+    if (!this.dependencies.client.getOrchestratorTargetOptions) {
+      return { models: [], reasoningEfforts: [] };
+    }
+    return await this.dependencies.client.getOrchestratorTargetOptions(
+      workspaceID,
+      provider,
+      agentTargetID
+    );
   }
 
   openLogDirectory(): Promise<void> {

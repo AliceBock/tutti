@@ -123,3 +123,14 @@ test("deleted conversations uses one project filter and a virtualized scrolling 
     /function PermanentDeleteDialog[\s\S]{0,1600}deletedConversations\.permanentDelete/
   );
 });
+
+test("workspace settings exposes Orchestrator under Agent tabs", () => {
+  const customAgents = panelSource.indexOf('value: "customAgents" as const');
+  const orchestrator = panelSource.indexOf('value: "orchestrator" as const');
+
+  assert.ok(orchestrator > customAgents);
+  assert.match(
+    panelSource,
+    /agentTab === "orchestrator"[\s\S]{0,220}<WorkspaceOrchestratorSettingsSection \/>/
+  );
+});

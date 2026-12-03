@@ -113,6 +113,7 @@ import { WorkspaceDeveloperSettingsSection } from "./WorkspaceDeveloperSettingsS
 import { WorkspaceLabFeatureGateRows } from "./WorkspaceLabFeatureGateRows";
 import { WorkspaceAgentsSection } from "./WorkspaceAgentsSection";
 import { WorkspaceAutomationRulesSection } from "./WorkspaceAutomationRulesSection";
+import { WorkspaceOrchestratorSettingsSection } from "./WorkspaceOrchestratorSettingsSection";
 import { SettingsRows } from "./WorkspaceSettingsRows";
 import {
   normalizeWorkspaceSettingsDefaultAgentProvider,
@@ -438,7 +439,11 @@ export function WorkspaceSettingsPanel({
                                 )
                               }
                             ]
-                          : [])
+                          : []),
+                        {
+                          value: "orchestrator" as const,
+                          label: t("workspace.settings.agent.tabs.orchestrator")
+                        }
                       ]}
                       value={settingsState.agentTab}
                       onValueChange={(tab) =>
@@ -512,6 +517,10 @@ export function WorkspaceSettingsPanel({
                     automationRulesEnabled ? (
                     <SettingsRows>
                       <WorkspaceAutomationRulesSection />
+                    </SettingsRows>
+                  ) : settingsState.agentTab === "orchestrator" ? (
+                    <SettingsRows>
+                      <WorkspaceOrchestratorSettingsSection />
                     </SettingsRows>
                   ) : (
                     <WorkspaceAgentSettingsSection

@@ -11,6 +11,12 @@ import type {
 } from "@shared/contracts/ipc";
 import type { DesktopLocale } from "@shared/i18n";
 import type {
+  AgentTarget,
+  OrchestratorRoleProfile,
+  OrchestratorRoleProfileUpdate
+} from "@tutti-os/client-tuttid-ts";
+import type { OrchestratorTargetOptionsResult } from "./internal/adapters/desktopWorkspaceSettingsClient.ts";
+import type {
   DesktopDefaultAgentProvider,
   DesktopAgentConversationDetailMode,
   DesktopAppCatalogChannel,
@@ -192,6 +198,19 @@ export interface IWorkspaceSettingsService {
   exportDeveloperLogs(input: ExportDeveloperLogsInput): Promise<void>;
   openLogDirectory(): Promise<void>;
   openLogFile(kind: DesktopDeveloperLogKind): Promise<void>;
+  listAgentTargets(): Promise<AgentTarget[]>;
+  getOrchestratorRoleProfile(
+    workspaceID: string
+  ): Promise<OrchestratorRoleProfile>;
+  putOrchestratorRoleProfile(
+    workspaceID: string,
+    input: OrchestratorRoleProfileUpdate
+  ): Promise<OrchestratorRoleProfile>;
+  getOrchestratorTargetOptions(
+    workspaceID: string,
+    provider: string,
+    agentTargetID: string
+  ): Promise<OrchestratorTargetOptionsResult>;
   refreshDeveloperLogs(): Promise<void>;
   syncWorkspace(workspace: WorkspaceSettingsWorkspaceInput): void;
 }

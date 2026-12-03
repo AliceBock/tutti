@@ -660,7 +660,36 @@ export const en = {
           agents: "Agent Runtime",
           automation: "Automation",
           customAgents: "Custom Agents",
-          general: "General Settings"
+          general: "General Settings",
+          orchestrator: "Orchestrator"
+        },
+        orchestrator: {
+          title: "Workflow Orchestrator",
+          description:
+            "Assign which Agent, model, and reasoning effort runs each delivery stage. You can swap any role before a run or between loop rounds.",
+          executionMode: "Execution mode",
+          executionSingle: "Single Agent",
+          executionMulti: "Multi-Agent",
+          maxLoopRounds: "Max loop rounds",
+          agent: "Agent",
+          model: "Model",
+          reasoningEffort: "Reasoning effort",
+          inherit: "Inherit",
+          noAgents: "No enabled Agents found",
+          save: "Save",
+          saving: "Saving…",
+          saved: "Saved",
+          loadFailed: "Unable to load Orchestrator configuration",
+          saveFailed: "Unable to save Orchestrator configuration",
+          invalidRounds: "Max loop rounds must be between 1 and 10",
+          retry: "Retry",
+          roles: {
+            planner: "Planner",
+            executor: "Executor",
+            reviewer: "Reviewer (Read-only)",
+            repair_planner: "Repair Planner",
+            architecture_advisor: "Architecture Advisor"
+          }
         }
       },
       appearance: {
