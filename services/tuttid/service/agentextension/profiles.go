@@ -25,7 +25,8 @@ type ComposerProfile struct {
 		Permission ComposerConfigOptionReference      `json:"permission"`
 		Reasoning  ComposerConfigOptionReference      `json:"reasoning"`
 	} `json:"configOptions,omitempty"`
-	PermissionModes []ComposerPermissionMode `json:"permissionModes"`
+	PermissionModes         []ComposerPermissionMode `json:"permissionModes"`
+	DefaultPermissionModeID string                   `json:"defaultPermissionModeId,omitempty"`
 	LaunchSettings  *struct {
 		Permission *struct {
 			Placeholder     string `json:"placeholder"`
@@ -345,6 +346,18 @@ func validateComposerProfile(profile ComposerProfile) error {
 	}
 	if err := validateComposerPermissionModes(profile.PermissionModes); err != nil {
 		return err
+	}
+	if defaultModeID := strings.TrimSpace(profile.DefaultPermissionModeID); defaultModeID != "" {
+		matched := false
+		for _, mode := range profile.PermissionModes {
+			if strings.TrimSpace(mode.RuntimeID) == defaultModeID {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return errors.New("composer defaultPermissionModeId must match a declared permissionMode runtimeId")
+		}
 	}
 	if profile.SlashCommands != nil {
 		if len(profile.SlashCommands.Commands) == 0 {

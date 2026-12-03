@@ -36,6 +36,8 @@ func (r agentExtensionComposerProfileResolver) ResolveExtensionComposerProfile(
 		if result.DefaultPermissionModeID == "" {
 			result.DefaultPermissionModeID = "ask-before-write"
 		}
+	} else if defaultModeID := strings.TrimSpace(profile.DefaultPermissionModeID); defaultModeID != "" {
+		result.DefaultPermissionModeID = defaultModeID
 	}
 	result.PermissionModes = make([]agentservice.ExtensionComposerPermissionMode, 0, len(profile.PermissionModes))
 	for _, mode := range profile.PermissionModes {

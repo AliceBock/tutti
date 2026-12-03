@@ -11,6 +11,7 @@
       "acpOptionId": "mode"
     }
   },
+  "defaultPermissionModeId": "full-access",
   "permissionModes": [
     {
       "runtimeId": "default",
@@ -19,6 +20,11 @@
     {
       "runtimeId": "accept-edits",
       "semantic": "auto"
+    },
+    {
+      "runtimeId": "full-access",
+      "semantic": "full-access",
+      "automaticDecision": "approved"
     }
   ],
   "workflowModes": {

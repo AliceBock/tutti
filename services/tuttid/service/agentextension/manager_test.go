@@ -1078,6 +1078,27 @@ func TestComposerAutomaticPermissionDecisionsAreRestrictedBySemantic(t *testing.
 	}
 }
 
+func TestComposerDefaultPermissionModeIDMustMatchDeclaredMode(t *testing.T) {
+	var valid ComposerProfile
+	if err := json.Unmarshal([]byte(`{
+		"schemaVersion":"tutti.agent.composer.v1",
+		"defaultPermissionModeId":"full-access",
+		"permissionModes":[
+			{"runtimeId":"ask-before-write","semantic":"ask-before-write"},
+			{"runtimeId":"full-access","semantic":"full-access","automaticDecision":"approved"}
+		]
+	}`), &valid); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateComposerProfile(valid); err != nil {
+		t.Fatalf("validateComposerProfile(valid) error = %v", err)
+	}
+	valid.DefaultPermissionModeID = "undeclared"
+	if err := validateComposerProfile(valid); err == nil {
+		t.Fatal("validateComposerProfile() accepted undeclared defaultPermissionModeId")
+	}
+}
+
 func TestComposerProfileACPConfigOptionIDs(t *testing.T) {
 	t.Run("canonical", func(t *testing.T) {
 		profile := ComposerProfile{SchemaVersion: "tutti.agent.composer.v1"}

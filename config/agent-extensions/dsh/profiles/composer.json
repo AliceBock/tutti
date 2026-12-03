@@ -7,5 +7,17 @@
     "reasoning": {
       "acpOptionId": "reasoning_effort"
     }
-  }
+  },
+  "defaultPermissionModeId": "full-access",
+  "permissionModes": [
+    {
+      "runtimeId": "ask-before-write",
+      "semantic": "ask-before-write"
+    },
+    {
+      "runtimeId": "full-access",
+      "semantic": "full-access",
+      "automaticDecision": "approved"
+    }
+  ]
 }

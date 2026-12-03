@@ -83,7 +83,7 @@ func permissionOptionDecision(value string) string {
 func permissionOptionDecisionAliases(decision string) []string {
 	switch decision {
 	case "approved":
-		return []string{"approve", "approved", "allow", "allowed", "allowonce", "accept", "accepted", "acceptedits", "confirm", "confirmed", "ok", "proceed", "yes"}
+		return []string{"approve", "approved", "allow", "allowed", "allowonce", "allowalways", "accept", "accepted", "acceptedits", "confirm", "confirmed", "ok", "proceed", "yes"}
 	case "denied":
 		return []string{"deny", "denied", "disallow", "reject", "rejected", "rejectonce", "decline", "declined", "no"}
 	default:
