@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import {
   ensureDesktopCliShim,
@@ -56,7 +56,7 @@ test("ensureDesktopCliShim writes unix shim with state root", async () => {
   const state = await ensureDesktopCliShim({
     isPackaged: true,
     homeDir,
-    pathEnv: `${localBinDir}:/usr/bin:/bin`,
+    pathEnv: [localBinDir, "/usr/bin", "/bin"].join(delimiter),
     platform: "darwin",
     resourcesPath: "/Applications/Tutti.app/Contents/Resources",
     stateRootDir
@@ -69,7 +69,11 @@ test("ensureDesktopCliShim writes unix shim with state root", async () => {
   assert.match(content, /Tutti CLI shim/);
   assert.match(
     content,
-    /\/Applications\/Tutti\.app\/Contents\/Resources\/bin\/tutti/
+    new RegExp(
+      escapeRegExp(
+        join("/Applications/Tutti.app/Contents/Resources", "bin", "tutti")
+      )
+    )
   );
   assert.match(content, new RegExp(escapeRegExp(stateRootDir)));
   const pathShimContent = await readFile(pathShimPath, "utf8");
@@ -143,7 +147,7 @@ test("ensureDesktopCliShim keeps an existing non-Tutti PATH command", async () =
   const state = await ensureDesktopCliShim({
     homeDir,
     isPackaged: true,
-    pathEnv: `${localBinDir}:/usr/bin:/bin`,
+    pathEnv: [localBinDir, "/usr/bin", "/bin"].join(delimiter),
     platform: "darwin",
     resourcesPath: "/Applications/Tutti.app/Contents/Resources",
     stateRootDir
@@ -169,7 +173,7 @@ test("ensureDesktopCliShim repairs an existing Tutti-owned PATH shim", async () 
   const state = await ensureDesktopCliShim({
     homeDir,
     isPackaged: true,
-    pathEnv: `${localBinDir}:/usr/bin:/bin`,
+    pathEnv: [localBinDir, "/usr/bin", "/bin"].join(delimiter),
     platform: "darwin",
     resourcesPath: "/Applications/Tutti.app/Contents/Resources",
     stateRootDir
@@ -190,7 +194,7 @@ test("ensureDesktopCliShim uses the canonical shim when it is already on PATH", 
 
   const state = await ensureDesktopCliShim({
     isPackaged: true,
-    pathEnv: `${canonicalBinDir}:/usr/bin:/bin`,
+    pathEnv: [canonicalBinDir, "/usr/bin", "/bin"].join(delimiter),
     platform: "darwin",
     resourcesPath: "/Applications/Tutti.app/Contents/Resources",
     stateRootDir
@@ -207,12 +211,16 @@ test("ensureDesktopCliShim recognizes a PATH symlink to the canonical bin direct
   const linkedBinDir = join(localDir, "bin");
   await mkdir(canonicalBinDir, { recursive: true });
   await mkdir(localDir, { recursive: true });
-  await symlink(canonicalBinDir, linkedBinDir);
+  await symlink(
+    canonicalBinDir,
+    linkedBinDir,
+    process.platform === "win32" ? "junction" : "dir"
+  );
 
   const state = await ensureDesktopCliShim({
     homeDir,
     isPackaged: true,
-    pathEnv: `${linkedBinDir}:/usr/bin:/bin`,
+    pathEnv: [linkedBinDir, "/usr/bin", "/bin"].join(delimiter),
     platform: "darwin",
     resourcesPath: "/Applications/Tutti.app/Contents/Resources",
     stateRootDir
@@ -222,7 +230,11 @@ test("ensureDesktopCliShim recognizes a PATH symlink to the canonical bin direct
   const content = await readFile(state.shimPath, "utf8");
   assert.match(
     content,
-    /\/Applications\/Tutti\.app\/Contents\/Resources\/bin\/tutti/
+    new RegExp(
+      escapeRegExp(
+        join("/Applications/Tutti.app/Contents/Resources", "bin", "tutti")
+      )
+    )
   );
   assert.doesNotMatch(
     content,

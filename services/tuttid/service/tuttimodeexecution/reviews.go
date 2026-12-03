@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 )
 
@@ -29,6 +30,9 @@ type GoalReviewStore interface {
 	AdmitTuttiModeReviewerVerdict(context.Context, executionbiz.ReviewerVerdictAdmission) (executionbiz.ReviewerVerdictResult, error)
 	AdmitTuttiModeGoalReviewComplete(context.Context, executionbiz.GoalReviewCompleteAdmission) (executionbiz.GoalReviewCompleteResult, error)
 	AdmitTuttiModeSwitchReviewToSelf(context.Context, executionbiz.SwitchReviewToSelfAdmission) (executionbiz.SwitchReviewToSelfResult, error)
+	SnapshotTuttiModeGoalReviewTarget(
+		context.Context, string, string, string, string, string,
+	) error
 }
 
 type ReviewerSessionObservation struct {
@@ -36,13 +40,39 @@ type ReviewerSessionObservation struct {
 }
 
 type ReviewerLaunch struct {
-	WorkspaceID    string
-	IssueID        string
-	AgentTargetID  string
-	SessionID      string
-	ClientSubmitID string
-	Prompt         string
-	Capabilities   []string
+	WorkspaceID     string
+	IssueID         string
+	AgentTargetID   string
+	Model           string
+	ReasoningEffort string
+	SessionID       string
+	ClientSubmitID  string
+	Prompt          string
+	Capabilities    []string
+}
+
+// ReviewerRoleResolver resolves the configured Orchestrator reviewer role at
+// dispatch time so a profile edit takes effect on the next Goal Review without
+// restarting tuttid or losing session history.
+type ReviewerRoleResolver interface {
+	ResolveReviewerAssignment(
+		context.Context, string,
+	) (orchestratorprofilebiz.Assignment, bool, error)
+}
+
+// ReviewTargetBinding is the settled round's authoritative delivery target.
+// The reviewer prompt always carries it so independent review does not depend
+// on executor chat logs.
+type ReviewTargetBinding struct {
+	PlanRevisionID string
+	BaselineRef    string
+	WorktreePath   string
+}
+
+// ReviewTargetResolver reads the target binding for one execution. Resolvers
+// degrade to a partial binding instead of failing review delivery.
+type ReviewTargetResolver interface {
+	ResolveReviewTarget(context.Context, string, string) (ReviewTargetBinding, error)
 }
 
 type ReviewerDelivery struct {
@@ -187,6 +217,22 @@ func (service Service) SubmitReviewerVerdict(
 	if err != nil {
 		return ReviewerVerdictResult{}, err
 	}
+	loopSettings, err := service.resolveLoopSettings(ctx, input.WorkspaceID)
+	if err != nil {
+		return ReviewerVerdictResult{}, err
+	}
+	var expectedPlanRevisionID, expectedBaselineRef, expectedWorktreePath string
+	if service.ReviewContext != nil {
+		binding, bindingErr := service.ReviewContext.ResolveReviewTarget(
+			ctx, input.WorkspaceID, input.IssueID,
+		)
+		if bindingErr != nil {
+			return ReviewerVerdictResult{}, bindingErr
+		}
+		expectedPlanRevisionID = binding.PlanRevisionID
+		expectedBaselineRef = binding.BaselineRef
+		expectedWorktreePath = binding.WorktreePath
+	}
 	result, err := store.AdmitTuttiModeReviewerVerdict(
 		ctx,
 		executionbiz.ReviewerVerdictAdmission{
@@ -196,7 +242,11 @@ func (service Service) SubmitReviewerVerdict(
 			ExpectedGraphRevision: input.ExpectedGraphRevision,
 			RequestID:             input.RequestID, InputSHA256: digest,
 			Verdict: verdict, Summary: input.Summary, Now: service.now(),
-			BeforeStep: service.BeforeGoalReviewCommitStep,
+			ExpectedPlanRevisionID: expectedPlanRevisionID,
+			ExpectedBaselineRef:    expectedBaselineRef,
+			ExpectedWorktreePath:   expectedWorktreePath,
+			LoopSettings:           loopSettings,
+			BeforeStep:             service.BeforeGoalReviewCommitStep,
 		},
 	)
 	if err != nil {
@@ -355,8 +405,26 @@ func (service Service) recoverOneReviewer(
 		WorkspaceID: review.WorkspaceID, IssueID: review.IssueID,
 		AgentTargetID: review.AgentTargetID, SessionID: review.SessionID,
 		ClientSubmitID: review.ClientSubmitID,
-		Prompt:         ReviewerPrompt(review),
+		Prompt:         ReviewerPrompt(review, ReviewTargetBinding{}),
 		Capabilities:   []string{reviewerVerdictCapability},
+	}
+	if err := service.applyReviewerRole(ctx, &launch); err != nil {
+		return err
+	}
+	if service.ReviewContext != nil {
+		binding, bindingErr := service.ReviewContext.ResolveReviewTarget(
+			ctx, review.WorkspaceID, review.IssueID,
+		)
+		if bindingErr != nil {
+			return bindingErr
+		}
+		launch.Prompt = ReviewerPrompt(review, binding)
+		if err := store.SnapshotTuttiModeGoalReviewTarget(
+			ctx, review.WorkspaceID, review.ID,
+			binding.PlanRevisionID, binding.BaselineRef, binding.WorktreePath,
+		); err != nil {
+			return err
+		}
 	}
 	if recovered, found, readErr := service.ReviewerTargets.ReadReviewer(
 		ctx, launch,
@@ -421,8 +489,31 @@ func (service Service) recoverOneReviewer(
 	return errors.Join(sendErr, failErr)
 }
 
-func (service Service) reconcileReviewerSettlement(
+// applyReviewerRole overrides the review launch with the configured
+// Orchestrator reviewer role. An unassigned role keeps the execution snapshot.
+func (service Service) applyReviewerRole(
 	ctx context.Context,
+	launch *ReviewerLaunch,
+) error {
+	if service.ReviewerRoles == nil {
+		return nil
+	}
+	assignment, ok, err := service.ReviewerRoles.ResolveReviewerAssignment(
+		ctx, launch.WorkspaceID,
+	)
+	if err != nil {
+		return fmt.Errorf("resolve Orchestrator reviewer role: %w", err)
+	}
+	if !ok || strings.TrimSpace(assignment.AgentTargetID) == "" {
+		return nil
+	}
+	launch.AgentTargetID = assignment.AgentTargetID
+	launch.Model = assignment.Model
+	launch.ReasoningEffort = assignment.ReasoningEffort
+	return nil
+}
+
+func (service Service) reconcileReviewerSettlement(ctx context.Context,
 	store GoalReviewStore,
 	launch ReviewerLaunch,
 	delivery ReviewerDelivery,

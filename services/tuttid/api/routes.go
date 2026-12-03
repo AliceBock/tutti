@@ -358,6 +358,8 @@ func RegisterRoutes(mux *http.ServeMux, routes Routes) {
 
 	registerWorkspaceWorkflowRoutes(mux, wrapper)
 	registerTuttiModeGoalReviewRoutes(mux, wrapper)
+	registerTuttiModeLoopRoutes(mux, wrapper)
+	registerOrchestratorRoleProfileRoutes(mux, wrapper)
 
 	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-context/workspace-app-mentions", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

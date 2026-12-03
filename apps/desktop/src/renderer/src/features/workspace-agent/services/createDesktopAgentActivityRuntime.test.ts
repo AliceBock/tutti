@@ -422,6 +422,9 @@ function createWorkspaceAgentActivityService(): IWorkspaceAgentActivityService {
     createSession: async () => {
       throw new Error("not implemented");
     },
+    resolveHandoffSession: async () => {
+      throw new Error("not implemented");
+    },
     deleteSession: async () => {
       throw new Error("not implemented");
     },

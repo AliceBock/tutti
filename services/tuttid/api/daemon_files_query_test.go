@@ -34,7 +34,7 @@ func TestDaemonAPIGeneratedRoutesSearchWorkspaceFilesRequiresQuery(t *testing.T)
 		recorder,
 		tuttigenerated.InvalidRequest,
 		"malformed_request",
-		"Query argument query is required, but not found",
+		"query, filters, within, or includeChangedFiles is required",
 	)
 }
 
@@ -307,5 +307,49 @@ func TestDaemonAPIGeneratedRoutesGetWorkspaceFileTreeSnapshot(t *testing.T) {
 	}
 	if len(response.Directory.Entries) != 1 || response.Directory.Entries[0].Path != "/workspace/src/app" {
 		t.Fatalf("entries = %#v", response.Directory.Entries)
+	}
+}
+
+func TestDaemonAPIGeneratedRoutesSearchWorkspaceFilesAllowsEmptyQueryWithinWorktree(t *testing.T) {
+	called := false
+	mux := http.NewServeMux()
+	RegisterRoutes(
+		mux,
+		NewRoutes(DaemonAPI{
+			FileService: stubFileService{
+				searchFn: func(_ context.Context, workspaceID string, input workspacefiles.SearchInput) (workspacefiles.SearchResult, error) {
+					called = true
+					if workspaceID != "ws-1" || input.Query != "" ||
+						input.Within != "worktree" || !input.IncludeChangedPaths {
+						t.Fatalf("search input = %#v", input)
+					}
+					return workspacefiles.SearchResult{
+						WorkspaceID:  workspaceID,
+						Root:         "/workspace",
+						ChangedPaths: []string{"/workspace/worktree/README.md"},
+						Entries: []workspacefiles.SearchEntry{{
+							Kind: workspacefiles.EntryKindFile,
+							Name: "README.md",
+							Path: "/workspace/worktree/README.md",
+						}},
+					}, nil
+				},
+			},
+		}),
+	)
+	recorder := performGeneratedRouteRequest(
+		t, mux, http.MethodGet,
+		"/v1/workspaces/ws-1/files/search?within=worktree&includeChangedFiles=true", nil,
+	)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d; body: %s", recorder.Code, recorder.Body.String())
+	}
+	if !called {
+		t.Fatal("FileService.Search was not called for an empty worktree query")
+	}
+	var response tuttigenerated.WorkspaceFileSearchResponse
+	decodeGeneratedRouteResponse(t, recorder, &response)
+	if response.ChangedPaths == nil || len(*response.ChangedPaths) != 1 {
+		t.Fatalf("changedPaths = %#v", response.ChangedPaths)
 	}
 }

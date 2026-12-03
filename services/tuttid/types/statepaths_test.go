@@ -17,6 +17,7 @@ func TestDefaultStateDirUsesOverride(t *testing.T) {
 func TestDefaultStateDirUsesDevelopmentDirectory(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_STATE_DIR", "")
 	t.Setenv("TUTTI_ENV", "development")
 
@@ -29,6 +30,7 @@ func TestDefaultStateDirUsesDevelopmentDirectory(t *testing.T) {
 func TestDefaultStateDirUsesProductionDirectory(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_STATE_DIR", "")
 	t.Setenv("TUTTI_ENV", "production")
 
@@ -41,6 +43,7 @@ func TestDefaultStateDirUsesProductionDirectory(t *testing.T) {
 func TestDefaultAgentRuntimeDir(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_ENV", "development")
 	t.Setenv("TUTTI_STATE_DIR", t.TempDir())
 
@@ -69,6 +72,7 @@ func TestDefaultAgentRuntimeDirUsesExplicitOverride(t *testing.T) {
 func TestDefaultAgentExecutableDir(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_ENV", "development")
 	t.Setenv("TUTTI_STATE_DIR", t.TempDir())
 
@@ -85,6 +89,7 @@ func TestDefaultAgentExecutableDir(t *testing.T) {
 func TestTuttidDerivedPathsUseDevelopmentRoot(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_STATE_DIR", "")
 	t.Setenv("TUTTI_ENV", "development")
 	t.Setenv("TUTTI_LOG_DIR", "")

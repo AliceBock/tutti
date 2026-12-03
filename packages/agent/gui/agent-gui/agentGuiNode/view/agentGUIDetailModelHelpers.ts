@@ -343,7 +343,7 @@ export function resolveAgentGUITuttiStopTargets(input: {
 
 export function buildAgentConversationHandoffPrompt(input: {
   activeConversation: AgentGUINodeViewModel["rail"]["activeConversation"];
-  currentUserId?: string | null;
+  sourceDraftPrompt?: string;
   labels: Pick<AgentGUIViewLabels, "untitledConversationTitle">;
   selectedAgentTarget: AgentGUIAgentTarget | null;
   uiLanguage: UiLanguage;
@@ -361,12 +361,16 @@ export function buildAgentConversationHandoffPrompt(input: {
     input.uiLanguage
   );
   const mentionLabel = title || sourceAgentLabel;
-  return createAgentSessionHandoffPrompt({
+  const sessionMention = createAgentSessionHandoffPrompt({
     agentTargetId: conversation.agentTargetId,
     agentSessionId: conversation.id,
     label: mentionLabel,
     workspaceId: input.workspaceId
   });
+  const sourceDraftPrompt = input.sourceDraftPrompt?.trim();
+  return sourceDraftPrompt
+    ? `${sessionMention.trimEnd()}\n\n${sourceDraftPrompt}`
+    : sessionMention;
 }
 
 export function handoffProjectPathForConversation(

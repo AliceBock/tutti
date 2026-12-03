@@ -39,6 +39,7 @@ import {
   purgeWorkspaceDeletedAgentSessions,
   readWorkspaceAgentSessionAttachment,
   recoverWorkspaceAgentEditRetry,
+  reserveAgentSessionHandoff,
   resolveWorkspaceAgentSideCapabilities,
   renameAgentSessionRecording,
   restoreWorkspaceDeletedAgentSession,
@@ -109,6 +110,7 @@ type WorkspaceAgentClient = Pick<
   | "purgeWorkspaceDeletedAgentSessions"
   | "readWorkspaceAgentSessionAttachment"
   | "recoverEditRetry"
+  | "reserveAgentSessionHandoff"
   | "resolveWorkspaceAgentSideCapabilities"
   | "renameAgentSessionRecording"
   | "restoreWorkspaceDeletedAgentSession"
@@ -135,6 +137,20 @@ export function createWorkspaceAgentClient(
   client: Client
 ): WorkspaceAgentClient {
   return {
+    async reserveAgentSessionHandoff(
+      workspaceID,
+      agentSessionID,
+      agentTargetId
+    ) {
+      return unwrapData(
+        await reserveAgentSessionHandoff({
+          client,
+          path: { workspaceID, agentSessionID },
+          body: { agentTargetId }
+        }),
+        "Reserve agent handoff session request failed."
+      ).agentSessionId;
+    },
     async acknowledgeWorkspaceAgentSessionForkOperation(
       workspaceID,
       operationID,

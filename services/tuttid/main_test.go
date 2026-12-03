@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -142,6 +143,7 @@ func TestWiringComposesTuttiModeGoalReviewLifecycle(t *testing.T) {
 		source.Write(raw)
 		source.WriteByte('\n')
 	}
+	normalizedSource := regexp.MustCompile(`[ \t]+`).ReplaceAllString(source.String(), " ")
 	for _, required := range []string{
 		"tuttiModeExecutions.ReviewerTargets = tuttiModeReviewerAgentAdapter{",
 		"tuttiModeReviewerTurnObserver{",
@@ -149,7 +151,7 @@ func TestWiringComposesTuttiModeGoalReviewLifecycle(t *testing.T) {
 		"TuttiModeGoalReviewService: tuttiModeExecutions",
 		"registry.AgentSessionCapabilities = agentSessionCLIProjectionResolver{",
 	} {
-		if !strings.Contains(source.String(), required) {
+		if !strings.Contains(normalizedSource, required) {
 			t.Fatalf("production wiring is missing Goal Review composition: %s", required)
 		}
 	}

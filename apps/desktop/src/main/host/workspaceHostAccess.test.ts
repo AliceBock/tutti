@@ -25,6 +25,9 @@ function createTransportClient(
   overrides: Partial<TuttidClient> = {}
 ): TuttidClient {
   const client: TuttidClient = {
+    async reserveAgentSessionHandoff() {
+      throw new Error("not used");
+    },
     async getGlobalAgentActivityFilterOptions() {
       throw new Error("not used");
     },
@@ -631,6 +634,18 @@ function createTransportClient(
       throw new Error("not used");
     },
     async readWorkspaceIssueAttachment() {
+      throw new Error("not used");
+    },
+    async getWorkspaceOrchestratorRoleProfile() {
+      throw new Error("not used");
+    },
+    async putWorkspaceOrchestratorRoleProfile() {
+      throw new Error("not used");
+    },
+    async getTuttiModeLoopState() {
+      throw new Error("not used");
+    },
+    async decideTuttiModeLoop() {
       throw new Error("not used");
     }
   };

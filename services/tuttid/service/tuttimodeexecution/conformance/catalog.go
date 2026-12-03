@@ -18,6 +18,7 @@ func Catalog() []Scenario {
 	scenarios = append(scenarios, WakeCatalog()...)
 	scenarios = append(scenarios, WatchdogCatalog()...)
 	scenarios = append(scenarios, ReviewCatalog()...)
+	scenarios = append(scenarios, OrchestratorLoopCatalog()...)
 	scenarios = append(scenarios, ArchiveCatalog()...)
 	return append(scenarios, DeletionCatalog()...)
 }

@@ -28,13 +28,19 @@ Ownership is split as follows:
   aggregate and checkpoint vocabulary.
 - `services/tuttid/service/tuttimodeexecution` owns Tutti execution
   materialization and later orchestration commands.
+- `services/tuttid/biz/orchestratorprofile` defines the workspace Orchestrator
+  role vocabulary and defaults (roles, execution mode, loop cap, gate mode).
+- `services/tuttid/service/tuttiorchestrator` validates role bindings against
+  registered Agent targets and resolves the live reviewer and loop settings.
 - `services/tuttid/data/workspace` stores workflow metadata in SQLite. Plan
   content is kept in immutable files under the Tutti state directory.
 - `services/tuttid/service/cli/providers/tuttimodeplan` exposes Agent-callable
   propose, revise, and get commands. It deliberately exposes no decision
-  command and no wait/poll command: the agent's turn ends after propose or
-  revise, and the user's review decision reaches the agent as a new user
-  message.
+  command for plan review and no wait/poll command: the agent's turn ends after
+  propose or revise, and the user's review decision reaches the agent as a new
+  user message. The one agent-callable decision command is
+  `plan issue loop-decision`, which records the user's typed
+  review-to-repair choice at a Goal Review gate.
 - `packages/agent/gui/workspaceWorkflow` renders the daemon snapshot and sends
   user decisions through the desktop runtime adapter. It contains no workflow
   business state machine.
@@ -51,6 +57,104 @@ their mutation paths require the user-controlled activation to be active. The
 Agent has no CLI or service mutation that can change this state; it must ask the
 user to turn Tutti Mode on manually. The persisted `agent_command` source is
 retained only so revisions written by older builds remain readable.
+
+## Orchestrator Roles And The Goal Loop
+
+Tutti Mode executions follow the `my-superpowers` delivery stages. The workspace
+Orchestrator role profile binds each stage to a live Agent target without
+hardcoding a provider:
+
+| Role                   | Used for                                                 |
+| ---------------------- | -------------------------------------------------------- |
+| `planner`              | plan authoring and revision                              |
+| `executor`             | single-agent execution of the accepted task graph        |
+| `reviewer`             | read-only Goal Review (independent review default)       |
+| `repair_planner`       | targeted repair planning after a non-satisfied verdict   |
+| `architecture_advisor` | optional structural decomposition before repair          |
+
+Each binding carries `agentTargetId` plus optional `model` and
+`reasoningEffort`. The profile also stores `executionMode`
+(`single_agent` | `multi_agent`), `maxLoopRounds` (default `2`, maximum `10`),
+and `gateMode` (`confirm_each_transition` |
+`auto_until_decision_or_cap`). The current UI exposes only manual confirmation:
+`auto_until_decision_or_cap` is accepted and persisted for forward
+compatibility, but automatic repair dispatch is deferred until a worker-owned
+auto-advance exists. Bindings are validated against registered,
+enabled Agent targets on write; model and effort values pass through to the
+target and are validated by the provider at launch.
+
+The profile is durable SQLite state (`workspace_orchestrator_role_profiles`) and
+is read live at dispatch time. Changing a role never requires restarting
+`tuttid` and never rewrites session history: the independent reviewer launch
+resolves the current `reviewer` binding and passes its model and effort into the
+dedicated read-only session.
+
+The loop gate dispatches the configured repair roles as dedicated sessions and
+accepts an optional per-decision role-target override, so one loop round can
+run on a different Agent/model/effort without rewriting the workspace profile.
+In `multi_agent` mode the repair prompt also bridges through `my-to-tickets`
+for independently verifiable repair tickets. A `direct_repair` decision starts
+a hidden `repair_planner` session (falling back to `executor`), and
+`architecture_then_repair` starts a read-only `architecture_advisor` session
+first; when that turn settles the daemon chains the repair dispatch using the
+advisor session as repair-planning input. Each
+dispatch is durable (`workspace_tutti_role_dispatches`) with a deterministic
+session and submit identity, so replay never starts a second session. A launch
+that is prepared but never dispatched (process exit between commit and delivery)
+is retried by the watchdog sweep under the same identity, so recovery cannot
+duplicate a role session either. Delegated
+sessions do not receive Tutti Mode activation: they perform the code work in the
+active worktree, while the source session keeps Issue graph-mutation authority.
+After a delegated turn settles, the daemon queues a main wake so the source
+session can inspect the result and apply the next graph step.
+
+Independent Goal Review also carries the settled round's target. At dispatch,
+`tuttiModeReviewTargetResolver` reads the execution's workflow current
+`PlanRevision`, the source Session's isolation `BaseCommit`, and its worktree
+path (falling back to the Session `cwd`), and injects them into the reviewer
+prompt. Each lookup is best-effort, so a missing isolation record degrades to a
+partial binding rather than blocking review delivery. The resolved binding is
+snapshotted onto the Goal Review row at launch; verdict admission resolves the
+current binding again and rejects the verdict when the plan revision, baseline,
+or worktree path diverged, so a stale reviewer cannot approve a moved target.
+
+The bounded goal loop is separate from single-session `/goal`. Each execution
+owns one `workspace_tutti_execution_loop_states` row that records
+`current_round`, `max_rounds`, the last reviewer verdict, the pending gate, and
+the last typed decision. A reviewer verdict shapes the gate:
+
+- `goal_satisfied` clears the gate and stops the loop; merge and publish stay
+  user-authorized.
+- `more_work_required` or `inconclusive` opens `review_verdict` while the round
+  budget remains, and `cap_reached` once `current_round >= max_rounds`.
+- `direct_repair` and `architecture_then_repair` advance exactly one round;
+  `stop_for_manual` never advances. A cap-reached gate accepts only
+  `stop_for_manual`.
+
+Decisions are recorded through
+`POST /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions`
+and the agent-facing `tutti plan issue loop-decision` command, which is fenced
+to the execution's owning source session; a foreign session cannot advance or
+stop another execution's loop. The durable
+ledger (`workspace_tutti_loop_decision_mutations`) makes replay idempotent by
+`requestId` plus input digest, so a retried decision never double-dispatches a
+round. `GET .../tutti-mode-loop/state` exposes the bounded projection, including
+the active `checkpointId` and `graphRevision` a decision must fence against.
+`tutti plan issue get` projects the same loop block (round, cap, gate mode,
+last verdict, pending gate, last decision) so the source Agent can recover the
+gate state without reading daemon SQLite.
+
+The desktop conversation dock renders one `TuttiModeOrchestratorPanel` during
+plan review (role, mode, and cap configuration before execution starts) and
+while an accepted plan's Issue is executing; the loop-gate section appears only
+for an active execution. It edits the workspace role bindings
+(reusing the same Agent/model/effort catalogs as task assignment), the
+execution mode, and the loop cap, then saves through
+`PUT .../orchestrator-role-profile`. The same panel exposes the three typed gate
+decisions; they stay disabled until the daemon reports a pending gate, and a
+cap-reached gate offers only `stop_for_manual`. Transport adaptation and state
+reading live in `desktopWorkspaceWorkflowRuntime`; the panel contains no
+workflow state machine.
 
 ## Durable And Derived Entities
 
@@ -629,3 +733,18 @@ checkpoint is durably accepted.
   submission provenance only.
 - Do not persist `ActionableItem` separately from the accepted revision.
 - Do not expose Agent-callable accept or reject CLI commands.
+- Orchestrator role resolution and the review-to-repair gate are covered by
+  `tuttimodeexecution` conformance scenarios
+  (`OrchestratorLoopCatalog`). Scenarios assert the resolved reviewer launch
+  tuple, the settled target binding in the reviewer prompt, the durable gate,
+  one-round advancement, replay idempotency, and conflicting-replay rejection
+  through the public Driver seam.
+- Delegated repair/architecture dispatch, its durable lifecycle, per-decision
+  role-target override, and the architecture-to-repair chain are covered by
+  `OrchestratorLoopCatalog` scenarios
+  (`RoleDispatchUsesOverrideAndChainsArchitecture`), focused service tests with
+  recording role targets, the SQLite dispatch lifecycle test, and the daemon
+  adapter session-creation test.
+- The generated HTTP handlers are exercised at the route level for profile
+  read/write, loop-state projection, decision admission with role override, and
+  conflict mapping (`daemon_orchestrator_loop_routes_test.go`).

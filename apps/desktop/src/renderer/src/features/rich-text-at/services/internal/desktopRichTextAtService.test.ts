@@ -235,6 +235,107 @@ test("desktop AgentGUI file mentions prioritize the current workspace and expose
   );
 });
 
+test("desktop AgentGUI file mentions rank changed files, then plan and spec Markdown, inside the active worktree", async () => {
+  const root = "/Users/test";
+  const worktree = `${root}/worktrees/tutti-plan`;
+  const entries = [
+    `${worktree}/src/app.ts`,
+    `${worktree}/README.md`,
+    `${worktree}/docs/specs/2026-12-02-plan-spec.md`,
+    `${worktree}/docs/guides/usage.md`,
+    `${root}/elsewhere/src/app.ts`
+  ];
+  const service = new DesktopRichTextAtService({
+    getUserProjects: () => [
+      { id: "tutti", label: "Tutti", path: worktree, pinnedAtUnixMs: 0 }
+    ],
+    tuttidClient: createTuttidClient({
+      async searchWorkspaceFiles(
+        workspaceId: string,
+        input: { includeChangedFiles?: boolean; within?: string }
+      ) {
+        return {
+          entries: (input.within
+            ? entries.filter((path) => path.startsWith(`${worktree}/`))
+            : entries
+          ).map((path) => ({
+            kind: "file",
+            name: path.split("/").at(-1) ?? path,
+            path
+          })),
+          changedPaths:
+            input.includeChangedFiles && input.within
+              ? [`${worktree}/src/app.ts`]
+              : [],
+          root,
+          workspaceId
+        };
+      }
+    })
+  });
+  const provider = getProvider(service, "file", { surface: "composer" });
+
+  const items = await queryProvider(provider, "a", {
+    context: {
+      metadata: { sessionCwd: "/Users/test/worktrees/tutti-plan" }
+    }
+  });
+
+  assert.deepEqual(
+    items.map((item) => (item as { path: string }).path),
+    [
+      `${worktree}/src/app.ts`,
+      `${worktree}/docs/specs/2026-12-02-plan-spec.md`,
+      `${worktree}/README.md`,
+      `${worktree}/docs/guides/usage.md`,
+      `${root}/elsewhere/src/app.ts`
+    ]
+  );
+});
+
+test("desktop AgentGUI file mentions find Windows project files missing from the wider search", async () => {
+  const root = "/C:/Users/test";
+  const project = `${root}/work/控制/SMARTLM`;
+  const projectFile = `${project}/test.md`;
+  const sharedFile = `${project}/docs/test.md`;
+  const outsideFile = `${root}/other/test.md`;
+  const service = new DesktopRichTextAtService({
+    getUserProjects: () => [
+      { id: "smartlm", label: "SMARTLM", path: project, pinnedAtUnixMs: 0 }
+    ],
+    tuttidClient: createTuttidClient({
+      async searchWorkspaceFiles(
+        workspaceId: string,
+        input: { within?: string }
+      ) {
+        if (input.within && input.within !== project) {
+          throw new Error(`Unexpected search scope: ${input.within}`);
+        }
+        return {
+          entries: (input.within
+            ? [projectFile, sharedFile]
+            : [outsideFile, sharedFile]
+          ).map((path) => ({ kind: "file", name: "test.md", path })),
+          root,
+          workspaceId
+        };
+      }
+    })
+  });
+  const provider = getProvider(service, "file", { surface: "composer" });
+
+  const items = await queryProvider(provider, "test.md", {
+    context: {
+      metadata: { sessionCwd: "c:\\Users\\test\\work\\控制\\SMARTLM" }
+    }
+  });
+
+  assert.deepEqual(
+    items.map((item) => (item as { path: string }).path),
+    [projectFile, sharedFile, outsideFile]
+  );
+});
+
 test("desktop file mention provider preserves native Windows folder separators", async () => {
   const service = new DesktopRichTextAtService({
     tuttidClient: createTuttidClient({
@@ -1920,4 +2021,65 @@ test("desktop rich text @ service skips provider caching when metadata is presen
 
   assert.notEqual(secondProviders, firstProviders);
   assert.notEqual(secondProviders[0], firstProviders[0]);
+});
+
+test("desktop AgentGUI empty @ query scopes to the nested worktree and boosts dirty files", async () => {
+  const root = "/Users/test";
+  const project = `${root}/project`;
+  const worktree = `${project}/.worktrees/task`;
+  const seenInputs: { includeChangedFiles?: boolean; within?: string }[] = [];
+  const service = new DesktopRichTextAtService({
+    getUserProjects: () => [
+      { id: "project", label: "Project", path: project, pinnedAtUnixMs: 0 }
+    ],
+    tuttidClient: createTuttidClient({
+      async searchWorkspaceFiles(
+        workspaceId: string,
+        input: { includeChangedFiles?: boolean; within?: string }
+      ) {
+        seenInputs.push(input);
+        const entries = input.within
+          ? [
+              `${worktree}/src/app.ts`,
+              `${worktree}/README.md`,
+              `${worktree}/docs/specs/plan.md`
+            ]
+          : [
+              `${project}/src/main.ts`,
+              `${worktree}/src/app.ts`,
+              `${worktree}/README.md`,
+              `${worktree}/docs/specs/plan.md`
+            ];
+        return {
+          entries: entries.map((path) => ({
+            kind: "file",
+            name: path.split("/").at(-1) ?? path,
+            path
+          })),
+          changedPaths: input.includeChangedFiles
+            ? [`${worktree}/README.md`]
+            : [],
+          root,
+          workspaceId
+        };
+      }
+    })
+  });
+  const provider = getProvider(service, "file", { surface: "composer" });
+
+  const items = await queryProvider(provider, "", {
+    context: { metadata: { sessionCwd: worktree } }
+  });
+
+  assert.equal(seenInputs.some((input) => input.includeChangedFiles), true);
+  assert.equal(seenInputs.some((input) => input.within === worktree), true);
+  assert.deepEqual(
+    items.map((item) => (item as { path: string }).path),
+    [
+      `${worktree}/README.md`,
+      `${worktree}/docs/specs/plan.md`,
+      `${worktree}/src/app.ts`,
+      `${project}/src/main.ts`
+    ]
+  );
 });

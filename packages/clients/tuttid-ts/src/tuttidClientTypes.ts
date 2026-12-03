@@ -161,6 +161,11 @@ import type {
   WorkspaceAgentSessionDetailProjection,
   WorkspaceAgentEditRetryResponse,
   TuttiModeActivation,
+  OrchestratorRoleProfile,
+  OrchestratorRoleProfileUpdate,
+  TuttiModeLoopStateResponse,
+  TuttiModeLoopDecisionRequest,
+  TuttiModeLoopDecisionResponse,
   WorkspaceAgentSessionDetailResponse,
   WorkspaceAgentPlanDecisionResponse,
   WorkspaceAgentProvider,
@@ -377,6 +382,11 @@ export interface TuttidClient
     request: CreateWorkspaceAgentSessionRequest,
     requestOptions?: AgentCommandRequestOptions
   ): Promise<WorkspaceAgentSession>;
+  reserveAgentSessionHandoff(
+    workspaceID: string,
+    sourceAgentSessionID: string,
+    agentTargetId: string
+  ): Promise<string>;
   forkWorkspaceAgentSession(
     workspaceID: string,
     agentSessionID: string,
@@ -1106,11 +1116,33 @@ export interface TuttidClient
       filters?: string[];
       /** 把搜索限定在工作区根下某子路径(左栏选中的「位置」);缺省/空 = 跨整根搜索。 */
       within?: string;
+      /** 同时返回工作区根的已修改/未跟踪文件路径,用于 @ 引用排序;非 git 目录返回空数组。 */
+      includeChangedFiles?: boolean;
       limit?: number;
       query: string;
     },
     requestOptions?: TuttidRequestOptions
   ): Promise<WorkspaceFileSearchResponse>;
+  getWorkspaceOrchestratorRoleProfile(
+    workspaceID: string,
+    requestOptions?: TuttidRequestOptions
+  ): Promise<OrchestratorRoleProfile>;
+  putWorkspaceOrchestratorRoleProfile(
+    workspaceID: string,
+    request: OrchestratorRoleProfileUpdate,
+    requestOptions?: TuttidRequestOptions
+  ): Promise<OrchestratorRoleProfile>;
+  getTuttiModeLoopState(
+    workspaceID: string,
+    issueID: string,
+    requestOptions?: TuttidRequestOptions
+  ): Promise<TuttiModeLoopStateResponse>;
+  decideTuttiModeLoop(
+    workspaceID: string,
+    issueID: string,
+    request: TuttiModeLoopDecisionRequest,
+    requestOptions?: TuttidRequestOptions
+  ): Promise<TuttiModeLoopDecisionResponse>;
   preflightUploadWorkspaceFiles(
     workspaceID: string,
     request: {

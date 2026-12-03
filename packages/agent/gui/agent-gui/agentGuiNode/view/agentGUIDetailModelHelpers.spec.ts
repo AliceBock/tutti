@@ -11,7 +11,8 @@ import {
 } from "./agentGUIDetailModelHelpers.ts";
 
 describe("buildAgentConversationHandoffPrompt", () => {
-  it("delegates the active conversation to the canonical session handoff draft", () => {
+  it("preserves the source chat reference and inline file references in the handoff draft", () => {
+    const sourceDraftPrompt = "继续处理 [@test.md](mention://file/test.md)";
     expect(
       buildAgentConversationHandoffPrompt({
         activeConversation: {
@@ -24,7 +25,7 @@ describe("buildAgentConversationHandoffPrompt", () => {
           cwd: "/workspace/project-a",
           updatedAtUnixMs: 1
         },
-        currentUserId: "user-1",
+        sourceDraftPrompt,
         labels: { untitledConversationTitle: "Untitled conversation" },
         selectedAgentTarget: {
           targetId: "local:claude-code",
@@ -41,7 +42,7 @@ describe("buildAgentConversationHandoffPrompt", () => {
         workspaceId: "room-1"
       })
     ).toBe(
-      "[@Session 1](mention://agent-session/session-1?agentTargetId=local%3Aclaude-code&workspaceId=room-1) "
+      `[@Session 1](mention://agent-session/session-1?agentTargetId=local%3Aclaude-code&workspaceId=room-1)\n\n${sourceDraftPrompt}`
     );
   });
 });

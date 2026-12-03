@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -110,7 +110,7 @@ const scannedFiles = [agentGuiRoot, desktopRendererRoot]
   .filter(existsSync)
   .flatMap((scanRoot) => [...walk(scanRoot)])
   .filter((filePath) => {
-    const relativePath = relative(workspaceRoot, filePath);
+    const relativePath = repositoryPath(filePath);
     return isScannedSourceFile(relativePath) && !allowedFiles.has(relativePath);
   });
 const program = ts.createProgram({
@@ -127,7 +127,7 @@ const program = ts.createProgram({
 const typeChecker = program.getTypeChecker();
 
 for (const filePath of scannedFiles) {
-  const relativePath = relative(workspaceRoot, filePath);
+  const relativePath = repositoryPath(filePath);
   const source = readFileSync(filePath, "utf8");
   if (relativePath.startsWith("apps/desktop/src/renderer/src/features/")) {
     const sourceFile = program.getSourceFile(filePath);
@@ -178,27 +178,33 @@ if (violations.length > 0) {
   console.log("Agent GUI runtime boundary check passed");
 }
 
+function repositoryPath(filePath) {
+  return relative(workspaceRoot, filePath).split(sep).join("/");
+}
+
 function* walk(directory) {
-  for (const entry of readdirSync(directory)) {
-    const filePath = resolve(directory, entry);
-    const stat = statSync(filePath);
-    if (stat.isDirectory()) {
-      yield* walk(filePath);
-      continue;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const filePath = resolve(directory, entry.name);
+    if (entry.isDirectory()) {
+      const relativeDirectory = `/${repositoryPath(filePath)}/`;
+      if (
+        !ignoredPathFragments.some((fragment) =>
+          relativeDirectory.includes(fragment)
+        )
+      ) {
+        yield* walk(filePath);
+      }
+    } else if (entry.isFile()) {
+      yield filePath;
     }
-    yield filePath;
   }
 }
 
 function isScannedSourceFile(relativePath) {
-  if (!/\.[cm]?[tj]sx?$/.test(relativePath)) {
-    return false;
-  }
-  const normalized = `/${relativePath}`;
-  if (ignoredPathFragments.some((fragment) => normalized.includes(fragment))) {
-    return false;
-  }
-  return !ignoredFilenamePatterns.some((pattern) => pattern.test(relativePath));
+  return (
+    /\.[cm]?[tj]sx?$/.test(relativePath) &&
+    !ignoredFilenamePatterns.some((pattern) => pattern.test(relativePath))
+  );
 }
 
 function isRuleInScope(rule, relativePath) {

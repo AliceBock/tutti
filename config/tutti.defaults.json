@@ -36,6 +36,16 @@
   "agentExtensions": {
     "sources": [
       {
+        "key": "antigravity",
+        "enabled": false,
+        "localPackageOnly": true
+      },
+      {
+        "key": "dsh",
+        "enabled": false,
+        "localPackageOnly": true
+      },
+      {
         "key": "gemini",
         "pinnedVersion": "2.0.4",
         "releaseIndexUrl": "https://d1x7gb6wqsqmnm.cloudfront.net/tutti-agent-releases/agents/gemini/versions.json",

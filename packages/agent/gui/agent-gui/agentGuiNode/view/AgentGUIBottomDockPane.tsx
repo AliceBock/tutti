@@ -17,6 +17,7 @@ import {
 } from "../TuttiWorkflowDock";
 import { resolveAgentGUIInteractionDisabledReason } from "./agentGUIDetailModelHelpers";
 import type {
+  TuttiModeOrchestratorPanelLabels,
   TuttiModePlanPanelLabels,
   TuttiPlanIssuePanelLabels
 } from "../../../workspaceWorkflow";
@@ -69,6 +70,8 @@ interface AgentGUIBottomDockPaneProps {
   tuttiWorkflowDockLabels: TuttiWorkflowDockLabels;
   tuttiPlanPanelLabels: TuttiModePlanPanelLabels;
   tuttiPlanIssuePanelLabels: TuttiPlanIssuePanelLabels;
+  tuttiModeOrchestratorPanelLabels: TuttiModeOrchestratorPanelLabels;
+  workspaceId: string;
 }
 
 export const AgentGUIBottomDockPane = memo(function AgentGUIBottomDockPane({
@@ -99,7 +102,9 @@ export const AgentGUIBottomDockPane = memo(function AgentGUIBottomDockPane({
   tuttiWorkflowDock,
   tuttiWorkflowDockLabels,
   tuttiPlanPanelLabels,
-  tuttiPlanIssuePanelLabels
+  tuttiPlanIssuePanelLabels,
+  tuttiModeOrchestratorPanelLabels,
+  workspaceId
 }: AgentGUIBottomDockPaneProps): React.JSX.Element {
   "use memo";
 
@@ -253,6 +258,8 @@ export const AgentGUIBottomDockPane = memo(function AgentGUIBottomDockPane({
               phase={workflowPhase}
               planPanelLabels={tuttiPlanPanelLabels}
               planIssuePanelLabels={tuttiPlanIssuePanelLabels}
+              orchestratorLabels={tuttiModeOrchestratorPanelLabels}
+              workspaceId={workspaceId}
               onAssignmentDraftChange={tuttiWorkflowDock.updateAssignment}
               onCancelReview={tuttiWorkflowDock.cancelReview}
               onTaskAction={tuttiWorkflowDock.taskAction}

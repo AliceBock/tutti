@@ -239,3 +239,33 @@ func TestRecoverMainWakesFailsClosedWithoutReviewerActivityReader(t *testing.T) 
 		)
 	}
 }
+
+func TestWorkerSweepRecoversPreparedRoleDispatchesOnce(t *testing.T) {
+	store := newRoleDispatchStoreStub()
+	store.dispatches["dispatch-prepared"] = executionbiz.RoleDispatch{
+		ID: "dispatch-prepared", WorkspaceID: "w", ExecutionID: "execution-1",
+		IssueID: "issue-1", CheckpointID: "checkpoint-1", GraphRevision: 2,
+		Round: 1, Role: "repair_planner", Decision: executionbiz.LoopDecisionDirectRepair,
+		AgentTargetID: "local:codex", SessionID: "role-session-1",
+		ClientSubmitID: "tutti-role-dispatch:dispatch-prepared",
+		Status:         executionbiz.RoleDispatchPrepared,
+	}
+	target := &recordingRoleTarget{}
+	worker := Worker{
+		Executions: &Service{
+			RoleDispatches: store, RoleDispatchTargets: target,
+		},
+		WorkspaceIDs: func(context.Context) ([]string, error) {
+			return []string{"w"}, nil
+		},
+		LeaseOwner: "worker-owner",
+	}
+	_ = worker.sweep(context.Background())
+	_ = worker.sweep(context.Background())
+	if len(target.launches) != 1 {
+		t.Fatalf("worker sweep launches = %#v, want exactly one recovery", target.launches)
+	}
+	if store.dispatches["dispatch-prepared"].Status != executionbiz.RoleDispatchDispatched {
+		t.Fatalf("recovered dispatch = %#v", store.dispatches["dispatch-prepared"])
+	}
+}

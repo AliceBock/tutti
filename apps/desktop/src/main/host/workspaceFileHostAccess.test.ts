@@ -575,14 +575,15 @@ async function createWorkspaceRootWithFile(
 }
 
 function installHomeDirectory(homeDirectory: string): () => void {
-  const originalHome = process.env.HOME;
-  process.env.HOME = homeDirectory;
+  const variable = process.platform === "win32" ? "USERPROFILE" : "HOME";
+  const originalHome = process.env[variable];
+  process.env[variable] = homeDirectory;
 
   return () => {
     if (originalHome === undefined) {
-      delete process.env.HOME;
+      delete process.env[variable];
       return;
     }
-    process.env.HOME = originalHome;
+    process.env[variable] = originalHome;
   };
 }

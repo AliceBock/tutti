@@ -316,8 +316,26 @@ test("desktop agents service preserves Extension primary and mask icons", () => 
   );
 });
 
-test("desktop agents service keeps stable extensions visible without Early Access", () => {
+test("desktop agents service keeps stable and explicitly configured local extensions visible without Early Access", () => {
   const presentations = mapAgentTargetsToPresentations([
+    {
+      createdAtUnixMs: 1780272000000,
+      enabled: true,
+      heroImageUrl: null,
+      iconKey: "extension:dsh",
+      iconUrl: "data:image/png;base64,dsh",
+      maskIconUrl: null,
+      id: "extension:dsh",
+      launchRef: {
+        extensionInstallationId: "dsh@0.1.0+local.test",
+        type: "agent_extension"
+      },
+      name: "DeepSeek Harness",
+      provider: "acp:dsh",
+      sortOrder: 700,
+      source: "system",
+      updatedAtUnixMs: 1780272000000
+    },
     {
       createdAtUnixMs: 1780272000000,
       enabled: true,
@@ -374,26 +392,31 @@ test("desktop agents service keeps stable extensions visible without Early Acces
     }
   ]);
 
-  // Stable extensions stay launchable without the Early Access switch, while
+  // Stable and locally configured extensions stay launchable without the Early Access switch, while
   // integrations still under validation remain hidden.
   assert.deepEqual(
     mapAgentTargetPresentationsToAgents(presentations).map(
       (agent) => agent.agentTargetId
     ),
-    ["extension:hermes", "extension:kimi-code"]
+    ["extension:dsh", "extension:hermes", "extension:kimi-code"]
   );
   assert.deepEqual(
     mapAgentTargetPresentationsToAgents(presentations, {
       earlyAccessEnabled: false
     }).map((agent) => agent.agentTargetId),
-    ["extension:hermes", "extension:kimi-code"]
+    ["extension:dsh", "extension:hermes", "extension:kimi-code"]
   );
   // Early Access on: the remaining extension also becomes launchable.
   assert.deepEqual(
     mapAgentTargetPresentationsToAgents(presentations, {
       earlyAccessEnabled: true
     }).map((agent) => agent.agentTargetId),
-    ["extension:gemini", "extension:hermes", "extension:kimi-code"]
+    [
+      "extension:dsh",
+      "extension:gemini",
+      "extension:hermes",
+      "extension:kimi-code"
+    ]
   );
 });
 

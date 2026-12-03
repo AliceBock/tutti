@@ -341,7 +341,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
             agentTargetId: target.agentTargetId ?? target.targetId,
             draftPrompt: buildAgentConversationHandoffPrompt({
               activeConversation: viewModel.rail.activeConversation,
-              currentUserId: viewModel.shell.currentUserId,
+              sourceDraftPrompt: viewModel.composer.draftPrompt,
               labels,
               selectedAgentTarget: composerSelectedProviderTarget,
               uiLanguage,
@@ -790,6 +790,10 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
               tuttiWorkflowDockLabels={labels.tuttiWorkflowDock}
               tuttiPlanPanelLabels={labels.tuttiModePlanPanel}
               tuttiPlanIssuePanelLabels={labels.tuttiModePlanIssuePanel}
+              tuttiModeOrchestratorPanelLabels={
+                labels.tuttiModeOrchestratorPanel
+              }
+              workspaceId={viewModel.shell.workspaceId}
             />
           ) : null}
         </section>

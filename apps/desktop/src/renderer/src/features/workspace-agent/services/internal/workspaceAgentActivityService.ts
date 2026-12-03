@@ -46,6 +46,7 @@ import { WorkspaceAgentActivityAnalytics } from "./workspaceAgentActivityAnalyti
 import { WorkspaceAgentActivityQueryOperations } from "./workspaceAgentActivityQueryOperations.ts";
 import { WorkspaceAgentActivityImportOperations } from "./workspaceAgentActivityImportOperations.ts";
 import { WorkspaceAgentActivityMutationOperations } from "./workspaceAgentActivityMutationOperations.ts";
+import { resolveDesktopAgentHandoffSession } from "./resolveDesktopAgentHandoffSession.ts";
 import {
   logAgentComposerSettingsDiagnostic,
   reportAgentSubmitTraceDiagnostic
@@ -886,6 +887,23 @@ export class WorkspaceAgentActivityService
     );
     this.upsertAuthoritativeSessionDetail(detail, "get_session_result");
     return detail.session;
+  }
+
+  async resolveHandoffSession(
+    input: Parameters<
+      IWorkspaceAgentActivityService["resolveHandoffSession"]
+    >[0]
+  ): Promise<string> {
+    const session = await resolveDesktopAgentHandoffSession(
+      {
+        reserve: (...args) =>
+          this.dependencies.tuttidClient.reserveAgentSessionHandoff(...args),
+        getSession: (...args) => this.getSession(...args),
+        createSession: (request) => this.createSession(request)
+      },
+      input
+    );
+    return session.agentSessionId;
   }
 
   async getComposerOptions(input: {

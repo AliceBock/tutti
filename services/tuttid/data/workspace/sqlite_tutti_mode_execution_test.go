@@ -125,6 +125,7 @@ func TestTuttiModeRunCancelCompensationMigrationUpgradesV1Idempotently(t *testin
 	if err != nil {
 		t.Fatalf("OpenSQLiteStore() error = %v", err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	if err := store.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate(initial) error = %v", err)
 	}
@@ -1732,6 +1733,9 @@ func sqliteTableHasColumn(t *testing.T, store *SQLiteStore, table, column string
 
 func dropTuttiModeExecutionMigrationForUpgradeTest(ctx context.Context, store *SQLiteStore) error {
 	_, err := store.writeDB.ExecContext(ctx, `
+DROP TABLE IF EXISTS workspace_tutti_role_dispatches;
+DROP TABLE IF EXISTS workspace_tutti_loop_decision_mutations;
+DROP TABLE IF EXISTS workspace_tutti_execution_loop_states;
 DROP TABLE workspace_issue_run_cancel_compensations;
 DROP TABLE workspace_issue_run_launch_intents;
 DROP TABLE workspace_source_session_deletion_admissions;
@@ -1742,9 +1746,11 @@ DROP TABLE workspace_tutti_goal_reviews;
 DROP TABLE workspace_tutti_execution_wakes;
 DROP TABLE workspace_tutti_execution_checkpoints;
 DROP TABLE workspace_tutti_executions;
-DELETE FROM tuttid_schema_migrations WHERE id IN (?, ?, ?);
+DELETE FROM tuttid_schema_migrations WHERE id IN (?, ?, ?, ?, ?);
 `, schemaMigrationWorkspaceTuttiModeExecutionV1,
 		schemaMigrationWorkspaceTuttiModeRunCancelCompensationV2,
-		schemaMigrationWorkspaceTuttiModeSourceActivityInboxV3)
+		schemaMigrationWorkspaceTuttiModeSourceActivityInboxV3,
+		schemaMigrationWorkspaceTuttiModeLoopV7,
+		schemaMigrationWorkspaceTuttiModeRoleDispatchesV8)
 	return err
 }

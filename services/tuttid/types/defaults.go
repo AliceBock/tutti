@@ -54,6 +54,7 @@ type generatedAgentExtensionDefaults struct {
 }
 
 type generatedAgentExtensionSourceDefaults struct {
+	LocalPackageOnly         bool
 	Key                      string
 	PinnedVersion            string
 	ReleaseIndexURL          string
@@ -64,6 +65,7 @@ type generatedAgentExtensionSourceDefaults struct {
 }
 
 type AgentExtensionSource struct {
+	LocalPackageOnly            bool
 	Key                         string
 	PinnedVersion               string
 	ReleaseIndexURL             string
@@ -212,6 +214,7 @@ func ResolveAgentExtensionSources() []AgentExtensionSource {
 			localAccountUsageExecutable = strings.TrimSpace(os.Getenv(envPrefix + "_ACCOUNT_USAGE_EXECUTABLE"))
 		}
 		result = append(result, AgentExtensionSource{
+			LocalPackageOnly:            source.LocalPackageOnly,
 			Key:                         source.Key,
 			PinnedVersion:               source.PinnedVersion,
 			ReleaseIndexURL:             source.ReleaseIndexURL,

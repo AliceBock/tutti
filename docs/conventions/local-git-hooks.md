@@ -148,6 +148,9 @@ If another contributor pushes during `check:full`, the explicit lease still
 rejects the push. The command requires a clean worktree so the validation run
 matches the pushed `HEAD`.
 
+On Windows, `push:checked` runs the full gate through the native `pnpm.cmd`
+shim before attempting the push.
+
 ## Changed-Aware Validation
 
 The selection and non-duplication policy lives in

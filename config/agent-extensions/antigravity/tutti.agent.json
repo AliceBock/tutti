@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "tutti.agent.manifest.v2",
+  "agentKey": "antigravity",
+  "version": "0.1.0",
+  "name": "Google Antigravity",
+  "icon": {
+    "type": "asset",
+    "src": "assets/icon.png"
+  },
+  "runtime": {
+    "kind": "standard-acp",
+    "install": {
+      "runner": "binary",
+      "artifacts": [
+        {
+          "platform": "windows-amd64",
+          "kind": "executable",
+          "version": "1.5.22",
+          "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/windows-x64/cli_windows_x64.exe",
+          "sha256": "8e631bf61272f62311feae6e02bb4981e086b1186a460d05c9e11959090a5fe3",
+          "sizeBytes": 250377928,
+          "provenance": {
+            "kind": "official-release",
+            "url": "https://antigravity.google/download"
+          }
+        }
+      ]
+    },
+    "launch": {
+      "executable": "${installRoot}/bin/agy.exe",
+      "args": ["acp"]
+    }
+  },
+  "profiles": {
+    "discovery": "profiles/discovery.json"
+  },
+  "localizationInfo": {
+    "defaultLocale": "en",
+    "defaultFile": "locales/en.json",
+    "additionalLocales": [{ "locale": "zh-CN", "file": "locales/zh-CN.json" }]
+  }
+}

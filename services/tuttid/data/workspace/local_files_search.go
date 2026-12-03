@@ -130,6 +130,12 @@ func (a LocalFilesAdapter) Search(
 	candidates, stats := localFileSearchCandidates(rootPath, searchRootPath, paths, input)
 	logicalRoot := workspacefiles.NormalizeLogicalRoot(root.LogicalRoot)
 	var entries []workspacefiles.SearchEntry
+	var changedPaths []string
+	if input.IncludeChangedPaths {
+		changedPaths = changedLocalFilePaths(ctx, root, searchRootPath)
+	}
+	emptyQueryWorktreeScope := strings.TrimSpace(input.Query) == "" &&
+		(input.IncludeChangedPaths || strings.TrimSpace(input.Within) != "")
 	if strings.TrimSpace(input.Query) != "" {
 		entries = workspacefiles.ScoreSearchCandidates(
 			logicalRoot,
@@ -137,14 +143,34 @@ func (a LocalFilesAdapter) Search(
 			candidates,
 			input.Limit,
 		)
+	} else if emptyQueryWorktreeScope {
+		worktreeEntries := emptyQueryWorktreeEntries(
+			ctx, root, searchRootPath, changedPaths, input.Limit,
+		)
+		listing := workspacefiles.BuildListingEntries(logicalRoot, candidates, input.Limit)
+		seen := make(map[workspacefiles.LogicalPath]struct{}, len(worktreeEntries))
+		for _, entry := range worktreeEntries {
+			seen[entry.Path] = struct{}{}
+		}
+		for _, entry := range listing {
+			if _, exists := seen[entry.Path]; exists {
+				continue
+			}
+			worktreeEntries = append(worktreeEntries, entry)
+			if len(worktreeEntries) >= input.Limit {
+				break
+			}
+		}
+		entries = worktreeEntries
 	} else {
 		entries = workspacefiles.BuildListingEntries(logicalRoot, candidates, input.Limit)
 	}
 	logWorkspaceFileSearch(start, root, input, providerName, stats, len(paths), len(entries), nil)
 	return workspacefiles.SearchResult{
-		WorkspaceID: root.WorkspaceID,
-		Root:        logicalRoot,
-		Entries:     entries,
+		WorkspaceID:  root.WorkspaceID,
+		Root:         logicalRoot,
+		Entries:      entries,
+		ChangedPaths: changedPaths,
 	}, nil
 }
 

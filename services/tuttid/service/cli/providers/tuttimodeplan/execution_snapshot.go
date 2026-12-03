@@ -80,7 +80,37 @@ func (p Provider) runIssueGet(
 	if err != nil {
 		return nil, agentExecutionGetError(err, input.IssueID)
 	}
-	return issueExecutionSnapshotJSON(aggregate, detail), nil
+	snapshot := issueExecutionSnapshotJSON(aggregate, detail)
+	p.attachLoopState(ctx, invoke.WorkspaceID, input.IssueID, snapshot)
+	return snapshot, nil
+}
+
+func (p Provider) attachLoopState(
+	ctx context.Context,
+	workspaceID string,
+	issueID string,
+	snapshot map[string]any,
+) {
+	if p.loopStates == nil {
+		return
+	}
+	loop, found, err := p.loopStates.GetLoopState(
+		ctx, workspaceID, strings.TrimSpace(issueID),
+	)
+	if err != nil || !found {
+		return
+	}
+	snapshot["loop"] = map[string]any{
+		"currentRound":  loop.CurrentRound,
+		"maxRounds":     loop.MaxRounds,
+		"executionMode": loop.ExecutionMode,
+		"gateMode":      loop.GateMode,
+		"lastVerdict":   string(loop.LastVerdict),
+		"pendingGate":   string(loop.PendingGate),
+		"lastDecision":  string(loop.LastDecision),
+		"checkpointId":  loop.CheckpointID,
+		"graphRevision": loop.GraphRevision,
+	}
 }
 
 func (p Provider) runIssueResume(
@@ -135,7 +165,7 @@ func issueExecutionSnapshotJSON(
 		len(readyTaskIDs) > 0,
 		detail.Issue.DispatchPaused,
 	)
-	return map[string]any{
+	snapshot := map[string]any{
 		"issueId":        aggregate.Execution.IssueID,
 		"dispatchPaused": detail.Issue.DispatchPaused,
 		"execution": map[string]any{
@@ -157,6 +187,7 @@ func issueExecutionSnapshotJSON(
 			detail.Issue.DispatchPaused,
 		),
 	}
+	return snapshot
 }
 
 func visibleExecutionCheckpoints(

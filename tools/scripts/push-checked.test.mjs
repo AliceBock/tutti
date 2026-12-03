@@ -9,7 +9,7 @@ import {
   writeFile
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -81,7 +81,8 @@ async function createFixture() {
     workspaceRoot,
     "tools/scripts/push-checked.mjs"
   );
-  const pnpmPath = join(binRoot, "pnpm");
+  const isWindows = process.platform === "win32";
+  const pnpmPath = join(binRoot, isWindows ? "pnpm.mjs" : "pnpm");
   const pnpmLogPath = join(binRoot, "pnpm.log");
 
   await mkdir(dirname(copiedScriptPath), { recursive: true });
@@ -105,6 +106,12 @@ async function createFixture() {
     ].join("\n")
   );
   await chmod(pnpmPath, 0o755);
+  if (isWindows) {
+    await writeFile(
+      join(binRoot, "pnpm.cmd"),
+      '@echo off\r\nnode "%~dp0pnpm.mjs" %*\r\n'
+    );
+  }
 
   runGit(remoteRoot, ["init", "--bare", "--quiet"]);
   runGit(workspaceRoot, ["init", "--quiet", "--initial-branch=main"]);
@@ -150,13 +157,16 @@ function commit(workspaceRoot, message) {
 }
 
 function runPushChecked(fixture, extraEnv = {}) {
+  const pathKey =
+    Object.keys(process.env).find((key) => key.toLowerCase() === "path") ??
+    "PATH";
   return spawnSync(process.execPath, [fixture.copiedScriptPath], {
     cwd: fixture.workspaceRoot,
     encoding: "utf8",
     env: createIsolatedGitEnvironment(fixture.workspaceRoot, {
       ...process.env,
       ...extraEnv,
-      PATH: `${fixture.binRoot}:${process.env.PATH ?? ""}`,
+      [pathKey]: `${fixture.binRoot}${delimiter}${process.env[pathKey] ?? ""}`,
       TUTTI_PUSH_CHECKED_TEST_LOG: fixture.pnpmLogPath
     })
   });

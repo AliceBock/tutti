@@ -148,6 +148,9 @@ import type {
   CreateWorkspaceTerminalData,
   CreateWorkspaceTerminalErrors,
   CreateWorkspaceTerminalResponses,
+  DecideTuttiModeLoopData,
+  DecideTuttiModeLoopErrors,
+  DecideTuttiModeLoopResponses,
   DecideWorkspaceWorkflowCheckpointData,
   DecideWorkspaceWorkflowCheckpointErrors,
   DecideWorkspaceWorkflowCheckpointResponses,
@@ -310,6 +313,9 @@ import type {
   GetTuttiModeArchiveOperationData,
   GetTuttiModeArchiveOperationErrors,
   GetTuttiModeArchiveOperationResponses,
+  GetTuttiModeLoopStateData,
+  GetTuttiModeLoopStateErrors,
+  GetTuttiModeLoopStateResponses,
   GetWorkspaceAgentData,
   GetWorkspaceAgentErrors,
   GetWorkspaceAgentResponses,
@@ -357,6 +363,9 @@ import type {
   GetWorkspaceIssueTaskRunData,
   GetWorkspaceIssueTaskRunErrors,
   GetWorkspaceIssueTaskRunResponses,
+  GetWorkspaceOrchestratorRoleProfileData,
+  GetWorkspaceOrchestratorRoleProfileErrors,
+  GetWorkspaceOrchestratorRoleProfileResponses,
   GetWorkspaceResponses,
   GetWorkspaceTerminalData,
   GetWorkspaceTerminalErrors,
@@ -589,6 +598,9 @@ import type {
   PutWorkspaceAppUploadContentData,
   PutWorkspaceAppUploadContentErrors,
   PutWorkspaceAppUploadContentResponses,
+  PutWorkspaceOrchestratorRoleProfileData,
+  PutWorkspaceOrchestratorRoleProfileErrors,
+  PutWorkspaceOrchestratorRoleProfileResponses,
   PutWorkspaceWorkbenchData,
   PutWorkspaceWorkbenchErrors,
   PutWorkspaceWorkbenchResponses,
@@ -634,6 +646,9 @@ import type {
   ReplaceWorkspaceAppIconData,
   ReplaceWorkspaceAppIconErrors,
   ReplaceWorkspaceAppIconResponses,
+  ReserveAgentSessionHandoffData,
+  ReserveAgentSessionHandoffErrors,
+  ReserveAgentSessionHandoffResponses,
   ResizeWorkspaceTerminalData,
   ResizeWorkspaceTerminalErrors,
   ResizeWorkspaceTerminalResponses,
@@ -1928,6 +1943,30 @@ export const listModelPlanReferences = <ThrowOnError extends boolean = false>(
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/workspaces/{workspaceID}/model-plans/{modelPlanID}/references",
     ...options
+  });
+
+/**
+ * Resolve the paired session for a Handoff target
+ *
+ * Returns a stable session ID for this source session and exact Agent Target. A deleted destination is replaced. The caller opens or creates this session through the normal Agent session APIs.
+ */
+export const reserveAgentSessionHandoff = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<ReserveAgentSessionHandoffData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    ReserveAgentSessionHandoffResponses,
+    ReserveAgentSessionHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
   });
 
 /**
@@ -3659,6 +3698,50 @@ export const getWorkspaceAgentSession = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Get the workspace-level Orchestrator role profile
+ *
+ * Returns the durable my-superpowers role assignment table used by Tutti Mode executions. An unsaved workspace returns the default profile.
+ */
+export const getWorkspaceOrchestratorRoleProfile = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<GetWorkspaceOrchestratorRoleProfileData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    GetWorkspaceOrchestratorRoleProfileResponses,
+    GetWorkspaceOrchestratorRoleProfileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/orchestrator-role-profile",
+    ...options
+  });
+
+/**
+ * Replace the workspace-level Orchestrator role profile
+ *
+ * Replaces the whole role assignment table. Each assigned role must name a registered, enabled Agent target from the local agent catalog.
+ */
+export const putWorkspaceOrchestratorRoleProfile = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<PutWorkspaceOrchestratorRoleProfileData, ThrowOnError>
+) =>
+  (options.client ?? client).put<
+    PutWorkspaceOrchestratorRoleProfileResponses,
+    PutWorkspaceOrchestratorRoleProfileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/orchestrator-role-profile",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+/**
  * Stop one active Tutti execution without archiving it
  */
 export const cancelTuttiModeExecution = <ThrowOnError extends boolean = false>(
@@ -4609,6 +4692,46 @@ export const switchTuttiModeGoalReviewToSelf = <
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-review/self",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+/**
+ * Get the durable goal-loop state for one Tutti execution
+ *
+ * Exposes the bounded round counter, last reviewer verdict, and pending review-to-repair gate. Never exposes internal SQLite rows.
+ */
+export const getTuttiModeLoopState = <ThrowOnError extends boolean = false>(
+  options: Options<GetTuttiModeLoopStateData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    GetTuttiModeLoopStateResponses,
+    GetTuttiModeLoopStateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state",
+    ...options
+  });
+
+/**
+ * Record one typed review-to-repair loop decision
+ *
+ * Idempotent by requestId plus input digest. A cap-reached gate accepts only stop_for_manual. The authenticated local actor is resolved by the daemon and cannot be supplied in the request body.
+ */
+export const decideTuttiModeLoop = <ThrowOnError extends boolean = false>(
+  options: Options<DecideTuttiModeLoopData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    DecideTuttiModeLoopResponses,
+    DecideTuttiModeLoopErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions",
     ...options,
     headers: {
       "Content-Type": "application/json",

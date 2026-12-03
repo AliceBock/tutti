@@ -144,6 +144,37 @@ func TestTuttiModeReviewerAdapterCreatesDedicatedVerdictOnlySession(t *testing.T
 	}
 }
 
+func TestTuttiModeReviewerAdapterPassesConfiguredModelAndEffort(t *testing.T) {
+	creator := &recordingReviewerSessionCreator{
+		result: agentservice.CreateSessionResult{TurnID: "review-turn-1"},
+	}
+	launch := tuttimodeexecutionservice.ReviewerLaunch{
+		WorkspaceID: "workspace-1", IssueID: "issue-1",
+		AgentTargetID: "local:codex", Model: "gpt-5.1",
+		ReasoningEffort: "high",
+		SessionID:       "review-session-1",
+		ClientSubmitID:  "tutti-goal-review:review-1",
+		Prompt:          "Review exact evidence.",
+		Capabilities: []string{
+			"tutti-goal-review.goal-review.verdict",
+		},
+	}
+	delivery, err := (tuttiModeReviewerAgentAdapter{
+		Sessions: creator,
+	}).SendReviewer(context.Background(), launch)
+	if err != nil {
+		t.Fatalf("SendReviewer() error = %v", err)
+	}
+	if delivery.CanonicalTurnID != "review-turn-1" {
+		t.Fatalf("delivery = %#v", delivery)
+	}
+	if creator.input.Model == nil || *creator.input.Model != "gpt-5.1" ||
+		creator.input.ReasoningEffort == nil ||
+		*creator.input.ReasoningEffort != "high" {
+		t.Fatalf("reviewer model/effort = %#v", creator.input)
+	}
+}
+
 func TestTuttiModeReviewerAdapterRecoversCanonicalTurnBySubmitIdentity(t *testing.T) {
 	launch := tuttimodeexecutionservice.ReviewerLaunch{
 		WorkspaceID: "workspace-1", SessionID: "review-session-1",

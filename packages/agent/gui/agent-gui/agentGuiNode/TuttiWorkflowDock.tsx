@@ -10,8 +10,11 @@ import {
 import { Button } from "@tutti-os/ui-system";
 import { TaskIcon } from "@tutti-os/ui-system/icons";
 import {
+  TuttiModeOrchestratorPanel,
   TuttiModePlanPanel,
   TuttiPlanIssuePanel,
+  useTuttiModeOrchestrator,
+  type TuttiModeOrchestratorPanelLabels,
   type TuttiModePlanAssignmentCatalog,
   type TuttiModePlanPanelLabels,
   type TuttiModePlanPanelViewModel,
@@ -130,9 +133,11 @@ export function TuttiWorkflowDock({
   onOpenTask,
   onRetry,
   onSwitchToSelfReview,
+  orchestratorLabels,
   phase,
   planPanelLabels,
-  planIssuePanelLabels
+  planIssuePanelLabels,
+  workspaceId
 }: {
   assignmentCatalog: TuttiModePlanAssignmentCatalog;
   assignmentDrafts: TuttiModePlanTaskAssignmentDrafts;
@@ -153,14 +158,21 @@ export function TuttiWorkflowDock({
   onOpenTask?: (taskId: string) => void | Promise<void>;
   onRetry(): void;
   onSwitchToSelfReview?: () => Promise<void>;
+  orchestratorLabels: TuttiModeOrchestratorPanelLabels;
   phase: TuttiWorkflowDockPhase;
   planPanelLabels: TuttiModePlanPanelLabels;
   planIssuePanelLabels: TuttiPlanIssuePanelLabels;
+  workspaceId: string;
 }): React.JSX.Element {
   const review = phase.kind === "review" ? phase : null;
   const execution = phase.kind === "execution" ? phase : null;
   const failure = phase.kind === "error" ? phase : null;
   const reviewFailure = phase.kind === "reviewFailure" ? phase : null;
+  const orchestrator = useTuttiModeOrchestrator({
+    enabled: review !== null || execution !== null,
+    issueId: execution?.issue.issueId ?? null,
+    workspaceId
+  });
   const [selfReviewState, setSelfReviewState] = useState<
     "idle" | "switching" | "enabled" | "failed"
   >("idle");
@@ -380,6 +392,34 @@ export function TuttiWorkflowDock({
       testId="agent-gui-tutti-workflow-dock"
       title={title}
     >
+      <div className="grid gap-2">
+      {orchestrator.draft ? (
+        <TuttiModeOrchestratorPanel
+          assignmentCatalog={assignmentCatalog}
+          canSave={orchestrator.canSave}
+          deciding={orchestrator.deciding}
+          decisionError={orchestrator.decisionError}
+          dispatchError={orchestrator.dispatchError}
+          dispatchStatus={orchestrator.dispatchStatus}
+          draft={orchestrator.draft}
+          labels={orchestratorLabels}
+          loopState={orchestrator.loopState}
+          onDecide={(decision) => void orchestrator.decide(decision)}
+          onExecutionModeChange={orchestrator.setExecutionMode}
+          onMaxLoopRoundsChange={orchestrator.setMaxLoopRounds}
+          onOverrideChange={orchestrator.setRoleTargetOverride}
+          onSave={() => void orchestrator.save()}
+          onUpdateRole={orchestrator.updateRole}
+          overrideAgentTargetId={orchestrator.overrideAgentTargetId}
+          overrideModel={orchestrator.overrideModel}
+          overrideReasoningEffort={orchestrator.overrideReasoningEffort}
+          saveError={orchestrator.saveError}
+          savedVersion={orchestrator.savedVersion}
+          saving={orchestrator.saving}
+          showLoopGate={execution !== null}
+          validationError={orchestrator.validationError}
+        />
+      ) : null}
       {review !== null ? (
         <TuttiModePlanPanel
           assignmentCatalog={assignmentCatalog}
@@ -426,6 +466,7 @@ export function TuttiWorkflowDock({
           ) : null}
         </div>
       )}
+      </div>
     </AgentComposerDisclosureCard>
   );
 }

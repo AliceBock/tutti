@@ -48,6 +48,14 @@ export type { AgentGUIAgentConfigMenuContext } from "./agent-gui/agentGuiNode/Ag
 export type { AgentGUISessionLaunchMode } from "./agent-gui/agentGuiNode/model/agentSessionLaunchMode";
 export { AgentGUIConfigAccountFallbackSuppressed } from "./agent-gui/agentGuiNode/view/AgentGUIAccountConfig";
 export type {
+  TuttiModeLoopDecision,
+  TuttiModeLoopStateSnapshot,
+  TuttiModeOrchestratorAssignment,
+  TuttiModeOrchestratorExecutionMode,
+  TuttiModeOrchestratorGateMode,
+  TuttiModeOrchestratorProfile,
+  TuttiModeOrchestratorRole,
+  TuttiModeOrchestratorSource,
   TuttiModePlanAssignmentAgentDetail,
   TuttiModePlanAssignmentAgentOption,
   TuttiModePlanAssignmentOptionsSource,

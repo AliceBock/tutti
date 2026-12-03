@@ -47,7 +47,7 @@ func TestReviewerPromptCarriesExactFencedVerdictCommand(t *testing.T) {
 		ID: "review-1", IssueID: "issue-1", CheckpointID: "checkpoint-1",
 		GraphRevision: 7,
 	}
-	prompt := ReviewerPrompt(review)
+	prompt := ReviewerPrompt(review, ReviewTargetBinding{})
 	for _, want := range []string{
 		"tutti goal-review verdict",
 		"--issue-id issue-1",
@@ -57,6 +57,30 @@ func TestReviewerPromptCarriesExactFencedVerdictCommand(t *testing.T) {
 		"--verdict '<goal_satisfied|more_work_required|inconclusive>'",
 		"--summary '<evidence-based-summary>'",
 		"--request-id '<stable-request-id>'",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("ReviewerPrompt() missing %q:\n%s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "Settled delivery target") {
+		t.Fatalf("ReviewerPrompt() must omit an empty target binding:\n%s", prompt)
+	}
+}
+
+func TestReviewerPromptCarriesSettledTargetBinding(t *testing.T) {
+	prompt := ReviewerPrompt(executionbiz.GoalReview{
+		ID: "review-1", IssueID: "issue-1", CheckpointID: "checkpoint-1",
+		GraphRevision: 7,
+	}, ReviewTargetBinding{
+		PlanRevisionID: "revision-3",
+		BaselineRef:    "8d117dc",
+		WorktreePath:   "/worktrees/tutti-plan",
+	})
+	for _, want := range []string{
+		"Settled delivery target",
+		"Plan revision: revision-3",
+		"Baseline ref: 8d117dc",
+		"Worktree: /worktrees/tutti-plan",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("ReviewerPrompt() missing %q:\n%s", want, prompt)
@@ -152,6 +176,8 @@ func TestIndependentGoalReviewMainWakePromptCarriesRecommendationEvidence(
 		"Review: review-1",
 		"Verdict: more_work_required",
 		"Summary: The acceptance test still fails.",
+		"tutti plan issue loop-decision",
+		"--decision '<direct_repair|architecture_then_repair|stop_for_manual>'",
 		"--disagreement-reason",
 	} {
 		if !strings.Contains(prompt, want) {

@@ -134,6 +134,39 @@ The override selects package bytes but does not enable its source; use the
 matching Developer setting. Production ignores the variable and still requires
 the configured signed HTTPS release.
 
+A source marked `localPackageOnly` is active only with a development package
+override. Its activation follows the override rather than the Desktop feature
+flag. This supports development packages that do not have a signed release
+index.
+
+The DeepSeek Harness package is in `config/agent-extensions/dsh`. With a
+configured `dsh` on your PATH and the Windows E2E build artifacts ready, run this
+in PowerShell from the repository root:
+
+```powershell
+$env:TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/dsh').Path
+corepack.cmd pnpm@10.11.0 dev:windows:e2e
+```
+
+Select **DeepSeek Harness** in the workspace Agent list. Tutti launches the
+local `dsh --profile acp` with the current user's Harness configuration. Keep
+the same Tutti state and dsh profile when restarting to continue a chat.
+
+The Google Antigravity development package is in
+`config/agent-extensions/antigravity`. Set its package override before starting
+the same Windows E2E launcher:
+
+```powershell
+$env:TUTTI_AGENT_EXTENSION_ANTIGRAVITY_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/antigravity').Path
+```
+
+Select **Google Antigravity** in the Agent list. Tutti discovers the official
+`agy` CLI (1.5 or newer within the 1.x series) in its default per-user locations
+or on PATH and launches `agy acp` using the current user's Antigravity sign-in.
+The package also pins the official Windows x64 executable for the explicit
+managed-install action. Reuse the same Tutti state and Antigravity sign-in
+when restarting to continue a chat.
+
 An Extension account-usage profile normally runs the exact companion package
 pinned by the signed profile. For a local package snapshot only,
 `TUTTI_AGENT_EXTENSION_<KEY>_ACCOUNT_USAGE_EXECUTABLE` may select one explicit

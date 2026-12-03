@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import test from "node:test";
 import {
   applyDesktopWindowIntent,
@@ -98,23 +99,61 @@ test("encodeDesktopWindowIntent includes agent window route parameters", () => {
   });
 });
 
-test("encodeDesktopWindowIntent carries an Agent draft into a standalone window", () => {
-  const search = encodeDesktopWindowIntent(
-    createAgentWindowIntent({
-      agentTargetID: "target-1",
-      autoSubmit: true,
-      draftPrompt: " Fix the app ",
-      provider: "codex",
-      userProjectPath: " /workspace/app ",
-      workspaceID: "workspace-1"
-    })
+test("opens a standalone Agent draft with a large bootstrap through the renderer HTTP server", async (t) => {
+  const server = createServer((_request, response) => response.end("renderer"));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+
+  const intent = createAgentWindowIntent({
+    agentTargetID: "local:codex",
+    agentDirectorySnapshot: createAgentDirectorySnapshot([
+      {
+        agentTargetId: "local:codex",
+        availability: { status: "ready" },
+        description: "Provider bootstrap details ".repeat(1_000),
+        iconUrl: "tutti-asset://agent/codex.png",
+        name: "Codex",
+        provider: "codex"
+      }
+    ]),
+    draftPrompt:
+      "[Source conversation](mention://agent-session/source?workspaceId=workspace-1)",
+    provider: "codex",
+    userProjectPath: "C:/Users/test/控制/SMARTLM",
+    workspaceID: "workspace-1"
+  });
+  const url = new URL(
+    applyDesktopWindowIntent(`http://127.0.0.1:${address.port}/`, intent)
+  );
+  const response = await fetch(url);
+
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "renderer");
+  assert.deepEqual(resolveDesktopWindowIntent(url.search, url.hash), intent);
+});
+
+test("window location carries an Agent draft into a standalone window", () => {
+  const url = new URL(
+    applyDesktopWindowIntent(
+      "file:///C:/Tutti/index.html",
+      createAgentWindowIntent({
+        agentTargetID: "target-1",
+        autoSubmit: true,
+        draftPrompt: " Fix the app ",
+        provider: "codex",
+        userProjectPath: " /workspace/app ",
+        workspaceID: "workspace-1"
+      })
+    )
   );
 
-  const params = new URLSearchParams(search);
-  assert.equal(params.get("draftPrompt"), "Fix the app");
+  const params = url.searchParams;
+  assert.equal(params.has("draftPrompt"), false);
   assert.equal(params.get("autoSubmit"), "1");
   assert.equal(params.get("userProjectPath"), "/workspace/app");
-  assert.deepEqual(resolveDesktopWindowIntent(search), {
+  assert.deepEqual(resolveDesktopWindowIntent(url.search, url.hash), {
     agentSessionID: null,
     agentTargetID: "target-1",
     autoSubmit: true,
@@ -126,38 +165,38 @@ test("encodeDesktopWindowIntent carries an Agent draft into a standalone window"
   });
 });
 
-test("encodeDesktopWindowIntent carries agent provider target bootstrap", () => {
-  const search = encodeDesktopWindowIntent(
-    createAgentWindowIntent({
-      agentSessionID: "session-1",
-      provider: "codex",
-      providerStatusSnapshot: {
-        capturedAt: "2026-07-07T00:00:00.000Z",
-        defaultProvider: "codex",
-        error: null,
-        isLoading: false,
-        pendingActions: [],
-        statuses: []
-      },
-      agentDirectorySnapshot: createAgentDirectorySnapshot([
-        {
-          agentTargetId: "target-1",
-          availability: { status: "ready" },
-          iconUrl: "tutti-asset://agent/codex.png",
-          maskIconUrl: "tutti-asset://agent/codex-mask.png",
-          heroImageUrl: "tutti-asset://agent/codex-hero.jpg",
-          name: "Codex",
-          provider: "codex"
-        }
-      ]),
-      workspaceID: "workspace-1"
-    })
+test("window location carries agent provider target bootstrap", () => {
+  const url = new URL(
+    applyDesktopWindowIntent(
+      "http://localhost:5173/",
+      createAgentWindowIntent({
+        agentSessionID: "session-1",
+        provider: "codex",
+        providerStatusSnapshot: {
+          capturedAt: "2026-07-07T00:00:00.000Z",
+          defaultProvider: "codex",
+          error: null,
+          isLoading: false,
+          pendingActions: [],
+          statuses: []
+        },
+        agentDirectorySnapshot: createAgentDirectorySnapshot([
+          {
+            agentTargetId: "target-1",
+            availability: { status: "ready" },
+            iconUrl: "tutti-asset://agent/codex.png",
+            maskIconUrl: "tutti-asset://agent/codex-mask.png",
+            heroImageUrl: "tutti-asset://agent/codex-hero.jpg",
+            name: "Codex",
+            provider: "codex"
+          }
+        ]),
+        workspaceID: "workspace-1"
+      })
+    )
   );
 
-  const params = new URLSearchParams(search);
-  assert.ok(params.get("agentDirectorySnapshot"));
-  assert.ok(params.get("agentProviderStatusSnapshot"));
-  assert.deepEqual(resolveDesktopWindowIntent(search), {
+  assert.deepEqual(resolveDesktopWindowIntent(url.search, url.hash), {
     agentSessionID: "session-1",
     agentTargetID: null,
     kind: "agent",
@@ -185,17 +224,19 @@ test("encodeDesktopWindowIntent carries agent provider target bootstrap", () => 
   });
 });
 
-test("encodeDesktopWindowIntent preserves an explicitly loaded empty agent directory", () => {
-  const search = encodeDesktopWindowIntent(
-    createAgentWindowIntent({
-      agentDirectorySnapshot: createAgentDirectorySnapshot([]),
-      provider: "codex",
-      workspaceID: "workspace-1"
-    })
+test("window location preserves an explicitly loaded empty agent directory", () => {
+  const url = new URL(
+    applyDesktopWindowIntent(
+      "http://localhost:5173/",
+      createAgentWindowIntent({
+        agentDirectorySnapshot: createAgentDirectorySnapshot([]),
+        provider: "codex",
+        workspaceID: "workspace-1"
+      })
+    )
   );
 
-  assert.ok(new URLSearchParams(search).get("agentDirectorySnapshot"));
-  assert.deepEqual(resolveDesktopWindowIntent(search), {
+  assert.deepEqual(resolveDesktopWindowIntent(url.search, url.hash), {
     agentSessionID: null,
     agentTargetID: null,
     agentDirectorySnapshot: createAgentDirectorySnapshot([]),

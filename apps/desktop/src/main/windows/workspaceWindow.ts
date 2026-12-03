@@ -18,7 +18,8 @@ import {
   applyDesktopWindowIntent,
   createAgentWindowIntent,
   createWorkspaceWindowIntent,
-  encodeDesktopWindowIntent
+  encodeDesktopWindowIntent,
+  encodeDesktopWindowIntentFragment
 } from "../../shared/contracts/windowIntent";
 import {
   desktopIpcChannels,
@@ -429,7 +430,8 @@ export function loadAgentWindowContent(
   void agentWindow.loadFile(
     resolvePackagedWorkspaceRendererIndexPath(app.getAppPath()),
     {
-      search: encodeDesktopWindowIntent(intent, windowIntentSearchOptions)
+      search: encodeDesktopWindowIntent(intent, windowIntentSearchOptions),
+      hash: encodeDesktopWindowIntentFragment(intent)
     }
   );
 }

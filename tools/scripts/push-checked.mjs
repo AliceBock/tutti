@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = join(scriptDirectory, "..", "..");
-const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const cliArgs =
   process.argv[2] === "--" ? process.argv.slice(3) : process.argv.slice(2);
 const dryRun = cliArgs.includes("--dry-run");
@@ -52,7 +51,11 @@ if (dryRun) {
   process.exit(0);
 }
 
-run(pnpmCommand, ["run", "check:full"], { stdio: "inherit" });
+const [checkFullCommand, ...checkFullArgs] =
+  process.platform === "win32"
+    ? ["cmd.exe", "/d", "/c", "pnpm.cmd", "run", "check:full"]
+    : ["pnpm", "run", "check:full"];
+run(checkFullCommand, checkFullArgs);
 
 const lease = `--force-with-lease=${pushRef}:${remoteHead ?? ""}`;
 run("git", ["push", lease, "--set-upstream", remote, `HEAD:${pushRef}`], {

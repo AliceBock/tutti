@@ -133,8 +133,12 @@ type SearchInput struct {
 	Filters []string
 	// Within 把搜索限定在工作区根下某子路径(左栏选中的「位置」,如 文稿/下载/桌面)。
 	// 相对工作区根的逻辑路径;空 = 跨整根搜索。结果路径仍相对工作区根计算以保持可定位。
-	Within   string
-	Deadline time.Time
+	Within string
+	// IncludeChangedPaths asks the adapter for the root's current git
+	// modifications and untracked files. Adapters that cannot inspect git
+	// return no hints instead of failing the search.
+	IncludeChangedPaths bool
+	Deadline            time.Time
 }
 
 type SearchMatchTarget string
@@ -198,6 +202,9 @@ type SearchResult struct {
 	WorkspaceID string
 	Root        LogicalPath
 	Entries     []SearchEntry
+	// ChangedPaths lists tracked modifications and untracked files relative to
+	// the logical root. Empty unless the caller asked for worktree hints.
+	ChangedPaths []string
 }
 
 type SearchCandidate struct {

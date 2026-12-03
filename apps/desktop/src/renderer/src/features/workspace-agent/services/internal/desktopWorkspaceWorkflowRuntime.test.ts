@@ -971,3 +971,155 @@ test("desktop workflow runtime invalidates current scopes on every connected sta
     { kind: "connection_restored", workspaceId: "workspace-1" }
   ]);
 });
+
+test("desktop workflow runtime adapts the Orchestrator profile and loop gate", async () => {
+  const calls: unknown[] = [];
+  const runtime = createDesktopTuttiModePlanReviewRuntime({
+    tuttidClient: {
+      async getWorkspaceOrchestratorRoleProfile(workspaceId: string) {
+        calls.push(["get-profile", workspaceId]);
+        return {
+          workspaceId,
+          executionMode: "multi_agent",
+          maxLoopRounds: 3,
+          gateMode: "auto_until_decision_or_cap",
+          roles: {
+            reviewer: {
+              agentTargetId: "local:codex",
+              model: "gpt-5.1",
+              reasoningEffort: "high"
+            },
+            planner: { agentTargetId: "" }
+          }
+        };
+      },
+      async putWorkspaceOrchestratorRoleProfile(
+        workspaceId: string,
+        profile: unknown
+      ) {
+        calls.push(["put-profile", workspaceId, profile]);
+        return {
+          workspaceId,
+          executionMode: "single_agent",
+          maxLoopRounds: 2,
+          gateMode: "confirm_each_transition",
+          roles: {}
+        };
+      },
+      async getTuttiModeLoopState(workspaceId: string, issueId: string) {
+        calls.push(["get-loop", workspaceId, issueId]);
+        return {
+          workspaceId,
+          issueId,
+          checkpointId: "checkpoint-1",
+          graphRevision: 4,
+          currentRound: 1,
+          maxRounds: 3,
+          executionMode: "multi_agent",
+          gateMode: "auto_until_decision_or_cap",
+          lastVerdict: "more_work_required",
+          pendingGate: "review_verdict",
+          lastDecision: ""
+        };
+      },
+      async decideTuttiModeLoop(
+        workspaceId: string,
+        issueId: string,
+        request: unknown
+      ) {
+        calls.push(["decide-loop", workspaceId, issueId, request]);
+        return {
+          executionId: "execution-1",
+          round: 2,
+          decision: "direct_repair"
+        };
+      }
+    } as never,
+    eventStreamClient: null
+  });
+  const orchestrator = runtime.orchestrator;
+  if (!orchestrator) throw new Error("orchestrator source is missing");
+
+  const profile = await orchestrator.getProfile({ workspaceId: "workspace-1" });
+  assert.equal(profile.executionMode, "multi_agent");
+  assert.equal(profile.maxLoopRounds, 3);
+  assert.deepEqual(profile.roles.reviewer, {
+    agentTargetId: "local:codex",
+    model: "gpt-5.1",
+    reasoningEffort: "high"
+  });
+  assert.equal(profile.roles.planner, undefined);
+
+  await orchestrator.putProfile({
+    workspaceId: "workspace-1",
+    profile: {
+      executionMode: "single_agent",
+      maxLoopRounds: 2,
+      gateMode: "confirm_each_transition",
+      roles: {
+        executor: {
+          agentTargetId: "local:dsh",
+          model: "",
+          reasoningEffort: "medium"
+        }
+      }
+    }
+  });
+  const put = calls.find(
+    (call): call is [string, string, Record<string, unknown>] =>
+      Array.isArray(call) && call[0] === "put-profile"
+  );
+  assert.deepEqual(put?.[2], {
+    executionMode: "single_agent",
+    maxLoopRounds: 2,
+    gateMode: "confirm_each_transition",
+    roles: {
+      planner: { agentTargetId: "" },
+      executor: {
+        agentTargetId: "local:dsh",
+        reasoningEffort: "medium"
+      },
+      reviewer: { agentTargetId: "" },
+      repair_planner: { agentTargetId: "" },
+      architecture_advisor: { agentTargetId: "" }
+    }
+  });
+
+  const loop = await orchestrator.getLoopState({
+    workspaceId: "workspace-1",
+    issueId: "issue-1"
+  });
+  assert.equal(loop?.pendingGate, "review_verdict");
+  assert.equal(loop?.checkpointId, "checkpoint-1");
+  assert.equal(loop?.graphRevision, 4);
+
+  await orchestrator.decideLoop({
+    workspaceId: "workspace-1",
+    issueId: "issue-1",
+    checkpointId: "checkpoint-1",
+    expectedGraphRevision: 4,
+    decision: "direct_repair",
+    requestId: "request-1",
+    roleTargetOverride: {
+      agentTargetId: "local:antigravity",
+      model: "gemini-3",
+      reasoningEffort: "high"
+    }
+  });
+  assert.deepEqual(calls.at(-1), [
+    "decide-loop",
+    "workspace-1",
+    "issue-1",
+    {
+      checkpointId: "checkpoint-1",
+      expectedGraphRevision: 4,
+      decision: "direct_repair",
+      requestId: "request-1",
+      roleTargetOverride: {
+        agentTargetId: "local:antigravity",
+        model: "gemini-3",
+        reasoningEffort: "high"
+      }
+    }
+  ]);
+});

@@ -62,21 +62,28 @@ func TestAgentTargetSetupInstallsGenericExtensionRuntime(t *testing.T) {
 	if runner.callCount() != 1 {
 		t.Fatalf("install calls = %d, want 1", runner.callCount())
 	}
-	userEntry := filepath.Join(service.Plans.Manager.RuntimeBinDir, "generic-agent")
-	resolvedEntry, err := filepath.EvalSymlinks(userEntry)
-	if err != nil {
-		t.Fatalf("resolve user executable entry %q: %v", userEntry, err)
-	}
-	wantEntry := filepath.Join(
-		initial.Plan.InstallRoot,
-		"node_modules", "@example", "generic-agent", "bin", "generic-agent",
-	)
-	resolvedWantEntry, err := filepath.EvalSymlinks(wantEntry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resolvedEntry != resolvedWantEntry {
-		t.Fatalf("user executable entry = %q, want %q", resolvedEntry, resolvedWantEntry)
+	userEntry := filepath.Join(service.Plans.Manager.RuntimeBinDir, fixtureUserCommandName("generic-agent"))
+	if runtime.GOOS == "windows" {
+		version, err := runtimeVersionWithEnv(context.Background(), userEntry, []string{"--version"}, ">=1.2.3 <2.0.0", nil)
+		if err != nil || version != "1.2.3" {
+			t.Fatalf("published Windows command version = %q, %v", version, err)
+		}
+	} else {
+		resolvedEntry, err := filepath.EvalSymlinks(userEntry)
+		if err != nil {
+			t.Fatalf("resolve user executable entry %q: %v", userEntry, err)
+		}
+		wantEntry := filepath.Join(
+			initial.Plan.InstallRoot,
+			"node_modules", "@example", "generic-agent", "bin", "generic-agent",
+		)
+		resolvedWantEntry, err := filepath.EvalSymlinks(wantEntry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resolvedEntry != resolvedWantEntry {
+			t.Fatalf("user executable entry = %q, want %q", resolvedEntry, resolvedWantEntry)
+		}
 	}
 	t.Setenv("PATH", service.Plans.Manager.RuntimeBinDir)
 	resolvedSetup, err := service.GetSetup(context.Background(), InstallPlanInput{WorkspaceID: "workspace-1", AgentTargetID: targetID})
@@ -472,6 +479,9 @@ func TestAgentTargetSetupDoesNotOverwriteUserExecutable(t *testing.T) {
 }
 
 func TestAgentTargetSetupInstallsPinnedBinaryWithoutPublishingUserCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no-follow binary activation is unavailable on Windows; see the Windows rejection test")
+	}
 	t.Setenv("PATH", t.TempDir())
 	binary := managedBinaryFixtureBytes(t)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -535,6 +545,9 @@ func TestAgentTargetSetupInstallsPinnedBinaryWithoutPublishingUserCommand(t *tes
 }
 
 func TestAgentTargetSetupRejectsBinaryWithMismatchedSignedDigest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no-follow binary activation is unavailable on Windows; see the Windows rejection test")
+	}
 	t.Setenv("PATH", t.TempDir())
 	binary := managedBinaryFixtureBytes(t)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -565,6 +578,9 @@ func TestAgentTargetSetupRejectsBinaryWithMismatchedSignedDigest(t *testing.T) {
 }
 
 func TestAgentTargetSetupRunsBinaryVersionProbeFromVerifiedSnapshot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no-follow binary activation is unavailable on Windows; see the Windows rejection test")
+	}
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("TUTTI_TEST_MANAGED_BINARY_REPLACE", "1")
 	binary := managedBinaryFixtureBytes(t)
@@ -1188,7 +1204,7 @@ func TestAgentTargetSetupToleratesRemovedUserExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForSetupStatus(t, service, targetID, SetupReady)
-	if err := os.Remove(filepath.Join(service.Plans.Manager.RuntimeBinDir, "gemini")); err != nil {
+	if err := os.Remove(filepath.Join(service.Plans.Manager.RuntimeBinDir, fixtureUserCommandName("gemini"))); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, err := service.GetSetup(context.Background(), InstallPlanInput{WorkspaceID: "workspace-1", AgentTargetID: targetID})
@@ -1312,7 +1328,7 @@ func setupFixtureRuntimeResolver(t *testing.T) runtimecmd.Resolver {
 				return false
 			}
 			stat, err := os.Stat(path)
-			return err == nil && !stat.IsDir() && stat.Mode().Perm()&0o111 != 0
+			return err == nil && isExecutableFileInfo(stat)
 		},
 	}
 }
@@ -1509,11 +1525,24 @@ func environmentPathWithin(environment []string, prefix, root string) bool {
 	return false
 }
 
-func writeVersionExecutable(t *testing.T, path, version string) {
+func fixtureUserCommandName(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".cmd"
+	}
+	return name
+}
+
+func writeVersionExecutable(t *testing.T, path, version string) string {
 	t.Helper()
-	if err := os.WriteFile(path, []byte("#!/bin/sh\necho "+version+"\n"), 0o700); err != nil {
+	script := "#!/bin/sh\nif [ -n \"$TUTTI_TEST_VERSION_PROBE_LOG\" ]; then echo probe >> \"$TUTTI_TEST_VERSION_PROBE_LOG\"; fi\necho " + version + "\n"
+	if runtime.GOOS == "windows" {
+		path += ".CMD"
+		script = "@echo off\r\nif defined TUTTI_TEST_VERSION_PROBE_LOG echo probe>>\"%TUTTI_TEST_VERSION_PROBE_LOG%\"\r\necho " + version + "\r\n"
+	}
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	return path
 }
 
 type probeTransport struct {

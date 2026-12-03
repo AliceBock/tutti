@@ -78,6 +78,30 @@ type issueStopInput struct {
 	Reason                string `cli:"reason" validate:"required" description:"Audited reason the Issue should stop without Goal Review completion."`
 }
 
+type issueLoopDecisionInput struct {
+	IssueID               string `cli:"issue-id" validate:"required" description:"Tutti-owned Issue id."`
+	CheckpointID          string `cli:"checkpoint-id" validate:"required" description:"Active execution checkpoint whose Goal Review opened the loop gate."`
+	ExpectedGraphRevision int64  `cli:"expected-graph-revision" validate:"required,min=1" description:"Current execution graph revision."`
+	RequestID             string `cli:"request-id" validate:"required" description:"Stable loop decision id. Reuse it only with the identical decision."`
+	Decision              string `cli:"decision" validate:"required" enum:"direct_repair,architecture_then_repair,stop_for_manual" description:"Typed review-to-repair gate decision."`
+}
+
+func (p Provider) newIssueLoopDecisionCommand() cliservice.Command {
+	return framework.Register(framework.CommandSpec[issueLoopDecisionInput]{
+		ID:          appID + ".plan.issue.loop-decision",
+		Path:        []string{"plan", "issue", "loop-decision"},
+		Summary:     "Record a Tutti Mode review-to-repair decision",
+		Description: "Record the user's typed choice after a Goal Review returns more_work_required or inconclusive. direct_repair and architecture_then_repair advance one repair round; stop_for_manual stops the loop. Caller authority comes from the invoking Agent session and is fenced by the active checkpoint and graph revision.",
+		Kind:        framework.KindAction,
+		Visibility:  cliservice.CapabilityVisibilityPublic,
+		Workspace:   framework.WorkspaceRequired,
+		Workspaces:  p.workspaces,
+		Inputs:      framework.FromStruct[issueLoopDecisionInput](),
+		Output:      planJSONOutput(framework.ViewSummary),
+		Run:         p.runIssueLoopDecision,
+	})
+}
+
 func (p Provider) newProposeCommand() cliservice.Command {
 	return framework.Register(framework.CommandSpec[proposeInput]{
 		ID:          appID + ".plan.propose",
@@ -471,8 +495,45 @@ func (p Provider) runIssueStop(
 	}, nil
 }
 
-// callerActiveTurnID is the authority for the immutable preference snapshot
-// that a new proposal or revision must copy. Agent-authored plan mutations fail
+func (p Provider) runIssueLoopDecision(
+	ctx context.Context,
+	invoke framework.InvokeContext,
+	input issueLoopDecisionInput,
+) (any, error) {
+	if p.loopDecisions == nil {
+		return nil, cliservice.ServiceUnavailableError(
+			"Tutti Mode loop decision service is unavailable", nil,
+		)
+	}
+	sessionID, err := callerAgentSessionID(invoke)
+	if err != nil {
+		return nil, err
+	}
+	result, err := p.loopDecisions.DecideLoop(
+		ctx,
+		tuttimodeexecutionservice.LoopDecisionInput{
+			SourceSessionID:       sessionID,
+			WorkspaceID:           invoke.WorkspaceID,
+			IssueID:               input.IssueID,
+			CheckpointID:          input.CheckpointID,
+			ExpectedGraphRevision: input.ExpectedGraphRevision,
+			RequestID:             input.RequestID,
+			ActorID:               sessionID,
+			Decision:              input.Decision,
+		},
+	)
+	if err != nil {
+		return nil, agentLoopDecisionError(err)
+	}
+	return map[string]any{
+		"executionId": result.ExecutionID,
+		"round":       result.Round,
+		"decision":    result.Decision,
+		"replayed":    result.Replayed,
+	}, nil
+}
+
+// callerActiveTurnID is the authority for the immutable preference snapshot// that a new proposal or revision must copy. Agent-authored plan mutations fail
 // closed when the exact active Turn cannot be proven; otherwise omitting the
 // provenance would also bypass preference consistency validation.
 func (p Provider) callerActiveTurnID(ctx context.Context, workspaceID string, sessionID string) (string, error) {

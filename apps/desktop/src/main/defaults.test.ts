@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   initializeDesktopEnvironment,
@@ -14,10 +16,12 @@ import {
 
 test("resolveDesktopDefaultsFromEnv uses generated development defaults", () => {
   const previousEnv = { ...process.env };
-  const homeDir = "/tmp/tutti-desktop-home";
+  const homeDir = join(tmpdir(), "tutti-desktop-home");
+  const stateDir = join(homeDir, ".tutti-dev");
 
   try {
     process.env.HOME = homeDir;
+    process.env.USERPROFILE = homeDir;
     process.env.TUTTI_ENV = "development";
     delete process.env.TUTTI_STATE_DIR;
     delete process.env.TUTTI_LOG_DIR;
@@ -30,26 +34,20 @@ test("resolveDesktopDefaultsFromEnv uses generated development defaults", () => 
     const got = resolveDesktopDefaultsFromEnv();
 
     assert.equal(got.runtime.env, "development");
-    assert.equal(got.state.rootDir, `${homeDir}/.tutti-dev`);
-    assert.equal(got.state.logsDir, `${homeDir}/.tutti-dev/logs`);
-    assert.equal(got.state.runDir, `${homeDir}/.tutti-dev/run`);
-    assert.equal(got.state.tuttidDBPath, `${homeDir}/.tutti-dev/tuttid.db`);
+    assert.equal(got.state.rootDir, stateDir);
+    assert.equal(got.state.logsDir, join(stateDir, "logs"));
+    assert.equal(got.state.runDir, join(stateDir, "run"));
+    assert.equal(got.state.tuttidDBPath, join(stateDir, "tuttid.db"));
     assert.equal(
       got.state.tuttidListenerInfoPath,
-      `${homeDir}/.tutti-dev/run/tuttid.listener.json`
+      join(stateDir, "run", "tuttid.listener.json")
     );
-    assert.equal(
-      got.state.tuttidLogPath,
-      `${homeDir}/.tutti-dev/logs/tuttid.log`
-    );
+    assert.equal(got.state.tuttidLogPath, join(stateDir, "logs", "tuttid.log"));
     assert.equal(
       got.state.desktopLogPath,
-      `${homeDir}/.tutti-dev/logs/tutti-desktop.log`
+      join(stateDir, "logs", "tutti-desktop.log")
     );
-    assert.equal(
-      got.state.tuttidPIDPath,
-      `${homeDir}/.tutti-dev/run/tuttid.pid`
-    );
+    assert.equal(got.state.tuttidPIDPath, join(stateDir, "run", "tuttid.pid"));
     assert.equal(got.transport.tcpAddr, "127.0.0.1:4545");
     assert.equal(got.logging.defaultLevel, "info");
     assert.equal(got.logging.defaultOutput, "file");
@@ -64,10 +62,11 @@ test("resolveDesktopDefaultsFromEnv uses generated development defaults", () => 
 
 test("resolveDesktopDefaultsFromEnv honors endpoint and log overrides", () => {
   const previousEnv = { ...process.env };
+  const logsDir = join(tmpdir(), "tutti-logs");
 
   try {
     process.env.TUTTI_ENV = "production";
-    process.env.TUTTI_LOG_DIR = "/tmp/tutti-logs";
+    process.env.TUTTI_LOG_DIR = logsDir;
     process.env.TUTTID_ADDR = "127.0.0.1:9999";
     process.env.TUTTID_LISTENER_INFO_PATH = "/tmp/tuttid.listener.json";
 
@@ -75,9 +74,9 @@ test("resolveDesktopDefaultsFromEnv honors endpoint and log overrides", () => {
 
     assert.equal(got.transport.tcpAddr, "127.0.0.1:9999");
     assert.equal(got.state.tuttidListenerInfoPath, "/tmp/tuttid.listener.json");
-    assert.equal(got.state.logsDir, "/tmp/tutti-logs");
-    assert.equal(got.state.tuttidLogPath, "/tmp/tutti-logs/tuttid.log");
-    assert.equal(got.state.desktopLogPath, "/tmp/tutti-logs/tutti-desktop.log");
+    assert.equal(got.state.logsDir, logsDir);
+    assert.equal(got.state.tuttidLogPath, join(logsDir, "tuttid.log"));
+    assert.equal(got.state.desktopLogPath, join(logsDir, "tutti-desktop.log"));
   } finally {
     restoreEnv(previousEnv);
   }
@@ -145,7 +144,7 @@ test("resolveDesktopUserDataPath isolates development Electron storage", () => {
         appDataDir: "/tmp/app-data",
         appName: "Tutti"
       }),
-      "/tmp/app-data/Tutti-dev"
+      join("/tmp/app-data", "Tutti-dev")
     );
   } finally {
     restoreEnv(previousEnv);

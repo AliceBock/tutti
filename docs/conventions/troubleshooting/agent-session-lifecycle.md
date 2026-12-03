@@ -274,6 +274,20 @@ detailHydrated:false`.
 - **Validation:** Add or reorder an unrelated SQLite column and prove semantic
   capture bytes and Replay behavior are unchanged.
 
+### Windows Replay controls fail with `EPERM` while replacing a JSON file
+
+- **Symptom:** Sending a Replay command or publishing Replay status fails on
+  `rename` while a reader is polling the JSON file.
+- **Quick checks:** Check whether renaming the temporary file succeeds after
+  the reader closes the destination file.
+- **Root cause:** On Windows, an open destination handle that omits delete
+  sharing can temporarily block replacement.
+- **Fix:** Retry the atomic rename on Windows for transient sharing failures.
+  Keep the last complete document visible and propagate an error if the retry
+  budget expires.
+- **Validation:** Run the desktop Replay status test with a native Windows
+  reader holding the control file open, then run the Replay tool tests.
+
 ### Managed Replay leaves an orphan Desktop that crashes with `EPIPE`
 
 - **Symptom:** Closing or replacing a managed Replay run leaves an isolated

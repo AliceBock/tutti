@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   TuttiModePlanPanelLabels,
   TuttiModePlanPanelViewModel,
+  TuttiModePlanReviewRuntime,
   TuttiPlanIssuePanelLabels,
   TuttiPlanIssueSnapshot
 } from "../../workspaceWorkflow";
+import { TuttiModePlanReviewRuntimeProvider } from "../../workspaceWorkflow";
 import {
   TuttiWorkflowDock,
   type TuttiWorkflowDockLabels,
@@ -159,7 +161,54 @@ const assignmentCatalog = {
   loadAgentOptions: vi.fn()
 };
 
-function renderDock(phase: TuttiWorkflowDockPhase) {
+const orchestratorLabels = {
+  title: "Orchestrator",
+  description: "Assign roles",
+  roleLabel: {
+    planner: "Planner",
+    executor: "Executor",
+    reviewer: "Reviewer",
+    repair_planner: "Repair planner",
+    architecture_advisor: "Architecture advisor"
+  },
+  agent: "Agent",
+  model: "Model",
+  reasoningEffort: "Reasoning effort",
+  inherit: "Inherit",
+  noAgents: "No agents",
+  executionMode: "Execution",
+  executionModeSingle: "Single agent",
+  executionModeMulti: "Multi agent",
+  maxLoopRounds: "Max rounds",
+  gateMode: "Gate",
+  gateModeConfirm: "Confirm each",
+  gateModeAuto: "Auto until cap",
+  save: "Save",
+  saving: "Saving",
+  saved: "Saved",
+  invalidRounds: "Max rounds must be 1-10",
+  saveFailed: "Couldn't save",
+  loopTitle: "Review loop",
+  loopRound: (current: string, max: string) => `Round ${current}/${max}`,
+  loopNoGate: "No decision pending",
+  loopGateReview: "A repair decision is pending",
+  loopGateCap: "Round cap reached",
+  decideDirect: "Repair now",
+  decideArchitecture: "Decompose first",
+  decideStop: "Stop for manual",
+  deciding: "Recording",
+  dispatchDispatched: "Delegated session started",
+  dispatchSkipped: "Repair stays in the source session",
+  dispatchFailed: "Couldn't start the delegated session",
+  overrideLabel: "Next step agent",
+  loopDecisionFailed: "Couldn't record the decision",
+  loopUnavailable: "No execution yet"
+};
+
+function renderDock(
+  phase: TuttiWorkflowDockPhase,
+  runtime?: TuttiModePlanReviewRuntime
+) {
   const actions = {
     onAssignmentDraftChange: vi.fn(),
     onCancelReview: vi.fn(),
@@ -168,7 +217,7 @@ function renderDock(phase: TuttiWorkflowDockPhase) {
     onOpenTask: vi.fn(),
     onRetry: vi.fn()
   };
-  const view = render(
+  const element = (
     <TuttiWorkflowDock
       assignmentCatalog={assignmentCatalog}
       assignmentDrafts={{}}
@@ -177,13 +226,70 @@ function renderDock(phase: TuttiWorkflowDockPhase) {
       phase={phase}
       planPanelLabels={planPanelLabels}
       planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
       {...actions}
     />
+  );
+  const view = render(
+    runtime ? (
+      <TuttiModePlanReviewRuntimeProvider runtime={runtime}>
+        {element}
+      </TuttiModePlanReviewRuntimeProvider>
+    ) : (
+      element
+    )
   );
   return { ...view, actions };
 }
 
 describe("TuttiWorkflowDock", () => {
+  it("shows the Orchestrator panel during plan review", async () => {
+    const runtime: TuttiModePlanReviewRuntime = {
+      async listPending() {
+        return [];
+      },
+      async decide() {},
+      subscribe() {
+        return () => undefined;
+      },
+      orchestrator: {
+        async getProfile() {
+          return {
+            executionMode: "single_agent",
+            maxLoopRounds: 2,
+            gateMode: "confirm_each_transition",
+            roles: {}
+          };
+        },
+        async putProfile({ profile }) {
+          return profile;
+        },
+        async getLoopState() {
+          return null;
+        },
+        async decideLoop() {
+          return { dispatchId: "", dispatchStatus: "", dispatchError: "" };
+        }
+      }
+    };
+    renderDock(
+      {
+        kind: "review",
+        panel: plan,
+        submitting: false,
+        effect: 70,
+        speed: 60,
+        preferencesDiverged: false
+      },
+      runtime
+    );
+    expect(
+      await screen.findByTestId("tutti-orchestrator-panel")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("tutti-orchestrator-loop")).toBeNull();
+  });
+
   it("offers an explicit audited self-review fallback when independent review fails", async () => {
     const onSwitchToSelfReview = vi.fn(async () => {});
     render(
@@ -199,6 +305,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         onAssignmentDraftChange={vi.fn()}
         onCancelReview={vi.fn()}
         onEffectChange={vi.fn()}
@@ -247,6 +355,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "materializing", title: "Ship the workflow" }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -266,6 +376,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "execution", issue }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -314,6 +426,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -330,6 +444,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "materializing", title: "Ship the updated workflow" }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -346,6 +462,8 @@ describe("TuttiWorkflowDock", () => {
         phase={{ kind: "execution", issue }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );
@@ -380,6 +498,8 @@ describe("TuttiWorkflowDock", () => {
         }}
         planPanelLabels={planPanelLabels}
         planIssuePanelLabels={planIssuePanelLabels}
+      orchestratorLabels={orchestratorLabels}
+      workspaceId="workspace-1"
         {...actions}
       />
     );

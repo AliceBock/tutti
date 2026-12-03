@@ -3342,6 +3342,85 @@ export type ArchiveTuttiModeExecutionRequest = {
   reason: string;
 };
 
+export type OrchestratorRoleAssignment = {
+  /**
+   * Registered Agent target ID. An empty value leaves the role unassigned and inherits the execution default.
+   */
+  agentTargetId?: string;
+  /**
+   * Optional model override passed to the Agent target.
+   */
+  model?: string;
+  /**
+   * Optional reasoning effort passed to the Agent target.
+   */
+  reasoningEffort?: string;
+};
+
+export type OrchestratorRoleBindings = {
+  planner?: OrchestratorRoleAssignment;
+  executor?: OrchestratorRoleAssignment;
+  reviewer?: OrchestratorRoleAssignment;
+  repair_planner?: OrchestratorRoleAssignment;
+  architecture_advisor?: OrchestratorRoleAssignment;
+};
+
+export type OrchestratorRoleProfileUpdate = {
+  executionMode: "single_agent" | "multi_agent";
+  maxLoopRounds: number;
+  gateMode: "confirm_each_transition" | "auto_until_decision_or_cap";
+  roles?: OrchestratorRoleBindings;
+};
+
+export type OrchestratorRoleProfile = {
+  workspaceId: string;
+  executionMode: "single_agent" | "multi_agent";
+  maxLoopRounds: number;
+  gateMode: "confirm_each_transition" | "auto_until_decision_or_cap";
+  roles: OrchestratorRoleBindings;
+};
+
+export type TuttiModeLoopDecisionRequest = {
+  checkpointId: string;
+  expectedGraphRevision: number;
+  decision: "direct_repair" | "architecture_then_repair" | "stop_for_manual";
+  roleTargetOverride?: OrchestratorRoleAssignment;
+  requestId: string;
+};
+
+export type TuttiModeLoopDecisionResponse = {
+  executionId: string;
+  round: number;
+  decision: "direct_repair" | "architecture_then_repair" | "stop_for_manual";
+  dispatchId?: string;
+  dispatchStatus?:
+    | "none"
+    | "disabled"
+    | "skipped_no_role"
+    | "dispatched"
+    | "failed"
+    | "replay";
+  dispatchError?: string;
+};
+
+export type TuttiModeLoopStateResponse = {
+  workspaceId: string;
+  issueId: string;
+  currentRound: number;
+  maxRounds: number;
+  executionMode: "single_agent" | "multi_agent";
+  gateMode: "confirm_each_transition" | "auto_until_decision_or_cap";
+  lastVerdict: "" | "goal_satisfied" | "more_work_required" | "inconclusive";
+  pendingGate: "" | "review_verdict" | "cap_reached";
+  lastDecision:
+    | ""
+    | "direct_repair"
+    | "architecture_then_repair"
+    | "stop_for_manual";
+  checkpointId: string;
+  graphRevision: number;
+};
+
 export type TuttiModeArchiveOperation = {
   workspaceId: string;
   executionId: string;
@@ -4131,6 +4210,10 @@ export type WorkspaceFileSearchResponse = {
   workspaceId: string;
   root: string;
   entries: Array<WorkspaceFileSearchEntry>;
+  /**
+   * Tracked modifications and untracked files relative to the logical root. Present only when includeChangedFiles was requested.
+   */
+  changedPaths?: Array<string>;
 };
 
 export type CreateWorkspaceFileRequest = {
@@ -5478,12 +5561,20 @@ export type WorkspaceFilePrefetchDepth = number;
 
 export type WorkspaceFilePrefetchBudgetMs = number;
 
+/**
+ * 关键词。可为空,但空查询必须同时提供 within 或 includeChangedFiles, 用于 `@` 面板展示当前 worktree 的改动与规格文件。
+ */
 export type WorkspaceFileSearchQuery = string;
 
 /**
  * 可选:把搜索限定在工作区根下的某子路径(对应左栏选中的「位置」,如 文稿/下载/桌面)。相对工作区根的逻辑路径;缺省/空 = 跨整根搜索。
  */
 export type WorkspaceFileSearchWithin = string;
+
+/**
+ * When true, also return the root's tracked modifications and untracked files as changedPaths. A non-repository directory or unavailable git returns an empty list instead of failing the search.
+ */
+export type WorkspaceFileSearchIncludeChangedFiles = boolean;
 
 export type WorkspaceFileSearchLimit = number;
 
@@ -8032,6 +8123,60 @@ export type ListModelPlanReferencesResponses = {
 
 export type ListModelPlanReferencesResponse =
   ListModelPlanReferencesResponses[keyof ListModelPlanReferencesResponses];
+
+export type ReserveAgentSessionHandoffData = {
+  body: {
+    agentTargetId: string;
+  };
+  path: {
+    workspaceID: string;
+    agentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff";
+};
+
+export type ReserveAgentSessionHandoffErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * HTTP method is not supported on this route
+   */
+  405: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ReserveAgentSessionHandoffError =
+  ReserveAgentSessionHandoffErrors[keyof ReserveAgentSessionHandoffErrors];
+
+export type ReserveAgentSessionHandoffResponses = {
+  /**
+   * Reserved or existing paired session
+   */
+  200: {
+    agentSessionId: string;
+  };
+};
+
+export type ReserveAgentSessionHandoffResponse =
+  ReserveAgentSessionHandoffResponses[keyof ReserveAgentSessionHandoffResponses];
 
 export type ListCollaborationRunsData = {
   body?: never;
@@ -12251,6 +12396,100 @@ export type GetWorkspaceAgentSessionResponses = {
 export type GetWorkspaceAgentSessionResponse =
   GetWorkspaceAgentSessionResponses[keyof GetWorkspaceAgentSessionResponses];
 
+export type GetWorkspaceOrchestratorRoleProfileData = {
+  body?: never;
+  path: {
+    workspaceID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/orchestrator-role-profile";
+};
+
+export type GetWorkspaceOrchestratorRoleProfileErrors = {
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * HTTP method is not supported on this route
+   */
+  405: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type GetWorkspaceOrchestratorRoleProfileError =
+  GetWorkspaceOrchestratorRoleProfileErrors[keyof GetWorkspaceOrchestratorRoleProfileErrors];
+
+export type GetWorkspaceOrchestratorRoleProfileResponses = {
+  /**
+   * Current Orchestrator role profile
+   */
+  200: OrchestratorRoleProfile;
+};
+
+export type GetWorkspaceOrchestratorRoleProfileResponse =
+  GetWorkspaceOrchestratorRoleProfileResponses[keyof GetWorkspaceOrchestratorRoleProfileResponses];
+
+export type PutWorkspaceOrchestratorRoleProfileData = {
+  body: OrchestratorRoleProfileUpdate;
+  path: {
+    workspaceID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/orchestrator-role-profile";
+};
+
+export type PutWorkspaceOrchestratorRoleProfileErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * HTTP method is not supported on this route
+   */
+  405: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type PutWorkspaceOrchestratorRoleProfileError =
+  PutWorkspaceOrchestratorRoleProfileErrors[keyof PutWorkspaceOrchestratorRoleProfileErrors];
+
+export type PutWorkspaceOrchestratorRoleProfileResponses = {
+  /**
+   * Persisted Orchestrator role profile
+   */
+  200: OrchestratorRoleProfile;
+};
+
+export type PutWorkspaceOrchestratorRoleProfileResponse =
+  PutWorkspaceOrchestratorRoleProfileResponses[keyof PutWorkspaceOrchestratorRoleProfileResponses];
+
 export type CancelTuttiModeExecutionData = {
   body?: never;
   path: {
@@ -14791,6 +15030,106 @@ export type SwitchTuttiModeGoalReviewToSelfResponses = {
 export type SwitchTuttiModeGoalReviewToSelfResponse2 =
   SwitchTuttiModeGoalReviewToSelfResponses[keyof SwitchTuttiModeGoalReviewToSelfResponses];
 
+export type GetTuttiModeLoopStateData = {
+  body?: never;
+  path: {
+    workspaceID: string;
+    issueID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state";
+};
+
+export type GetTuttiModeLoopStateErrors = {
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Tutti Mode execution or Goal Review was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * HTTP method is not supported on this route
+   */
+  405: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type GetTuttiModeLoopStateError =
+  GetTuttiModeLoopStateErrors[keyof GetTuttiModeLoopStateErrors];
+
+export type GetTuttiModeLoopStateResponses = {
+  /**
+   * Current goal-loop projection
+   */
+  200: TuttiModeLoopStateResponse;
+};
+
+export type GetTuttiModeLoopStateResponse =
+  GetTuttiModeLoopStateResponses[keyof GetTuttiModeLoopStateResponses];
+
+export type DecideTuttiModeLoopData = {
+  body: TuttiModeLoopDecisionRequest;
+  path: {
+    workspaceID: string;
+    issueID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions";
+};
+
+export type DecideTuttiModeLoopErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Tutti Mode execution or Goal Review was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * HTTP method is not supported on this route
+   */
+  405: ApiErrorResponse;
+  /**
+   * Goal Review fallback conflicts with current durable state or request history
+   */
+  409: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type DecideTuttiModeLoopError =
+  DecideTuttiModeLoopErrors[keyof DecideTuttiModeLoopErrors];
+
+export type DecideTuttiModeLoopResponses = {
+  /**
+   * Durable gate decision, or an idempotent replay
+   */
+  200: TuttiModeLoopDecisionResponse;
+};
+
+export type DecideTuttiModeLoopResponse =
+  DecideTuttiModeLoopResponses[keyof DecideTuttiModeLoopResponses];
+
 export type ListWorkspaceRecentFilesData = {
   body?: never;
   path: {
@@ -14904,12 +15243,19 @@ export type SearchWorkspaceFilesData = {
   path: {
     workspaceID: string;
   };
-  query: {
-    query: string;
+  query?: {
+    /**
+     * 关键词。可为空,但空查询必须同时提供 within 或 includeChangedFiles, 用于 `@` 面板展示当前 worktree 的改动与规格文件。
+     */
+    query?: string;
     /**
      * 可选:把搜索限定在工作区根下的某子路径(对应左栏选中的「位置」,如 文稿/下载/桌面)。相对工作区根的逻辑路径;缺省/空 = 跨整根搜索。
      */
     within?: string;
+    /**
+     * When true, also return the root's tracked modifications and untracked files as changedPaths. A non-repository directory or unavailable git returns an empty list instead of failing the search.
+     */
+    includeChangedFiles?: boolean;
     limit?: number;
     includeKinds?: Array<WorkspaceFileFilterKind>;
     /**

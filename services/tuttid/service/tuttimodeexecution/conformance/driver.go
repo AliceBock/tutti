@@ -232,6 +232,79 @@ type ReviewerVerdictResult struct {
 	Replayed bool
 }
 
+// OrchestratorRoleAssignment mirrors one role binding without exposing the
+// daemon's internal profile type.
+type OrchestratorRoleAssignment struct {
+	AgentTargetID   string
+	Model           string
+	ReasoningEffort string
+}
+
+// OrchestratorProfile is the workspace-level role and loop configuration a
+// scenario saves before materializing or reviewing execution.
+type OrchestratorProfile struct {
+	WorkspaceID   string
+	ExecutionMode string
+	MaxRounds     int
+	GateMode      string
+	Roles         map[string]OrchestratorRoleAssignment
+}
+
+// ReviewerLaunchSnapshot exposes the exact launch tuple a scenario verifies.
+type ReviewerLaunchSnapshot struct {
+	AgentTargetID   string
+	Model           string
+	ReasoningEffort string
+	Prompt          string
+	Capabilities    []string
+}
+
+// LoopState is the durable review-to-repair projection.
+type LoopState struct {
+	CurrentRound  int
+	MaxRounds     int
+	ExecutionMode string
+	GateMode      string
+	LastVerdict   string
+	PendingGate   string
+	LastDecision  string
+	CheckpointID  string
+	GraphRevision int64
+}
+
+type LoopDecisionInput struct {
+	WorkspaceID           string
+	IssueID               string
+	CheckpointID          string
+	ExpectedGraphRevision int64
+	RequestID             string
+	Decision              string
+	RoleTargetOverride    *OrchestratorRoleAssignment
+}
+
+type LoopDecisionResult struct {
+	ExecutionID    string
+	Round          int
+	Decision       string
+	Replayed       bool
+	DispatchID     string
+	DispatchStatus string
+}
+
+// RoleLaunchSnapshot exposes one delegated role launch.
+type RoleLaunchSnapshot struct {
+	DispatchID            string
+	Role                  string
+	AgentTargetID         string
+	Model                 string
+	ReasoningEffort       string
+	SessionID             string
+	TurnID                string
+	ArchitectureSessionID string
+	Prompt                string
+	ReadOnly              bool
+}
+
 type SwitchReviewToSelfInput struct {
 	WorkspaceID           string
 	IssueID               string
@@ -336,6 +409,23 @@ type Driver interface {
 	CompleteReplica(context.Context, CompleteInput) (CompleteResult, error)
 	SubmitReviewerVerdict(context.Context, ReviewerVerdictInput) (ReviewerVerdictResult, error)
 	SubmitReviewerVerdictReplica(context.Context, ReviewerVerdictInput) (ReviewerVerdictResult, error)
+	// ConfigureOrchestratorProfile saves the workspace role/loop profile used
+	// by live dispatch, without restarting the composed services.
+	ConfigureOrchestratorProfile(context.Context, OrchestratorProfile) error
+	// ReviewerLaunch returns the exact launch tuple used for one prepared
+	// review, including the role-resolved target, model, effort, and prompt.
+	ReviewerLaunch(context.Context, string, string, string) (ReviewerLaunchSnapshot, bool)
+	// GetLoopState returns the durable review-to-repair projection.
+	GetLoopState(context.Context, string, string) (LoopState, bool, error)
+	// DecideLoop records one typed gate decision through the production seam.
+	DecideLoop(context.Context, LoopDecisionInput) (LoopDecisionResult, error)
+	// RoleDispatchLaunches lists the delegated role sessions actually launched.
+	RoleDispatchLaunches() []RoleLaunchSnapshot
+	// SettleRoleDispatch drives the production settlement seam for one role turn.
+	SettleRoleDispatch(context.Context, string, string, string) error
+	// SetReviewTargetBinding changes the resolved review target so a scenario
+	// can prove stale verdict admission is rejected.
+	SetReviewTargetBinding(string, string, string)
 	SwitchReviewToSelf(context.Context, SwitchReviewToSelfInput) (SwitchReviewToSelfResult, error)
 	SwitchReviewToSelfReplica(context.Context, SwitchReviewToSelfInput) (SwitchReviewToSelfResult, error)
 	ClaimReviewer(context.Context, string, string, string, time.Duration) (bool, error)

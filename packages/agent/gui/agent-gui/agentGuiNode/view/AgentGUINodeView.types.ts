@@ -41,6 +41,7 @@ import type { AgentGUIEngagementEventSink } from "../engagement/agentGUIEngageme
 import type { AgentGUIProviderReadinessLabels } from "../model/agentGuiProviderReadiness";
 import type { OpenAgentEnvPanelInput } from "../../../shared/agentEnv";
 import type {
+  TuttiModeOrchestratorPanelLabels,
   TuttiModePlanPanelLabels,
   TuttiPlanIssuePanelLabels
 } from "../../../workspaceWorkflow";
@@ -148,6 +149,7 @@ export interface AgentGUIViewLabels extends AgentGUIProviderReadinessLabels {
   tuttiModePlanPanel: TuttiModePlanPanelLabels;
   tuttiWorkflowDock: TuttiWorkflowDockLabels;
   tuttiModePlanIssuePanel: TuttiPlanIssuePanelLabels;
+  tuttiModeOrchestratorPanel: TuttiModeOrchestratorPanelLabels;
   tuttiModePlanIssueAcceptPrompt: (reference: string) => string;
   tuttiModePlanIssueReworkPrompt: (reference: string) => string;
   tuttiModePlanSendAccept: string;

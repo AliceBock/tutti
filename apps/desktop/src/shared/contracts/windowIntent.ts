@@ -126,9 +126,6 @@ export function encodeDesktopWindowIntent(
     if (intent.agentTargetID) {
       params.set("agentTargetId", intent.agentTargetID);
     }
-    if (intent.draftPrompt) {
-      params.set("draftPrompt", intent.draftPrompt);
-    }
     if (intent.autoSubmit) {
       params.set("autoSubmit", "1");
     }
@@ -137,18 +134,6 @@ export function encodeDesktopWindowIntent(
     }
     if (intent.userProjectPath) {
       params.set("userProjectPath", intent.userProjectPath);
-    }
-    if (intent.agentDirectorySnapshot) {
-      params.set(
-        "agentDirectorySnapshot",
-        JSON.stringify(intent.agentDirectorySnapshot)
-      );
-    }
-    if (intent.providerStatusSnapshot) {
-      params.set(
-        "agentProviderStatusSnapshot",
-        JSON.stringify(intent.providerStatusSnapshot)
-      );
     }
   } else {
     params.set("view", "workspace");
@@ -160,6 +145,32 @@ export function encodeDesktopWindowIntent(
   return params.toString();
 }
 
+export function encodeDesktopWindowIntentFragment(
+  intent: DesktopWindowIntent
+): string {
+  if (intent.kind !== "agent") {
+    return "";
+  }
+  // The renderer reads this bootstrap locally. The HTTP request only needs the route.
+  const params = new URLSearchParams();
+  if (intent.draftPrompt) {
+    params.set("draftPrompt", intent.draftPrompt);
+  }
+  if (intent.agentDirectorySnapshot) {
+    params.set(
+      "agentDirectorySnapshot",
+      JSON.stringify(intent.agentDirectorySnapshot)
+    );
+  }
+  if (intent.providerStatusSnapshot) {
+    params.set(
+      "agentProviderStatusSnapshot",
+      JSON.stringify(intent.providerStatusSnapshot)
+    );
+  }
+  return params.toString();
+}
+
 export function applyDesktopWindowIntent(
   baseUrl: string,
   intent: DesktopWindowIntent,
@@ -167,11 +178,16 @@ export function applyDesktopWindowIntent(
 ): string {
   const url = new URL(baseUrl);
   url.search = encodeDesktopWindowIntent(intent, options);
+  const bootstrap = encodeDesktopWindowIntentFragment(intent);
+  if (bootstrap) {
+    url.hash = bootstrap;
+  }
   return url.toString();
 }
 
 export function resolveDesktopWindowIntent(
-  search: string
+  search: string,
+  hash = ""
 ): DesktopWindowIntent {
   const params = new URLSearchParams(search);
   const view = params.get("view");
@@ -190,16 +206,19 @@ export function resolveDesktopWindowIntent(
   }
 
   if (view === "agent") {
+    const bootstrap = new URLSearchParams(hash.replace(/^#/u, ""));
     return createAgentWindowIntent({
       agentDirectorySnapshot: parseAgentDirectorySnapshot(
-        params.get("agentDirectorySnapshot")
+        bootstrap.get("agentDirectorySnapshot") ??
+          params.get("agentDirectorySnapshot")
       ),
       agentSessionID: params.get("agentSessionId"),
       agentTargetID: params.get("agentTargetId"),
       autoSubmit: params.get("autoSubmit") === "1",
-      draftPrompt: params.get("draftPrompt"),
+      draftPrompt: bootstrap.get("draftPrompt") ?? params.get("draftPrompt"),
       providerStatusSnapshot: parseAgentProviderStatusSnapshot(
-        params.get("agentProviderStatusSnapshot")
+        bootstrap.get("agentProviderStatusSnapshot") ??
+          params.get("agentProviderStatusSnapshot")
       ),
       provider: params.get("provider"),
       userProjectPath: params.get("userProjectPath"),

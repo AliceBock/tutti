@@ -37,7 +37,8 @@ export function rewriteInternalGoModuleDependencies(text, releaseVersion) {
   }
 
   const version = `v${releaseVersion}`;
-  const lines = text.replace(/\n$/, "").split("\n");
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.replace(/\r?\n$/u, "").split(/\r?\n/u);
   const withoutInternalReplaces = [];
   let changed = false;
 
@@ -84,7 +85,7 @@ export function rewriteInternalGoModuleDependencies(text, releaseVersion) {
   if (!changed) {
     return text;
   }
-  return `${collapseBlankLines(rewritten).join("\n")}\n`;
+  return `${collapseBlankLines(rewritten).join(newline)}${newline}`;
 }
 
 function rewriteInternalRequire(line, version, inRequireBlock) {

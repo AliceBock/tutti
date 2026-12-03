@@ -60,9 +60,11 @@ func (s *SetupService) executeUVInstallInPlace(
 	if err != nil {
 		return fmt.Errorf("%w: create installer work directory: %w", ErrRuntimeInstallFailed, err)
 	}
-	defer scratchDir.Close()
 	scratchName := scratchDir.name
-	defer func() { _ = workspace.remove(scratchName) }()
+	defer func() {
+		_ = scratchDir.Close()
+		_ = workspace.remove(scratchName)
+	}()
 	scratch := scratchDir.path
 
 	var profile DiscoveryProfile
@@ -119,6 +121,7 @@ func (s *SetupService) executeUVInstallInPlace(
 	defer rootDir.Close()
 
 	rollback := func() {
+		_ = rootDir.Close()
 		_ = workspace.remove(finalName)
 		if hadPrevious {
 			_ = workspace.rename(backupName, finalName)

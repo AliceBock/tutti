@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { access, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 import type { DesktopLogger } from "./logging.ts";
@@ -14,12 +15,12 @@ const launch: AgentSessionReplayWorkspaceLaunch = {
   launchId: "launch-1",
   cassettes: [
     {
-      cassetteDirectory: "/cassettes/one",
+      cassetteDirectory: resolve("/cassettes/one"),
       cassetteId: "cassette-1",
       rootAgentSessionId: "session-1"
     },
     {
-      cassetteDirectory: "/cassettes/two",
+      cassetteDirectory: resolve("/cassettes/two"),
       cassetteId: "cassette-2",
       rootAgentSessionId: "session-2"
     }

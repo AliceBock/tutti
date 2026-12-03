@@ -21,6 +21,9 @@ export function useAgentMentionSearchController(
   mentionSearchState: AgentMentionSearchState;
 } {
   const mentionService = useRichTextMentionService();
+  const effectiveHiddenFilterIds = hiddenFilterIds.length
+    ? hiddenFilterIds
+    : EMPTY_HIDDEN_FILTER_IDS;
   const contextMentionProviders = useMemo(
     () =>
       mentionService?.listProviders().filter(isAgentContextMentionProvider) ??
@@ -48,7 +51,7 @@ export function useAgentMentionSearchController(
   useEffect(() => {
     const controller = new AgentMentionSearchController({
       contextMentionProviders,
-      hiddenFilterIds
+      hiddenFilterIds: effectiveHiddenFilterIds
     });
     controller.setProvenanceCatalog(provenanceCatalog);
     controller.setProvenanceFilters({
@@ -65,7 +68,7 @@ export function useAgentMentionSearchController(
       controller.dispose();
       mentionControllerRef.current = null;
     };
-  }, [contextMentionProviders, hiddenFilterIds]);
+  }, [contextMentionProviders, effectiveHiddenFilterIds]);
 
   useEffect(() => {
     mentionControllerRef.current?.setProvenanceCatalog(provenanceCatalog);

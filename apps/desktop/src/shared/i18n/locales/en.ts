@@ -304,6 +304,11 @@ export const en = {
       insufficientCreditsUnknownMessage:
         "Your Tutti credits are insufficient. Review credit options to continue"
     },
+    agentHandoff: {
+      opening: "Opening the paired conversation…",
+      ready: "Handoff draft ready",
+      failed: "Could not open the paired conversation"
+    },
     agentEnv: {
       configTitle: "{{provider}} environment",
       wizardDescription:

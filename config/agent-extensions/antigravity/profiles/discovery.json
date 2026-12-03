@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "tutti.agent.discovery.v1",
+  "candidates": [
+    {
+      "binaryNames": ["agy"],
+      "searchPaths": [
+        { "scope": "user", "path": "AppData/Local/agy/bin" },
+        { "scope": "user", "path": ".local/bin" }
+      ],
+      "version": {
+        "args": ["--version"],
+        "constraint": ">=1.5.0 <2.0.0"
+      },
+      "launchArgs": ["acp"],
+      "probe": {
+        "kind": "acp-initialize",
+        "timeoutMs": 20000
+      }
+    }
+  ]
+}

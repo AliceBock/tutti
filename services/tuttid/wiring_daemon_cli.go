@@ -79,7 +79,9 @@ func buildDaemonCLIRegistry(
 			input.Issues,
 			input.TuttiModeExecutions,
 			input.TuttiModeExecutions,
-		).WithTuttiModeActivations(input.TuttiModeActivations),
+		).WithTuttiModeActivations(input.TuttiModeActivations).
+			WithLoopDecisions(input.TuttiModeExecutions).
+			WithLoopStates(input.TuttiModeExecutions),
 		tuttigoalreviewcli.NewProvider(
 			input.TuttiModeExecutions,
 			input.AgentSessions,

@@ -103,3 +103,16 @@ test("leaves modules without internal dependencies byte-for-byte unchanged", () 
     "module example.test/standalone\n\nrequire example.test/api v1.2.3\n\n";
   assert.equal(rewriteInternalGoModuleDependencies(source, "0.0.110"), source);
 });
+
+test("rewrites indirect requirements in a CRLF checkout", () => {
+  const source = [
+    "module example.test/consumer",
+    "",
+    "require github.com/tutti-os/tutti/packages/agent/host v0.0.0 // indirect",
+    ""
+  ].join("\r\n");
+  assert.equal(
+    rewriteInternalGoModuleDependencies(source, "0.0.110"),
+    source.replace("v0.0.0", "v0.0.110")
+  );
+});

@@ -49,6 +49,7 @@ import (
 	tuttimodeactivationservice "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeactivation"
 	tuttimodeexecutionservice "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeexecution"
 	tuttimodeplanservice "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeplan"
+	tuttiorchestratorservice "github.com/tutti-os/tutti/services/tuttid/service/tuttiorchestrator"
 	userprojectservice "github.com/tutti-os/tutti/services/tuttid/service/userproject"
 	workspaceservice "github.com/tutti-os/tutti/services/tuttid/service/workspace"
 	workspaceagentservice "github.com/tutti-os/tutti/services/tuttid/service/workspaceagent"
@@ -66,6 +67,7 @@ func buildDaemonAPI(
 	installTuttiModeWatchdog func(tuttimodeexecutionservice.Worker),
 ) (tuttiapi.DaemonAPI, *workspaceservice.AppCenterService, *agentdaemon.Runtime, *agentservice.ProviderAuthWatcher, error) {
 	workspaceStore, _ := store.(workspacedata.WorkbenchStore)
+	agentSessionHandoffs, _ := store.(tuttiapi.AgentSessionHandoffStore)
 	issueStore, _ := store.(workspaceissues.Store)
 	tuttiModeExecutionStore, _ := store.(tuttimodeexecutionservice.Store)
 	tuttiModeArchiveStore, _ := store.(tuttimodeexecutionservice.ArchiveStore)
@@ -107,6 +109,11 @@ func buildDaemonAPI(
 		AgentComposerDefaultsPublisher: preferencesPublisher,
 	}
 	agentTargets := agenttargetservice.Service{Store: agentTargetStore}
+	orchestratorRoleProfileStore, _ := store.(tuttiorchestratorservice.Store)
+	orchestratorRoleProfiles := &tuttiorchestratorservice.Service{
+		Store:   orchestratorRoleProfileStore,
+		Targets: agentTargets,
+	}
 	agentRuntimeDir, err := tuttitypes.DefaultAgentRuntimeDir()
 	if err != nil {
 		return tuttiapi.DaemonAPI{}, nil, nil, nil, fmt.Errorf("resolve agent runtime directory: %w", err)
@@ -583,6 +590,24 @@ func buildDaemonAPI(
 		},
 		ReviewerActivity: tuttiModeReviewerActivity,
 	}
+	tuttiModeExecutions.ReviewerRoles = orchestratorRoleProfiles
+	tuttiModeExecutions.LoopSettings = orchestratorRoleProfiles
+	tuttiModeExecutions.RoleAssignments = orchestratorRoleProfiles
+	tuttiModeExecutions.RoleDispatchTargets = tuttiModeRoleAgentAdapter{
+		Host:     agentHost,
+		Sessions: agentSessionService,
+	}
+	if roleStore, ok := store.(tuttimodeexecutionservice.RoleDispatchStore); ok {
+		tuttiModeExecutions.RoleDispatches = roleStore
+	}
+	if roleWakeStore, ok := store.(tuttimodeexecutionservice.RoleWakePreparer); ok {
+		tuttiModeExecutions.RoleWakes = roleWakeStore
+	}
+	tuttiModeExecutions.ReviewContext = tuttiModeReviewTargetResolver{
+		Executions: tuttiModeExecutions,
+		Host:       agentHost,
+		Workflows:  workflowStore,
+	}
 	tuttiModeExecutions.ReviewerTargets = tuttiModeReviewerAgentAdapter{
 		Host:     agentHost,
 		Sessions: agentSessionService,
@@ -753,6 +778,9 @@ func buildDaemonAPI(
 		tuttiModeReviewerTurnObserver{
 			Settlements: tuttiModeExecutions,
 		},
+		tuttiModeRoleTurnObserver{
+			Settlements: tuttiModeExecutions,
+		},
 	})
 	agentActivityProjection.SetSessionMessageObserver(appFactoryService)
 	sessionStateObservers := []agentservice.SessionStateObserverRegistration{
@@ -851,6 +879,7 @@ func buildDaemonAPI(
 		AgentModelBindingService:   modelBindings,
 		ModelPolicyService:         modelPolicies,
 		CollaborationRunService:    collabRuns,
+		AgentSessionHandoffs:       agentSessionHandoffs,
 		AutomationRuleService:      automationRules,
 		EventStreamService:         events,
 		WorkspaceService:           workspaceService,
@@ -878,7 +907,9 @@ func buildDaemonAPI(
 		TuttiModeExecutionService:    tuttiModeExecutions,
 		TuttiModeActivationService:   tuttiModeActivations,
 
-		TuttiModeGoalReviewService: tuttiModeExecutions,
+		TuttiModeGoalReviewService:     tuttiModeExecutions,
+		OrchestratorRoleProfileService: orchestratorRoleProfiles,
+		TuttiModeLoopService:           tuttiModeExecutions,
 
 		CLIRegistry:       cliRegistry,
 		AnalyticsReporter: analyticsReporter,

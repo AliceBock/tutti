@@ -13,6 +13,7 @@ import (
 func TestResolveDefaultsFromEnvUsesSharedGeneratedDefaults(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 	t.Setenv("TUTTI_ENV", "development")
 	t.Setenv("TUTTI_STATE_DIR", "")
 	t.Setenv("TUTTI_LOG_DIR", "")

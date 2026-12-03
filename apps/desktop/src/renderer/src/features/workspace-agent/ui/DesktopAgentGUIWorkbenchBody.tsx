@@ -84,6 +84,7 @@ import {
 } from "./useDesktopAgentGUIConversationRailPreference.ts";
 import { useDesktopAgentGUISessionLaunchModePreference } from "./useDesktopAgentGUISessionLaunchModePreference.ts";
 import { IAgentEnvService } from "../services/agentEnvService.interface.ts";
+import { IWorkspaceAgentActivityService } from "../services/workspaceAgentActivityService.interface.ts";
 import { preloadDesktopAgentGuiMentionBrowse } from "../services/preloadDesktopAgentGuiMentionBrowse.ts";
 import { DESKTOP_AGENT_GUI_CURRENT_USER_ID } from "../services/desktopAgentGuiIdentity.ts";
 import {
@@ -158,7 +159,7 @@ function DesktopAgentGUISurfaceImpl({
   const agents = agentDirectory.agents;
   const replayRuntimeActive =
     runtimeApi?.isAgentSessionReplayRuntime?.() === true;
-  const { i18n, locale } = useTranslation();
+  const { i18n, locale, t } = useTranslation();
   const commerceEnabled = hasDesktopLocalTuttiAgent(agents);
   const { accountState, handleAgentConfigMenuOpen, renderAgentConfigAccount } =
     useDesktopAgentConfigCommerce(commerceEnabled);
@@ -193,6 +194,10 @@ function DesktopAgentGUISurfaceImpl({
     agents.find((agent) => agent.agentTargetId === requestedAgentTargetId)
       ?.provider ?? null;
   const agentEnvService = useService(IAgentEnvService);
+  const workspaceAgentActivityService = useService(
+    IWorkspaceAgentActivityService
+  );
+  const handoffInProgressRef = useRef(false);
   const visibleErrorPresentationOverrides =
     useMemo<AgentVisibleErrorOverrides | null>(() => {
       if (!commerceEnabled) {
@@ -617,16 +622,38 @@ function DesktopAgentGUISurfaceImpl({
     NonNullable<AgentGUIProps["hostActions"]["onHandoffConversation"]>
   >(
     async (request) => {
-      await requestWorkspaceAgentGuiLaunch({
-        agentTargetId: request.agentTargetId,
-        draftPrompt: request.draftPrompt,
-        openInNewWindow: true,
-        provider: normalizeDesktopAgentGUIProvider(request.provider),
-        userProjectPath: request.userProjectPath,
-        workspaceId
-      });
+      const agentTargetId = request.agentTargetId?.trim();
+      if (!agentTargetId || handoffInProgressRef.current) return;
+      handoffInProgressRef.current = true;
+      const toast = Toast.Loading(t("workspace.agentHandoff.opening"));
+      try {
+        const agentSessionId =
+          await workspaceAgentActivityService.resolveHandoffSession({
+            agentTargetId,
+            sourceAgentSessionId: request.sourceAgentSessionId,
+            userProjectPath: request.userProjectPath,
+            workspaceId
+          });
+        const opened = await requestWorkspaceAgentGuiLaunch({
+          agentSessionId,
+          agentTargetId,
+          appendDraftToSession: true,
+          draftPrompt: request.draftPrompt,
+          openInNewWindow: true,
+          provider: normalizeDesktopAgentGUIProvider(request.provider),
+          workspaceId
+        });
+        if (!opened) {
+          throw new Error("Agent window launch handler unavailable");
+        }
+        toast.resolve(t("workspace.agentHandoff.ready"));
+      } catch {
+        toast.reject(t("workspace.agentHandoff.failed"));
+      } finally {
+        handoffInProgressRef.current = false;
+      }
     },
-    [workspaceId]
+    [t, workspaceAgentActivityService, workspaceId]
   );
   const sessionRecordingEnabled =
     isFeatureEnabled(

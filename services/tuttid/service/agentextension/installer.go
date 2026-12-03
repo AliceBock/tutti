@@ -107,9 +107,11 @@ func (s *SetupService) executeInstall(
 	if err != nil {
 		return fmt.Errorf("%w: create staging directory: %w", ErrRuntimeInstallFailed, err)
 	}
-	defer stagingDir.Close()
 	stagingName := stagingDir.name
-	defer func() { _ = workspace.remove(stagingName) }()
+	defer func() {
+		_ = stagingDir.Close()
+		_ = workspace.remove(stagingName)
+	}()
 	staging := stagingDir.path
 	scratchDir, err := workspace.createTemp(".runtime-install-work-")
 	if err != nil {

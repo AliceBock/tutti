@@ -45,7 +45,9 @@ import {
 } from "./desktopRichTextAtMentionSupport.ts";
 import { createWorkspaceIssueAtContributor } from "./desktopWorkspaceIssueAtContributor.ts";
 import {
+  findDesktopWorkspaceFileMentionProject,
   presentDesktopWorkspaceFileMentionEntries,
+  resolveDesktopWorkspaceFileMentionScope,
   type DesktopWorkspaceFileMentionEntry
 } from "./desktopWorkspaceFileMentionPresentation.ts";
 
@@ -613,40 +615,81 @@ function createWorkspaceFileAtContributor(
             if (searchInput.abortSignal?.aborted) {
               return [];
             }
-            const response =
-              await dependencies.tuttidClient.searchWorkspaceFiles(
+            const presentProjectContext =
+              shouldPresentAgentGuiFileContext(input);
+            const projects = presentProjectContext
+              ? (dependencies.getUserProjects?.() ?? [])
+              : [];
+            const currentWorkspacePath = queryMetadataString(
+              searchInput.context.metadata,
+              "sessionCwd"
+            );
+            const project = presentProjectContext
+              ? findDesktopWorkspaceFileMentionProject(
+                  currentWorkspacePath,
+                  projects
+                )
+              : undefined;
+            const wantsChangedFiles = presentProjectContext;
+            const search = (within?: string) =>
+              dependencies.tuttidClient.searchWorkspaceFiles(
                 input.workspaceId,
                 {
                   limit: searchInput.maxResults,
-                  query: searchInput.keyword
+                  query: searchInput.keyword,
+                  ...(wantsChangedFiles ? { includeChangedFiles: true } : {}),
+                  ...(within ? { within } : {})
                 },
-                {
-                  signal: searchInput.abortSignal
-                }
+                { signal: searchInput.abortSignal }
               );
+            const scope = presentProjectContext
+              ? resolveDesktopWorkspaceFileMentionScope(
+                  currentWorkspacePath,
+                  project
+                )
+              : undefined;
+            const [wide, scoped] = await Promise.allSettled([
+              search(),
+              scope ? search(scope) : undefined
+            ]);
             if (searchInput.abortSignal?.aborted) {
               return [];
             }
-            const entries = response.entries
-              .filter(
-                (entry) =>
-                  !isIssueWorkspaceRuntimePath(entry.path, response.root)
-              )
+            const projectResults =
+              scoped.status === "fulfilled" ? scoped.value : undefined;
+            const wideResults =
+              wide.status === "fulfilled" ? wide.value : undefined;
+            if (wide.status === "rejected" && !projectResults) {
+              throw wide.reason;
+            }
+            const root = wideResults?.root ?? projectResults?.root ?? "";
+            const changedPaths = Array.from(
+              new Set([
+                ...(projectResults?.changedPaths ?? []),
+                ...(wideResults?.changedPaths ?? [])
+              ])
+            );
+            const candidates = [
+              ...(projectResults?.entries ?? []),
+              ...(wideResults?.entries ?? [])
+            ];
+            const entries = Array.from(
+              new Map(candidates.map((entry) => [entry.path, entry])).values()
+            )
+              .filter((entry) => !isIssueWorkspaceRuntimePath(entry.path, root))
               .map((entry) => ({
                 displayName: entry.name,
                 kind: entry.kind,
                 path: entry.path
               }));
-            return shouldPresentAgentGuiFileContext(input)
+            return presentProjectContext
               ? presentDesktopWorkspaceFileMentionEntries({
-                  currentWorkspacePath: queryMetadataString(
-                    searchInput.context.metadata,
-                    "sessionCwd"
-                  ),
+                  changedPaths,
+                  currentWorkspacePath,
                   entries,
-                  projects: dependencies.getUserProjects?.() ?? [],
-                  searchRoot: response.root
-                })
+                  projects,
+                  searchRoot: root
+                }).slice(0, searchInput.maxResults)
               : entries;
           },
           async queryDirectory(directoryInput) {

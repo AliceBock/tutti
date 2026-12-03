@@ -167,6 +167,10 @@ func TestIssueSequentialExecutionDispatchesSuccessorOnlyAfterUserAcceptance(t *t
 	}
 }
 
+func dispatchFixtureDir(name string) string {
+	return filepath.Join(os.TempDir(), "tutti-dispatch-fixture", name)
+}
+
 func TestIssueParallelExecutionDispatchesIndependentRootsAndWaitsForAcceptedDependencies(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -194,9 +198,9 @@ func TestIssueParallelExecutionDispatchesIndependentRootsAndWaitsForAcceptedDepe
 			ParallelExecution: true,
 		},
 		Tasks: []CreateIssueManagerTaskItemInput{
-			{TaskID: "task-1", Title: "First root", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: "/worktrees/task-1"},
-			{TaskID: "task-2", Title: "Second root", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: "/worktrees/task-2"},
-			{TaskID: "task-3", Title: "Dependent", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: "/worktrees/task-3", DependencyTaskIDs: []string{"task-1"}},
+			{TaskID: "task-1", Title: "First root", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: dispatchFixtureDir("task-1")},
+			{TaskID: "task-2", Title: "Second root", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: dispatchFixtureDir("task-2")},
+			{TaskID: "task-3", Title: "Dependent", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: dispatchFixtureDir("task-3"), DependencyTaskIDs: []string{"task-1"}},
 		},
 	})
 	if err != nil {
@@ -255,7 +259,7 @@ func TestIssueParallelExecutionHonorsWorkspaceConcurrencyAndRefillsSlots(t *test
 			TaskID:             fmt.Sprintf("task-limit-%d", index),
 			Title:              fmt.Sprintf("Parallel %d", index),
 			AgentTargetID:      agenttargetbiz.IDLocalCodex,
-			ExecutionDirectory: fmt.Sprintf("/worktrees/limit-%d", index),
+			ExecutionDirectory: dispatchFixtureDir(fmt.Sprintf("limit-%d", index)),
 		})
 	}
 	detail, err := service.CreateIssueFromPlan(ctx, "workspace-parallel-limit", CreateIssueManagerIssueFromPlanInput{
@@ -296,8 +300,8 @@ func TestIssueParallelExecutionRejectsSharedExecutionDirectory(t *testing.T) {
 			ParallelExecution: true,
 		},
 		Tasks: []CreateIssueManagerTaskItemInput{
-			{Title: "One", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: "/shared"},
-			{Title: "Two", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: "/shared"},
+			{Title: "One", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: dispatchFixtureDir("shared")},
+			{Title: "Two", AgentTargetID: agenttargetbiz.IDLocalCodex, ExecutionDirectory: dispatchFixtureDir("shared")},
 		},
 	})
 	if !errors.Is(err, workspaceissues.ErrInvalidArgument) {

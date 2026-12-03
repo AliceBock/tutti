@@ -3,10 +3,12 @@ package agentextension
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -45,7 +47,11 @@ func TestAgentTargetSetupInstallsUVExtensionRuntimeInPlace(t *testing.T) {
 	// The runner must be invoked with the managed uv executable by absolute
 	// path: exec.Command resolves bare names against the daemon's own PATH,
 	// not the installer environment's PATH.
-	wantCommand := append([]string{filepath.Join(runner.uvDir, "uv")}, "tool", "install", "kimi-cli==1.49.0")
+	uvName := "uv"
+	if runtime.GOOS == "windows" {
+		uvName = "uv.exe"
+	}
+	wantCommand := []string{filepath.Join(runner.uvDir, uvName), "tool", "install", "kimi-cli==1.49.0"}
 	if !reflect.DeepEqual(runner.command, wantCommand) {
 		t.Fatalf("install command = %v, want %v", runner.command, wantCommand)
 	}
@@ -76,8 +82,8 @@ func TestAgentTargetSetupInstallsUVExtensionRuntimeInPlace(t *testing.T) {
 
 	// In-place install: the tool environment, executables, and activation
 	// record live directly in the final root, with no staging leftovers.
-	for _, relative := range []string{"bin/kimi", "tools/kimi-cli/bin/kimi", "activation.json"} {
-		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(relative))); err != nil {
+	for _, relative := range []string{filepath.Join("bin", fixtureUVExecutableName()), fixtureUVToolPath(), "activation.json"} {
+		if _, err := os.Lstat(filepath.Join(root, relative)); err != nil {
 			t.Fatalf("installed %s missing: %v", relative, err)
 		}
 	}
@@ -91,7 +97,14 @@ func TestAgentTargetSetupInstallsUVExtensionRuntimeInPlace(t *testing.T) {
 		}
 	}
 
-	userEntry := filepath.Join(service.Plans.Manager.RuntimeBinDir, "kimi")
+	userEntry := filepath.Join(service.Plans.Manager.RuntimeBinDir, fixtureUserCommandName("kimi"))
+	if runtime.GOOS == "windows" {
+		version, err := runtimeVersionWithEnv(context.Background(), userEntry, []string{"-test.run=TestUVFixtureVersion"}, ">=1.49.0 <2.0.0", nil)
+		if err != nil || version != "1.49.0" {
+			t.Fatalf("published uv command version = %q, %v", version, err)
+		}
+		return
+	}
 	resolvedEntry, err := filepath.EvalSymlinks(userEntry)
 	if err != nil {
 		t.Fatalf("resolve user executable entry: %v", err)
@@ -115,7 +128,7 @@ func TestUVInstallFailureRestoresPreviousRuntime(t *testing.T) {
 	if err := service.executeInstall(context.Background(), plan, t.TempDir(), update); err != nil {
 		t.Fatal(err)
 	}
-	committedBytes, err := os.ReadFile(filepath.Join(plan.InstallRoot, "tools", "kimi-cli", "bin", "kimi"))
+	committedBytes, err := os.ReadFile(filepath.Join(plan.InstallRoot, fixtureUVToolPath()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +141,7 @@ func TestUVInstallFailureRestoresPreviousRuntime(t *testing.T) {
 	if runner.calls != 2 {
 		t.Fatalf("install calls = %d, want 2", runner.calls)
 	}
-	restoredBytes, err := os.ReadFile(filepath.Join(plan.InstallRoot, "tools", "kimi-cli", "bin", "kimi"))
+	restoredBytes, err := os.ReadFile(filepath.Join(plan.InstallRoot, fixtureUVToolPath()))
 	if err != nil {
 		t.Fatalf("previous runtime was not restored: %v", err)
 	}
@@ -188,7 +201,7 @@ func TestUVInstallRestoresCommittedBackupWithoutReinstall(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(plan.InstallRoot, "activation.json")); err != nil {
 		t.Fatalf("restored activation missing: %v", err)
 	}
-	if _, err := os.Lstat(filepath.Join(plan.InstallRoot, "bin", "kimi")); err != nil {
+	if _, err := os.Lstat(filepath.Join(plan.InstallRoot, "bin", fixtureUVExecutableName())); err != nil {
 		t.Fatalf("restored executable missing: %v", err)
 	}
 }
@@ -225,6 +238,7 @@ type fixtureUVInstallRunner struct {
 	mu      sync.Mutex
 	calls   int
 	version string
+	image   []byte
 	failErr error
 	uvDir   string
 	command []string
@@ -247,19 +261,50 @@ func (r *fixtureUVInstallRunner) Run(_ context.Context, command []string, cwd st
 	if toolDir == "" || binDir == "" {
 		return errors.New("uv tool directories missing from installer environment")
 	}
-	// Mirror uv's layout: a real executable inside the tool environment and an
-	// absolute symlink in the bin directory.
-	realExecutable := filepath.Join(toolDir, "kimi-cli", "bin", "kimi")
+	// uv on POSIX exposes the venv entry through a symlink. The Windows
+	// launcher is a native executable inside the UV_TOOL_BIN_DIR.
+	subdir := "bin"
+	data := []byte("#!/bin/sh\necho " + r.version + "\n")
+	if runtime.GOOS == "windows" {
+		subdir = "Scripts"
+		data = r.image
+	}
+	name := fixtureUVExecutableName()
+	realExecutable := filepath.Join(toolDir, "kimi-cli", subdir, name)
 	if err := os.MkdirAll(filepath.Dir(realExecutable), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(realExecutable, []byte("#!/bin/sh\necho "+r.version+"\n"), 0o700); err != nil {
+	if err := os.WriteFile(realExecutable, data, 0o700); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(binDir, 0o700); err != nil {
 		return err
 	}
-	return os.Symlink(realExecutable, filepath.Join(binDir, "kimi"))
+	binExecutable := filepath.Join(binDir, name)
+	if runtime.GOOS == "windows" {
+		return os.Link(realExecutable, binExecutable)
+	}
+	return os.Symlink(realExecutable, binExecutable)
+}
+
+func fixtureUVExecutableName() string {
+	if runtime.GOOS == "windows" {
+		return "kimi.exe"
+	}
+	return "kimi"
+}
+
+func fixtureUVToolPath() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join("tools", "kimi-cli", "Scripts", "kimi.exe")
+	}
+	return filepath.Join("tools", "kimi-cli", "bin", "kimi")
+}
+
+func TestUVFixtureVersion(_ *testing.T) {
+	if version := os.Getenv("TUTTI_TEST_UV_FIXTURE_VERSION"); version != "" {
+		fmt.Println(version)
+	}
 }
 
 func setupUVFixture(
@@ -276,6 +321,11 @@ func setupUVFixture(
 	manifest.Runtime.Launch.Executable = "${installRoot}/bin/kimi"
 	manifest.Runtime.Launch.Args = []string{"acp"}
 	discovery := `{"schemaVersion":"tutti.agent.discovery.v1","candidates":[{"binaryNames":["kimi"],"version":{"args":["--version"],"constraint":">=1.49.0 <2.0.0"},"launchArgs":["acp"],"probe":{"kind":"acp-initialize","timeoutMs":5000}}]}`
+	if runtime.GOOS == "windows" {
+		runner.image = managedBinaryFixtureBytes(t)
+		t.Setenv("TUTTI_TEST_UV_FIXTURE_VERSION", runner.version)
+		discovery = strings.Replace(discovery, "--version", "-test.run=TestUVFixtureVersion", 1)
+	}
 	stateDir := t.TempDir()
 	runtimeInstallDir := filepath.Join(testResolvedTempDir(t), ".local", "share", "tutti", "agent-runtimes")
 	runtimeBinDir := filepath.Join(t.TempDir(), ".local", "bin")

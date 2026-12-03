@@ -330,9 +330,14 @@ workspace-scoped launch handlers for the surfaces they expose. This keeps App
 Center Agent actions and in-app Agent/session/issue reference links functional
 in the Agent-only renderer, where module-local coordinator registrations from
 an OS renderer are not visible. Draft launches open a second native Agent-only
-window with the draft bootstrap intent, while existing-session navigation
-reuses the current Agent-only window unless the caller explicitly requests a
-new one. Issue Manager launches open the Tasks sidebar and forward the standard
+window with the draft bootstrap intent. The Agent window route stays in the
+URL query, and the handoff draft and Agent snapshots travel in the URL
+fragment. This keeps growing bootstrap data out of the renderer server's
+HTTP request while preserving it for Electron's local renderer. A paired
+handoff includes the destination session ID in the route and appends the draft
+to that session's composer when it opens. Existing-session navigation reuses
+the current Agent-only window unless the caller explicitly requests a new one.
+Issue Manager launches open the Tasks sidebar and forward the standard
 issue activation so the embedded surface selects the requested issue and task.
 Issue Manager placement is selected through a workspace-scoped presenter
 coordinator rather than by mode checks in the request source. The OS shell

@@ -156,3 +156,28 @@ test("standalone Agent explicit session windows preserve the requested target", 
   assert.equal(opened[0]?.agentSessionId, "session-3");
   assert.equal(opened[0]?.agentTargetId, "target-3");
 });
+
+test("standalone Agent handoff opens the paired session with an unsent draft", async () => {
+  const opened: DesktopHostOpenAgentWindowInput[] = [];
+  await handleStandaloneAgentGuiLaunch(
+    {
+      agentSessionId: "paired-session",
+      agentTargetId: "local:codex",
+      appendDraftToSession: true,
+      autoSubmit: true,
+      draftPrompt: "Continue this work",
+      openInNewWindow: true,
+      workspaceId: "workspace-1"
+    },
+    createContext({
+      async openAgentWindow(input) {
+        opened.push(input);
+      }
+    })
+  );
+
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0]?.agentSessionId, "paired-session");
+  assert.equal(opened[0]?.draftPrompt, "Continue this work");
+  assert.notEqual(opened[0]?.autoSubmit, true);
+});

@@ -46,7 +46,7 @@ test("component source resolver links only unambiguous declarations", async () =
 
     assert.deepEqual(resolved[0].source, {
       confidence: "static-declaration",
-      file: "packages/demo/AgentItem.tsx",
+      file: join("packages", "demo", "AgentItem.tsx"),
       line: 1,
       symbol: "AgentItem"
     });

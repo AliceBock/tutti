@@ -43,8 +43,13 @@ const releaseReferencePath = new URL(
   "../../services/tuttid/service/workspace/agent_workspace_app_reference/references/github-actions-release.md",
   import.meta.url
 );
+const posixBootstrapRequired = "Packaging requires POSIX executable mode bits";
 
-test("buildTuttiAppRelease writes immutable release and latest metadata", async () => {
+test("buildTuttiAppRelease writes immutable release and latest metadata", async (t) => {
+  if (process.platform === "win32") {
+    t.skip(posixBootstrapRequired);
+    return;
+  }
   const packageDir = await createPackageForTest("vibe-design");
   const outputDir = await mkdtemp(path.join(tmpdir(), "tutti-release-"));
 
@@ -92,7 +97,11 @@ test("buildTuttiAppRelease writes immutable release and latest metadata", async 
   assert.equal(manifest.version, "0.1.0+abc123");
 });
 
-test("buildTuttiAppRelease includes package manifest localizations", async () => {
+test("buildTuttiAppRelease includes package manifest localizations", async (t) => {
+  if (process.platform === "win32") {
+    t.skip(posixBootstrapRequired);
+    return;
+  }
   const packageDir = await createPackageForTest("localized-app", {
     localizations: [
       {
@@ -127,7 +136,11 @@ test("buildTuttiAppRelease includes package manifest localizations", async () =>
   ]);
 });
 
-test("buildTuttiAppRelease creates reproducible archives", async () => {
+test("buildTuttiAppRelease creates reproducible archives", async (t) => {
+  if (process.platform === "win32") {
+    t.skip(posixBootstrapRequired);
+    return;
+  }
   const packageDir = await createPackageForTest("reproducible-app");
   const firstOutputDir = await mkdtemp(
     path.join(tmpdir(), "tutti-release-first-")
@@ -704,7 +717,11 @@ test("validateCLIManifest rejects invalid command visibility", () => {
   );
 });
 
-test("buildTuttiAppRelease validates declared CLI manifests", async () => {
+test("buildTuttiAppRelease validates declared CLI manifests", async (t) => {
+  if (process.platform === "win32") {
+    t.skip(posixBootstrapRequired);
+    return;
+  }
   const packageDir = await createPackageForTest("cli-app");
   const manifest = manifestForTest("cli-app");
   manifest.cli = { manifest: "tutti.cli.json" };
@@ -751,7 +768,10 @@ test("buildTuttiAppRelease rejects unsafe release path segments", async () => {
 });
 
 test("Tutti app release workflow is reusable by external app repositories", async () => {
-  const workflow = await readFile(reusableWorkflowPath, "utf8");
+  const workflow = (await readFile(reusableWorkflowPath, "utf8")).replaceAll(
+    "\r\n",
+    "\n"
+  );
 
   assert.match(workflow, /workflow_call:/);
   assert.match(workflow, /release_tag_prefix:/);
@@ -1076,7 +1096,10 @@ test("Tutti app staging catalog workflow uses an isolated prefix", async () => {
 });
 
 test("Tutti app staging release template requires an explicit staging asset base URL", async () => {
-  const reference = await readFile(releaseReferencePath, "utf8");
+  const reference = (await readFile(releaseReferencePath, "utf8")).replaceAll(
+    "\r\n",
+    "\n"
+  );
 
   assert.match(reference, /TUTTI_APP_RELEASES_STAGING_BASE_URL/);
   assert.match(reference, /push:\n\s+branches:\n\s+- main/);

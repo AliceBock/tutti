@@ -219,6 +219,10 @@ type GoalReview struct {
 	Status         GoalReviewStatus
 	Verdict        GoalReviewVerdict
 	Summary        string
+	// Target snapshot frozen at launch; verdict admission compares it.
+	PlanRevisionID string
+	BaselineRef    string
+	WorktreePath   string
 	FailureReason  string
 	AttemptCount   int
 	LeaseOwner     string
@@ -273,8 +277,14 @@ type ReviewerVerdictAdmission struct {
 	InputSHA256           string
 	Verdict               GoalReviewVerdict
 	Summary               string
-	Now                   time.Time
-	BeforeStep            func(string) error
+	// Expected target resolution at verdict admission; empty fields are not
+	// compared. A non-empty mismatch rejects the verdict as stale.
+	ExpectedPlanRevisionID string
+	ExpectedBaselineRef    string
+	ExpectedWorktreePath   string
+	LoopSettings           LoopSettings
+	Now                    time.Time
+	BeforeStep             func(string) error
 }
 
 type ReviewerVerdictResult struct {

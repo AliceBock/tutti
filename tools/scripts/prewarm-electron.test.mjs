@@ -8,7 +8,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import {
   getElectronCacheLockPath,
@@ -23,7 +23,7 @@ test("resolves Electron's platform cache locations", () => {
       homeDirectory: "/Users/developer",
       platform: "darwin"
     }),
-    "/Users/developer/Library/Caches/electron"
+    join("/Users/developer", "Library", "Caches", "electron")
   );
   assert.equal(
     getElectronCacheRoot({
@@ -31,14 +31,22 @@ test("resolves Electron's platform cache locations", () => {
       homeDirectory: "/home/developer",
       platform: "linux"
     }),
-    "/cache/electron"
+    join("/cache", "electron")
   );
   assert.equal(
     getElectronCacheRoot({
       env: { electron_config_cache: "/custom/electron-cache" },
       platform: "darwin"
     }),
-    "/custom/electron-cache"
+    resolve("/custom/electron-cache")
+  );
+  const localAppData = resolve(tmpdir(), "AppData", "Local");
+  assert.equal(
+    getElectronCacheRoot({
+      env: { LOCALAPPDATA: localAppData },
+      platform: "win32"
+    }),
+    join(localAppData, "electron", "Cache")
   );
 });
 

@@ -46,12 +46,17 @@ export async function handleStandaloneAgentGuiLaunch(
   }
 
   const userProjectPath = normalizeOptionalString(request.userProjectPath);
+  const appendToSession =
+    !!agentSessionId && request.appendDraftToSession === true;
   await context.openAgentWindow({
-    agentSessionId: draftPrompt ? null : (agentSessionId ?? null),
+    agentSessionId:
+      draftPrompt && !appendToSession ? null : (agentSessionId ?? null),
     ...(agentTargetId !== undefined ? { agentTargetId } : {}),
     ...(draftPrompt
       ? {
-          ...(request.autoSubmit === true ? { autoSubmit: true } : {}),
+          ...(request.autoSubmit === true && !appendToSession
+            ? { autoSubmit: true }
+            : {}),
           draftPrompt,
           ...(userProjectPath ? { userProjectPath } : {})
         }

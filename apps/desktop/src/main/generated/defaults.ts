@@ -36,6 +36,16 @@ export const generatedDefaults = {
   agentExtensions: {
     sources: [
       {
+        key: "antigravity",
+        enabled: false,
+        localPackageOnly: true
+      },
+      {
+        key: "dsh",
+        enabled: false,
+        localPackageOnly: true
+      },
+      {
         key: "gemini",
         pinnedVersion: "2.0.4",
         releaseIndexUrl:

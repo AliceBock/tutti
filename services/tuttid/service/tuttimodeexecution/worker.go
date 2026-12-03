@@ -149,6 +149,11 @@ func (worker Worker) sweep(ctx context.Context) error {
 		); err != nil && !errors.Is(err, ErrServiceUnavailable) {
 			sweepErrors = append(sweepErrors, err)
 		}
+		if err := worker.Executions.RecoverRoleDispatches(
+			ctx, workspaceID,
+		); err != nil && !errors.Is(err, ErrServiceUnavailable) {
+			sweepErrors = append(sweepErrors, err)
+		}
 	}
 	return errors.Join(sweepErrors...)
 }

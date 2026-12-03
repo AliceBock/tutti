@@ -115,6 +115,14 @@ type Service struct {
 	Reviews                    GoalReviewStore
 	MainWakeTargets            MainWakeTarget
 	ReviewerTargets            ReviewerTarget
+	ReviewerRoles              ReviewerRoleResolver
+	ReviewContext              ReviewTargetResolver
+	LoopSettings               LoopSettingsResolver
+	Loops                      LoopDecisionStore
+	RoleDispatches             RoleDispatchStore
+	RoleDispatchTargets        executionbiz.RoleDispatchTarget
+	RoleAssignments            RoleAssignmentResolver
+	RoleWakes                  RoleWakePreparer
 	ReviewerActivity           ReviewerActivityReader
 	BeforeGoalReviewCommitStep func(string) error
 	Archives                   ArchiveStore

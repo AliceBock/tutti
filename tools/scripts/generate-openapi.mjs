@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
@@ -377,8 +378,14 @@ function formatGeneratedTypeScript(outputDir) {
   }
 
   execFileSync(
-    process.platform === "win32" ? "pnpm.cmd" : "pnpm",
-    ["exec", "prettier", "--write", "--config", prettierConfigPath, ...tsFiles],
+    process.execPath,
+    [
+      createRequire(import.meta.url).resolve("prettier/bin/prettier.cjs"),
+      "--write",
+      "--config",
+      prettierConfigPath,
+      ...tsFiles
+    ],
     {
       cwd: repoRoot,
       stdio: "inherit"

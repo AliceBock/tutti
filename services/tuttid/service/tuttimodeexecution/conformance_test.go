@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
+	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 	workspacebiz "github.com/tutti-os/tutti/services/tuttid/biz/workspace"
 	workflowbiz "github.com/tutti-os/tutti/services/tuttid/biz/workspaceworkflow"
@@ -20,6 +22,7 @@ import (
 	tuttimodeexecutionservice "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeexecution"
 	tuttimodeexecutionconformance "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeexecution/conformance"
 	tuttimodeplanservice "github.com/tutti-os/tutti/services/tuttid/service/tuttimodeplan"
+	tuttimodeorchestratorservice "github.com/tutti-os/tutti/services/tuttid/service/tuttiorchestrator"
 	workspaceservice "github.com/tutti-os/tutti/services/tuttid/service/workspace"
 	"gopkg.in/yaml.v3"
 )
@@ -38,6 +41,9 @@ type sqliteConformanceDriver struct {
 	wakeTarget         *recordingMainWakeTarget
 	wakeStore          *injectableWakeStore
 	reviewer           *recordingReviewerTarget
+	roleTarget         *recordingRoleDispatchTarget
+	reviewTarget       *conformanceReviewTargetResolver
+	orchestrator       *tuttimodeorchestratorservice.Service
 	automationTurns    *recordingAutomationTurnCanceller
 	reviewMu           sync.Mutex
 	failReviewStep     string
@@ -46,6 +52,62 @@ type sqliteConformanceDriver struct {
 }
 
 type conformanceSourceSessionContextResolver struct{}
+
+type conformanceReviewTargetResolver struct {
+	mu             sync.Mutex
+	planRevisionID string
+	baselineRef    string
+	worktreePath   string
+}
+
+func newConformanceReviewTargetResolver() *conformanceReviewTargetResolver {
+	return &conformanceReviewTargetResolver{
+		planRevisionID: "plan-revision-settled",
+		baselineRef:    "8d117dc",
+		worktreePath:   "/worktrees/conformance",
+	}
+}
+
+func (resolver *conformanceReviewTargetResolver) Set(
+	planRevisionID string,
+	baselineRef string,
+	worktreePath string,
+) {
+	resolver.mu.Lock()
+	defer resolver.mu.Unlock()
+	resolver.planRevisionID = planRevisionID
+	resolver.baselineRef = baselineRef
+	resolver.worktreePath = worktreePath
+}
+
+func (resolver *conformanceReviewTargetResolver) ResolveReviewTarget(
+	context.Context, string, string,
+) (tuttimodeexecutionservice.ReviewTargetBinding, error) {
+	resolver.mu.Lock()
+	defer resolver.mu.Unlock()
+	return tuttimodeexecutionservice.ReviewTargetBinding{
+		PlanRevisionID: resolver.planRevisionID,
+		BaselineRef:    resolver.baselineRef,
+		WorktreePath:   resolver.worktreePath,
+	}, nil
+}
+
+func conformanceExecutionDirectory(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" || filepath.IsAbs(value) {
+		return value
+	}
+	// The contract fixtures use POSIX-style paths such as /tmp/task-a. On
+	// Windows those are not absolute, and schedule isolation would reject two
+	// otherwise distinct task directories as shared. Anchor the fixture under
+	// the platform temp directory so both platforms see distinct absolute
+	// directories.
+	return filepath.Join(
+		os.TempDir(),
+		"tutti-conformance",
+		filepath.FromSlash(strings.TrimPrefix(value, "/")),
+	)
+}
 
 func (conformanceSourceSessionContextResolver) ResolveSourceSessionContext(
 	_ string,
@@ -168,6 +230,45 @@ type recordingLauncher struct {
 	release                 chan struct{}
 }
 
+type recordingRoleDispatchTarget struct {
+	mu       sync.Mutex
+	launches []tuttimodeexecutionconformance.RoleLaunchSnapshot
+	turns    int
+}
+
+func (target *recordingRoleDispatchTarget) ExecuteRole(
+	_ context.Context,
+	launch executionbiz.RoleLaunch,
+) (executionbiz.RoleDelivery, error) {
+	target.mu.Lock()
+	target.turns++
+	turnID := fmt.Sprintf("role-turn-%d", target.turns)
+	target.launches = append(target.launches, tuttimodeexecutionconformance.RoleLaunchSnapshot{
+		DispatchID: launch.DispatchID, Role: launch.Role,
+		AgentTargetID: launch.AgentTargetID, Model: launch.Model,
+		ReasoningEffort: launch.ReasoningEffort, SessionID: launch.SessionID,
+		TurnID: turnID, ArchitectureSessionID: launch.ArchitectureSessionID,
+		Prompt: launch.Prompt, ReadOnly: launch.ReadOnly,
+	})
+	target.mu.Unlock()
+	return executionbiz.RoleDelivery{
+		CanonicalSessionID: launch.SessionID,
+		CanonicalTurnID:    turnID,
+	}, nil
+}
+
+func (*recordingRoleDispatchTarget) ObserveRoleSession(
+	context.Context, string, string,
+) (executionbiz.RoleSessionObservation, error) {
+	return executionbiz.RoleSessionObservation{}, nil
+}
+
+func (target *recordingRoleDispatchTarget) snapshots() []tuttimodeexecutionconformance.RoleLaunchSnapshot {
+	target.mu.Lock()
+	defer target.mu.Unlock()
+	return append([]tuttimodeexecutionconformance.RoleLaunchSnapshot(nil), target.launches...)
+}
+
 type recordingReviewerTarget struct {
 	mu                      sync.Mutex
 	calls                   int
@@ -175,6 +276,7 @@ type recordingReviewerTarget struct {
 	failAfterCanonical      bool
 	busyBySession           map[string]bool
 	canonicalByClientSubmit map[string]tuttimodeexecutionservice.ReviewerDelivery
+	launchesByClientSubmit  map[string]tuttimodeexecutionservice.ReviewerLaunch
 	capabilities            []string
 	onNextSend              func(
 		tuttimodeexecutionservice.ReviewerLaunch,
@@ -202,6 +304,10 @@ func (target *recordingReviewerTarget) SendReviewer(
 	target.mu.Lock()
 	target.calls++
 	target.capabilities = append([]string(nil), launch.Capabilities...)
+	if target.launchesByClientSubmit == nil {
+		target.launchesByClientSubmit = make(map[string]tuttimodeexecutionservice.ReviewerLaunch)
+	}
+	target.launchesByClientSubmit[launch.ClientSubmitID] = launch
 	if target.failBeforeCanonical {
 		target.failBeforeCanonical = false
 		target.mu.Unlock()
@@ -332,10 +438,20 @@ func newSQLiteConformanceDriver(t *testing.T) *sqliteConformanceDriver {
 		canonicalByClientSubmit: make(map[string]tuttimodeexecutionservice.ReviewerDelivery),
 	}
 	automationTurns := &recordingAutomationTurnCanceller{}
+	roleTarget := &recordingRoleDispatchTarget{}
+	reviewTarget := newConformanceReviewTargetResolver()
+	orchestratorProfiles := &tuttimodeorchestratorservice.Service{Store: store}
 	executions := &tuttimodeexecutionservice.Service{
 		Store: store, Wakes: wakeStore, MainWakeTargets: wakeTarget,
 		ReviewerActivity: store, ReviewerTargets: reviewer, Clock: clock.Now,
 		ArchiveAutomationTurns: automationTurns,
+		ReviewerRoles:          orchestratorProfiles,
+		LoopSettings:           orchestratorProfiles,
+		ReviewContext:          reviewTarget,
+		RoleAssignments:        orchestratorProfiles,
+		RoleDispatches:         store,
+		RoleWakes:              store,
+		RoleDispatchTargets:    roleTarget,
 	}
 	driver := &sqliteConformanceDriver{
 		dbPath: dbPath, store: store,
@@ -356,6 +472,9 @@ func newSQLiteConformanceDriver(t *testing.T) *sqliteConformanceDriver {
 		wakeTarget:         wakeTarget,
 		wakeStore:          wakeStore,
 		reviewer:           reviewer,
+		roleTarget:         roleTarget,
+		reviewTarget:       reviewTarget,
+		orchestrator:       orchestratorProfiles,
 		automationTurns:    automationTurns,
 		deletionAdmissions: make(map[string]executionbiz.SourceSessionDeletionAdmission),
 	}
@@ -388,7 +507,7 @@ func (driver *sqliteConformanceDriver) AcceptPlan(
 			AgentTargetID:      task.AgentTargetID,
 			Model:              task.Model,
 			PermissionModeID:   task.PermissionModeID,
-			ExecutionDirectory: task.ExecutionDirectory,
+			ExecutionDirectory: conformanceExecutionDirectory(task.ExecutionDirectory),
 			DependsOn:          append([]string(nil), task.DependencyTaskIDs...),
 			Parallelizable:     task.Parallelizable,
 			AutoAccept:         task.AutoAccept,
@@ -565,7 +684,7 @@ func (*sqliteConformanceDriver) mutateWith(
 				Content: operation.Task.Content, Priority: workspaceissues.Priority(operation.Task.Priority),
 				AgentTargetID: operation.Task.AgentTargetID, Model: operation.Task.Model,
 				PermissionModeID:   operation.Task.PermissionModeID,
-				ExecutionDirectory: operation.Task.ExecutionDirectory,
+				ExecutionDirectory: conformanceExecutionDirectory(operation.Task.ExecutionDirectory),
 				DependencyTaskIDs:  append([]string(nil), operation.Task.DependencyTaskIDs...),
 				Parallelizable:     operation.Task.Parallelizable,
 				AutoAccept:         operation.Task.AutoAccept,
@@ -971,6 +1090,151 @@ func (driver *sqliteConformanceDriver) SubmitReviewerVerdictReplica(
 	input tuttimodeexecutionconformance.ReviewerVerdictInput,
 ) (tuttimodeexecutionconformance.ReviewerVerdictResult, error) {
 	return driver.SubmitReviewerVerdict(ctx, input)
+}
+
+func (driver *sqliteConformanceDriver) ConfigureOrchestratorProfile(
+	ctx context.Context,
+	profile tuttimodeexecutionconformance.OrchestratorProfile,
+) error {
+	roles := make(map[orchestratorprofilebiz.Role]orchestratorprofilebiz.Assignment, len(profile.Roles))
+	for role, assignment := range profile.Roles {
+		roles[orchestratorprofilebiz.Role(role)] = orchestratorprofilebiz.Assignment{
+			AgentTargetID:   assignment.AgentTargetID,
+			Model:           assignment.Model,
+			ReasoningEffort: assignment.ReasoningEffort,
+		}
+	}
+	_, err := driver.orchestrator.Put(ctx, profile.WorkspaceID, tuttimodeorchestratorservice.Update{
+		ExecutionMode: profile.ExecutionMode,
+		MaxLoopRounds: profile.MaxRounds,
+		GateMode:      profile.GateMode,
+		Roles:         roles,
+	})
+	return err
+}
+
+func (driver *sqliteConformanceDriver) ReviewerLaunch(
+	ctx context.Context,
+	workspaceID string,
+	issueID string,
+	reviewID string,
+) (tuttimodeexecutionconformance.ReviewerLaunchSnapshot, bool) {
+	reviews, err := driver.executions.ListGoalReviews(ctx, workspaceID, issueID)
+	if err != nil {
+		return tuttimodeexecutionconformance.ReviewerLaunchSnapshot{}, false
+	}
+	var clientSubmitID string
+	var targetID string
+	for _, review := range reviews {
+		if review.ID != reviewID {
+			continue
+		}
+		clientSubmitID = review.ClientSubmitID
+		targetID = review.AgentTargetID
+		break
+	}
+	if clientSubmitID == "" {
+		return tuttimodeexecutionconformance.ReviewerLaunchSnapshot{}, false
+	}
+	driver.reviewer.mu.Lock()
+	defer driver.reviewer.mu.Unlock()
+	launch, found := driver.reviewer.launchesByClientSubmit[clientSubmitID]
+	if !found {
+		return tuttimodeexecutionconformance.ReviewerLaunchSnapshot{}, false
+	}
+	if launch.AgentTargetID == "" {
+		launch.AgentTargetID = targetID
+	}
+	return tuttimodeexecutionconformance.ReviewerLaunchSnapshot{
+		AgentTargetID:   launch.AgentTargetID,
+		Model:           launch.Model,
+		ReasoningEffort: launch.ReasoningEffort,
+		Prompt:          launch.Prompt,
+		Capabilities:    append([]string(nil), launch.Capabilities...),
+	}, true
+}
+
+func (driver *sqliteConformanceDriver) GetLoopState(
+	ctx context.Context,
+	workspaceID string,
+	issueID string,
+) (tuttimodeexecutionconformance.LoopState, bool, error) {
+	state, found, err := driver.executions.GetLoopState(ctx, workspaceID, issueID)
+	if err != nil || !found {
+		return tuttimodeexecutionconformance.LoopState{}, found, err
+	}
+	return tuttimodeexecutionconformance.LoopState{
+		CurrentRound:  state.CurrentRound,
+		MaxRounds:     state.MaxRounds,
+		ExecutionMode: state.ExecutionMode,
+		GateMode:      state.GateMode,
+		LastVerdict:   string(state.LastVerdict),
+		PendingGate:   string(state.PendingGate),
+		LastDecision:  string(state.LastDecision),
+		CheckpointID:  state.CheckpointID,
+		GraphRevision: state.GraphRevision,
+	}, true, nil
+}
+
+func (driver *sqliteConformanceDriver) DecideLoop(
+	ctx context.Context,
+	input tuttimodeexecutionconformance.LoopDecisionInput,
+) (tuttimodeexecutionconformance.LoopDecisionResult, error) {
+	result, err := driver.executions.DecideLoop(ctx, tuttimodeexecutionservice.LoopDecisionInput{
+		WorkspaceID:           input.WorkspaceID,
+		IssueID:               input.IssueID,
+		CheckpointID:          input.CheckpointID,
+		ExpectedGraphRevision: input.ExpectedGraphRevision,
+		RequestID:             input.RequestID,
+		ActorID:               "conformance",
+		Decision:              input.Decision,
+		RoleTargetOverride:    orchestratorAssignment(input.RoleTargetOverride),
+	})
+	if err != nil {
+		return tuttimodeexecutionconformance.LoopDecisionResult{}, err
+	}
+	return tuttimodeexecutionconformance.LoopDecisionResult{
+		ExecutionID:    result.ExecutionID,
+		Round:          result.Round,
+		Decision:       result.Decision,
+		Replayed:       result.Replayed,
+		DispatchID:     result.DispatchID,
+		DispatchStatus: result.DispatchStatus,
+	}, nil
+}
+
+func orchestratorAssignment(
+	assignment *tuttimodeexecutionconformance.OrchestratorRoleAssignment,
+) orchestratorprofilebiz.Assignment {
+	if assignment == nil {
+		return orchestratorprofilebiz.Assignment{}
+	}
+	return orchestratorprofilebiz.Assignment{
+		AgentTargetID:   assignment.AgentTargetID,
+		Model:           assignment.Model,
+		ReasoningEffort: assignment.ReasoningEffort,
+	}
+}
+
+func (driver *sqliteConformanceDriver) RoleDispatchLaunches() []tuttimodeexecutionconformance.RoleLaunchSnapshot {
+	return driver.roleTarget.snapshots()
+}
+
+func (driver *sqliteConformanceDriver) SetReviewTargetBinding(
+	planRevisionID string,
+	baselineRef string,
+	worktreePath string,
+) {
+	driver.reviewTarget.Set(planRevisionID, baselineRef, worktreePath)
+}
+
+func (driver *sqliteConformanceDriver) SettleRoleDispatch(
+	ctx context.Context,
+	workspaceID string,
+	sessionID string,
+	turnID string,
+) error {
+	return driver.executions.SettleRoleDispatch(ctx, workspaceID, sessionID, turnID)
 }
 
 func (driver *sqliteConformanceDriver) SwitchReviewToSelf(
@@ -1550,6 +1814,21 @@ func TestWatchdogSQLiteServiceConformance(t *testing.T) {
 
 func TestGoalReviewSQLiteServiceConformance(t *testing.T) {
 	for _, scenario := range tuttimodeexecutionconformance.ReviewCatalog() {
+		scenario := scenario
+		t.Run(scenario.Name, func(t *testing.T) {
+			if err := tuttimodeexecutionconformance.Run(
+				context.Background(),
+				newSQLiteConformanceDriver(t),
+				scenario,
+			); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestOrchestratorLoopSQLiteServiceConformance(t *testing.T) {
+	for _, scenario := range tuttimodeexecutionconformance.OrchestratorLoopCatalog() {
 		scenario := scenario
 		t.Run(scenario.Name, func(t *testing.T) {
 			if err := tuttimodeexecutionconformance.Run(

@@ -135,6 +135,21 @@ func agentCompleteError(err error) error {
 	return err
 }
 
+func agentLoopDecisionError(err error) error {
+	if errors.Is(err, executionbiz.ErrExecutionNotFound) {
+		return executionNotFoundError("")
+	}
+	if errors.Is(err, executionbiz.ErrLoopDecisionRejected) {
+		return cliservice.InvalidInputReasonError(
+			"loop_decision_rejected",
+			"loop decision is not legal for the pending gate or the checkpoint and revision are stale. "+
+				"Hint: refresh the Issue snapshot and confirm the pending gate before retrying",
+			nil,
+		)
+	}
+	return err
+}
+
 func agentStopError(err error) error {
 	if errors.Is(err, executionbiz.ErrInvalidExecution) {
 		return cliservice.InvalidInputReasonError(

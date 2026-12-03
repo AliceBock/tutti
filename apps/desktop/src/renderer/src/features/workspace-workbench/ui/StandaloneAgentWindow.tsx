@@ -245,7 +245,8 @@ export function StandaloneAgentWindow({
     [workspaceAppCenterService, workspaceId]
   );
   const windowIntent = useMemo(
-    () => resolveDesktopWindowIntent(window.location.search),
+    () =>
+      resolveDesktopWindowIntent(window.location.search, window.location.hash),
     []
   );
   const launchProvider =
@@ -269,7 +270,7 @@ export function StandaloneAgentWindow({
   const prefillPromptBootstrapRequest =
     useMemo<DesktopAgentGUIPrefillPromptRequest | null>(
       () =>
-        launchDraftPrompt
+        launchDraftPrompt && !launchAgentSessionId
           ? {
               agentTargetId: launchAgentTargetId,
               autoSubmit: launchAutoSubmit,
@@ -283,6 +284,7 @@ export function StandaloneAgentWindow({
           : null,
       [
         launchAgentTargetId,
+        launchAgentSessionId,
         launchAutoSubmit,
         launchDraftPrompt,
         launchProvider,
@@ -391,7 +393,17 @@ export function StandaloneAgentWindow({
   >(() =>
     launchAgentSessionId
       ? {
-          payload: { agentSessionId: launchAgentSessionId },
+          payload: {
+            agentSessionId: launchAgentSessionId,
+            ...(launchDraftPrompt
+              ? {
+                  composerAppend: {
+                    draftPrompt: launchDraftPrompt,
+                    focusComposer: true
+                  }
+                }
+              : {})
+          },
           sequence: 1,
           type: desktopAgentGUIOpenSessionActivationType
         }

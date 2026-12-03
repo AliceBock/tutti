@@ -350,6 +350,9 @@ type ServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	// Resolve the paired session for a Handoff target
+	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
+	ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
 	// Send user input to one workspace agent session
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input)
 	SendWorkspaceAgentSessionInput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params SendWorkspaceAgentSessionInputParams)
@@ -725,6 +728,12 @@ type ServerInterface interface {
 	// Complete one issue-manager task run
 	// (PATCH /v1/workspaces/{workspaceID}/issues/{issueID}/tasks/{taskID}/runs/{runID})
 	CompleteWorkspaceIssueTaskRun(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueManagerIssueID, taskID IssueManagerTaskID, runID IssueManagerRunID)
+	// Record one typed review-to-repair loop decision
+	// (POST /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions)
+	DecideTuttiModeLoop(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID)
+	// Get the durable goal-loop state for one Tutti execution
+	// (GET /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state)
+	GetTuttiModeLoopState(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID)
 	// Switch a failed independent Tutti Mode Goal Review to self review
 	// (POST /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-review/self)
 	SwitchTuttiModeGoalReviewToSelf(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID)
@@ -779,6 +788,12 @@ type ServerInterface interface {
 	// Open one workspace
 	// (POST /v1/workspaces/{workspaceID}/open)
 	OpenWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// Get the workspace-level Orchestrator role profile
+	// (GET /v1/workspaces/{workspaceID}/orchestrator-role-profile)
+	GetWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// Replace the workspace-level Orchestrator role profile
+	// (PUT /v1/workspaces/{workspaceID}/orchestrator-role-profile)
+	PutWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// List live terminal sessions for one workspace
 	// (GET /v1/workspaces/{workspaceID}/terminals)
 	ListWorkspaceTerminals(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -4773,6 +4788,47 @@ func (siw *ServerInterfaceWrapper) ReconcileWorkspaceAgentSessionGoal(w http.Res
 	handler.ServeHTTP(w, r)
 }
 
+// ReserveAgentSessionHandoff operation middleware
+func (siw *ServerInterfaceWrapper) ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentSessionID" -------------
+	var agentSessionID AgentSessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentSessionID", r.PathValue("agentSessionID"), &agentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReserveAgentSessionHandoff(w, r, workspaceID, agentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SendWorkspaceAgentSessionInput operation middleware
 func (siw *ServerInterfaceWrapper) SendWorkspaceAgentSessionInput(w http.ResponseWriter, r *http.Request) {
 
@@ -8544,9 +8600,9 @@ func (siw *ServerInterfaceWrapper) SearchWorkspaceFiles(w http.ResponseWriter, r
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SearchWorkspaceFilesParams
 
-	// ------------- Required query parameter "query" -------------
+	// ------------- Optional query parameter "query" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -8566,6 +8622,19 @@ func (siw *ServerInterfaceWrapper) SearchWorkspaceFiles(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "within"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "within", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeChangedFiles" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeChangedFiles", r.URL.Query(), &params.IncludeChangedFiles, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeChangedFiles"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeChangedFiles", Err: err})
 		}
 		return
 	}
@@ -10469,6 +10538,88 @@ func (siw *ServerInterfaceWrapper) CompleteWorkspaceIssueTaskRun(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// DecideTuttiModeLoop operation middleware
+func (siw *ServerInterfaceWrapper) DecideTuttiModeLoop(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issueID" -------------
+	var issueID IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issueID", r.PathValue("issueID"), &issueID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issueID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideTuttiModeLoop(w, r, workspaceID, issueID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTuttiModeLoopState operation middleware
+func (siw *ServerInterfaceWrapper) GetTuttiModeLoopState(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issueID" -------------
+	var issueID IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issueID", r.PathValue("issueID"), &issueID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issueID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTuttiModeLoopState(w, r, workspaceID, issueID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SwitchTuttiModeGoalReviewToSelf operation middleware
 func (siw *ServerInterfaceWrapper) SwitchTuttiModeGoalReviewToSelf(w http.ResponseWriter, r *http.Request) {
 
@@ -11135,6 +11286,70 @@ func (siw *ServerInterfaceWrapper) OpenWorkspace(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OpenWorkspace(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkspaceOrchestratorRoleProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkspaceOrchestratorRoleProfile(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutWorkspaceOrchestratorRoleProfile operation middleware
+func (siw *ServerInterfaceWrapper) PutWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutWorkspaceOrchestratorRoleProfile(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12055,6 +12270,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal", wrapper.GetWorkspaceAgentSessionGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal", wrapper.GoalControlWorkspaceAgentSession)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile", wrapper.ReconcileWorkspaceAgentSessionGoal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff", wrapper.ReserveAgentSessionHandoff)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input", wrapper.SendWorkspaceAgentSessionInput)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/interactives/{requestID}/response", wrapper.SubmitWorkspaceAgentInteractive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/messages", wrapper.ListWorkspaceAgentSessionMessages)
@@ -12180,6 +12396,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tasks/{taskID}/runs", wrapper.CreateWorkspaceIssueTaskRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tasks/{taskID}/runs/{runID}", wrapper.GetWorkspaceIssueTaskRun)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tasks/{taskID}/runs/{runID}", wrapper.CompleteWorkspaceIssueTaskRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions", wrapper.DecideTuttiModeLoop)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state", wrapper.GetTuttiModeLoopState)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-review/self", wrapper.SwitchTuttiModeGoalReviewToSelf)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/managed-worktrees", wrapper.ListWorkspaceManagedWorktrees)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/managed-worktrees/{worktreeID}", wrapper.DeleteWorkspaceManagedWorktree)
@@ -12198,6 +12416,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/model-policies/{modelPolicyID}", wrapper.GetModelPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/model-policies/{modelPolicyID}", wrapper.UpdateModelPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/open", wrapper.OpenWorkspace)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/orchestrator-role-profile", wrapper.GetWorkspaceOrchestratorRoleProfile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/orchestrator-role-profile", wrapper.PutWorkspaceOrchestratorRoleProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/terminals", wrapper.ListWorkspaceTerminals)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/terminals", wrapper.CreateWorkspaceTerminal)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/terminals/{terminalID}", wrapper.TerminateWorkspaceTerminal)
@@ -22440,6 +22660,126 @@ type ReconcileWorkspaceAgentSessionGoal503JSONResponse struct {
 }
 
 func (response ReconcileWorkspaceAgentSessionGoal503JSONResponse) VisitReconcileWorkspaceAgentSessionGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoffRequestObject struct {
+	WorkspaceID    WorkspaceID    `json:"workspaceID"`
+	AgentSessionID AgentSessionID `json:"agentSessionID"`
+	Body           *ReserveAgentSessionHandoffJSONRequestBody
+}
+
+type ReserveAgentSessionHandoffResponseObject interface {
+	VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error
+}
+
+type ReserveAgentSessionHandoff200JSONResponse struct {
+	AgentSessionId string `json:"agentSessionId"`
+}
+
+func (response ReserveAgentSessionHandoff200JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ReserveAgentSessionHandoff400JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response ReserveAgentSessionHandoff401JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response ReserveAgentSessionHandoff404JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff405JSONResponse struct {
+	MethodNotAllowedErrorJSONResponse
+}
+
+func (response ReserveAgentSessionHandoff405JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response ReserveAgentSessionHandoff502JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReserveAgentSessionHandoff503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ReserveAgentSessionHandoff503JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -37499,6 +37839,241 @@ func (response CompleteWorkspaceIssueTaskRun503JSONResponse) VisitCompleteWorksp
 	return err
 }
 
+type DecideTuttiModeLoopRequestObject struct {
+	WorkspaceID WorkspaceID `json:"workspaceID"`
+	IssueID     IssueID     `json:"issueID"`
+	Body        *DecideTuttiModeLoopJSONRequestBody
+}
+
+type DecideTuttiModeLoopResponseObject interface {
+	VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error
+}
+
+type DecideTuttiModeLoop200JSONResponse TuttiModeLoopDecisionResponse
+
+func (response DecideTuttiModeLoop200JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop400JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response DecideTuttiModeLoop401JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop404JSONResponse struct {
+	TuttiModeGoalReviewNotFoundErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop404JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop405JSONResponse struct {
+	MethodNotAllowedErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop405JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop409JSONResponse struct {
+	TuttiModeGoalReviewConflictErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop409JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop502JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideTuttiModeLoop503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response DecideTuttiModeLoop503JSONResponse) VisitDecideTuttiModeLoopResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopStateRequestObject struct {
+	WorkspaceID WorkspaceID `json:"workspaceID"`
+	IssueID     IssueID     `json:"issueID"`
+}
+
+type GetTuttiModeLoopStateResponseObject interface {
+	VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error
+}
+
+type GetTuttiModeLoopState200JSONResponse TuttiModeLoopStateResponse
+
+func (response GetTuttiModeLoopState200JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopState401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response GetTuttiModeLoopState401JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopState404JSONResponse struct {
+	TuttiModeGoalReviewNotFoundErrorJSONResponse
+}
+
+func (response GetTuttiModeLoopState404JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopState405JSONResponse struct {
+	MethodNotAllowedErrorJSONResponse
+}
+
+func (response GetTuttiModeLoopState405JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopState502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response GetTuttiModeLoopState502JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTuttiModeLoopState503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response GetTuttiModeLoopState503JSONResponse) VisitGetTuttiModeLoopStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SwitchTuttiModeGoalReviewToSelfRequestObject struct {
 	WorkspaceID WorkspaceID `json:"workspaceID"`
 	IssueID     IssueID     `json:"issueID"`
@@ -39575,6 +40150,223 @@ type OpenWorkspace503JSONResponse struct {
 }
 
 func (response OpenWorkspace503JSONResponse) VisitOpenWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfileRequestObject struct {
+	WorkspaceID WorkspaceID `json:"workspaceID"`
+}
+
+type GetWorkspaceOrchestratorRoleProfileResponseObject interface {
+	VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceOrchestratorRoleProfile200JSONResponse OrchestratorRoleProfile
+
+func (response GetWorkspaceOrchestratorRoleProfile200JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfile401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response GetWorkspaceOrchestratorRoleProfile401JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfile404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response GetWorkspaceOrchestratorRoleProfile404JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfile405JSONResponse struct {
+	MethodNotAllowedErrorJSONResponse
+}
+
+func (response GetWorkspaceOrchestratorRoleProfile405JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfile502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response GetWorkspaceOrchestratorRoleProfile502JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceOrchestratorRoleProfile503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response GetWorkspaceOrchestratorRoleProfile503JSONResponse) VisitGetWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfileRequestObject struct {
+	WorkspaceID WorkspaceID `json:"workspaceID"`
+	Body        *PutWorkspaceOrchestratorRoleProfileJSONRequestBody
+}
+
+type PutWorkspaceOrchestratorRoleProfileResponseObject interface {
+	VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error
+}
+
+type PutWorkspaceOrchestratorRoleProfile200JSONResponse OrchestratorRoleProfile
+
+func (response PutWorkspaceOrchestratorRoleProfile200JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response PutWorkspaceOrchestratorRoleProfile400JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response PutWorkspaceOrchestratorRoleProfile401JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response PutWorkspaceOrchestratorRoleProfile404JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile405JSONResponse struct {
+	MethodNotAllowedErrorJSONResponse
+}
+
+func (response PutWorkspaceOrchestratorRoleProfile405JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response PutWorkspaceOrchestratorRoleProfile502JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWorkspaceOrchestratorRoleProfile503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response PutWorkspaceOrchestratorRoleProfile503JSONResponse) VisitPutWorkspaceOrchestratorRoleProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -41818,6 +42610,9 @@ type StrictServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(ctx context.Context, request ReconcileWorkspaceAgentSessionGoalRequestObject) (ReconcileWorkspaceAgentSessionGoalResponseObject, error)
+	// Resolve the paired session for a Handoff target
+	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
+	ReserveAgentSessionHandoff(ctx context.Context, request ReserveAgentSessionHandoffRequestObject) (ReserveAgentSessionHandoffResponseObject, error)
 	// Send user input to one workspace agent session
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input)
 	SendWorkspaceAgentSessionInput(ctx context.Context, request SendWorkspaceAgentSessionInputRequestObject) (SendWorkspaceAgentSessionInputResponseObject, error)
@@ -42193,6 +42988,12 @@ type StrictServerInterface interface {
 	// Complete one issue-manager task run
 	// (PATCH /v1/workspaces/{workspaceID}/issues/{issueID}/tasks/{taskID}/runs/{runID})
 	CompleteWorkspaceIssueTaskRun(ctx context.Context, request CompleteWorkspaceIssueTaskRunRequestObject) (CompleteWorkspaceIssueTaskRunResponseObject, error)
+	// Record one typed review-to-repair loop decision
+	// (POST /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions)
+	DecideTuttiModeLoop(ctx context.Context, request DecideTuttiModeLoopRequestObject) (DecideTuttiModeLoopResponseObject, error)
+	// Get the durable goal-loop state for one Tutti execution
+	// (GET /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state)
+	GetTuttiModeLoopState(ctx context.Context, request GetTuttiModeLoopStateRequestObject) (GetTuttiModeLoopStateResponseObject, error)
 	// Switch a failed independent Tutti Mode Goal Review to self review
 	// (POST /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-review/self)
 	SwitchTuttiModeGoalReviewToSelf(ctx context.Context, request SwitchTuttiModeGoalReviewToSelfRequestObject) (SwitchTuttiModeGoalReviewToSelfResponseObject, error)
@@ -42247,6 +43048,12 @@ type StrictServerInterface interface {
 	// Open one workspace
 	// (POST /v1/workspaces/{workspaceID}/open)
 	OpenWorkspace(ctx context.Context, request OpenWorkspaceRequestObject) (OpenWorkspaceResponseObject, error)
+	// Get the workspace-level Orchestrator role profile
+	// (GET /v1/workspaces/{workspaceID}/orchestrator-role-profile)
+	GetWorkspaceOrchestratorRoleProfile(ctx context.Context, request GetWorkspaceOrchestratorRoleProfileRequestObject) (GetWorkspaceOrchestratorRoleProfileResponseObject, error)
+	// Replace the workspace-level Orchestrator role profile
+	// (PUT /v1/workspaces/{workspaceID}/orchestrator-role-profile)
+	PutWorkspaceOrchestratorRoleProfile(ctx context.Context, request PutWorkspaceOrchestratorRoleProfileRequestObject) (PutWorkspaceOrchestratorRoleProfileResponseObject, error)
 	// List live terminal sessions for one workspace
 	// (GET /v1/workspaces/{workspaceID}/terminals)
 	ListWorkspaceTerminals(ctx context.Context, request ListWorkspaceTerminalsRequestObject) (ListWorkspaceTerminalsResponseObject, error)
@@ -45529,6 +46336,42 @@ func (sh *strictHandler) ReconcileWorkspaceAgentSessionGoal(w http.ResponseWrite
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReconcileWorkspaceAgentSessionGoalResponseObject); ok {
 		if err := validResponse.VisitReconcileWorkspaceAgentSessionGoalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReserveAgentSessionHandoff operation middleware
+func (sh *strictHandler) ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+	var request ReserveAgentSessionHandoffRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.AgentSessionID = agentSessionID
+
+	var body ReserveAgentSessionHandoffJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReserveAgentSessionHandoff(ctx, request.(ReserveAgentSessionHandoffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReserveAgentSessionHandoff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReserveAgentSessionHandoffResponseObject); ok {
+		if err := validResponse.VisitReserveAgentSessionHandoffResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -49489,6 +50332,69 @@ func (sh *strictHandler) CompleteWorkspaceIssueTaskRun(w http.ResponseWriter, r 
 	}
 }
 
+// DecideTuttiModeLoop operation middleware
+func (sh *strictHandler) DecideTuttiModeLoop(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID) {
+	var request DecideTuttiModeLoopRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.IssueID = issueID
+
+	var body DecideTuttiModeLoopJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecideTuttiModeLoop(ctx, request.(DecideTuttiModeLoopRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideTuttiModeLoop")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideTuttiModeLoopResponseObject); ok {
+		if err := validResponse.VisitDecideTuttiModeLoopResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTuttiModeLoopState operation middleware
+func (sh *strictHandler) GetTuttiModeLoopState(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID) {
+	var request GetTuttiModeLoopStateRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.IssueID = issueID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTuttiModeLoopState(ctx, request.(GetTuttiModeLoopStateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTuttiModeLoopState")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTuttiModeLoopStateResponseObject); ok {
+		if err := validResponse.VisitGetTuttiModeLoopStateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SwitchTuttiModeGoalReviewToSelf operation middleware
 func (sh *strictHandler) SwitchTuttiModeGoalReviewToSelf(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, issueID IssueID) {
 	var request SwitchTuttiModeGoalReviewToSelfRequestObject
@@ -50036,6 +50942,67 @@ func (sh *strictHandler) OpenWorkspace(w http.ResponseWriter, r *http.Request, w
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OpenWorkspaceResponseObject); ok {
 		if err := validResponse.VisitOpenWorkspaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkspaceOrchestratorRoleProfile operation middleware
+func (sh *strictHandler) GetWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	var request GetWorkspaceOrchestratorRoleProfileRequestObject
+
+	request.WorkspaceID = workspaceID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkspaceOrchestratorRoleProfile(ctx, request.(GetWorkspaceOrchestratorRoleProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceOrchestratorRoleProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkspaceOrchestratorRoleProfileResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceOrchestratorRoleProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutWorkspaceOrchestratorRoleProfile operation middleware
+func (sh *strictHandler) PutWorkspaceOrchestratorRoleProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	var request PutWorkspaceOrchestratorRoleProfileRequestObject
+
+	request.WorkspaceID = workspaceID
+
+	var body PutWorkspaceOrchestratorRoleProfileJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutWorkspaceOrchestratorRoleProfile(ctx, request.(PutWorkspaceOrchestratorRoleProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutWorkspaceOrchestratorRoleProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutWorkspaceOrchestratorRoleProfileResponseObject); ok {
+		if err := validResponse.VisitPutWorkspaceOrchestratorRoleProfileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

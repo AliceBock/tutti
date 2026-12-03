@@ -6,6 +6,11 @@ import type {
 } from "@tutti-os/client-tuttid-ts";
 import type {
   AgentGUIRuntime,
+  TuttiModeLoopStateSnapshot,
+  TuttiModeOrchestratorAssignment,
+  TuttiModeOrchestratorProfile,
+  TuttiModeOrchestratorRole,
+  TuttiModeOrchestratorSource,
   TuttiModePlanReviewSnapshot,
   TuttiModePlanReviewRuntime,
   TuttiModePlanTaskAssignmentInput,
@@ -28,6 +33,10 @@ export interface DesktopTuttiModePlanReviewRuntimeInput {
     | "getWorkspaceIssueTaskDetail"
     | "updateWorkspaceIssueTask"
     | "cancelTuttiModeExecution"
+    | "getWorkspaceOrchestratorRoleProfile"
+    | "putWorkspaceOrchestratorRoleProfile"
+    | "getTuttiModeLoopState"
+    | "decideTuttiModeLoop"
   >;
   eventStreamClient?: Pick<
     TuttidEventStreamClient,
@@ -138,6 +147,164 @@ function toTaskAssignmentRequest(
       ? { autoAccept: assignment.autoAccept }
       : {})
   }));
+}
+
+const ORCHESTRATOR_ROLE_KEYS: readonly TuttiModeOrchestratorRole[] = [
+  "planner",
+  "executor",
+  "reviewer",
+  "repair_planner",
+  "architecture_advisor"
+];
+
+function toOrchestratorAssignment(
+  assignment:
+    | {
+        agentTargetId?: string | null;
+        model?: string | null;
+        reasoningEffort?: string | null;
+      }
+    | null
+    | undefined
+): TuttiModeOrchestratorAssignment | null {
+  const agentTargetId = assignment?.agentTargetId?.trim() ?? "";
+  if (!agentTargetId) return null;
+  return {
+    agentTargetId,
+    model: assignment?.model?.trim() ?? "",
+    reasoningEffort: assignment?.reasoningEffort?.trim() ?? ""
+  };
+}
+
+function toOrchestratorProfile(
+  profile: import("@tutti-os/client-tuttid-ts").OrchestratorRoleProfile
+): TuttiModeOrchestratorProfile {
+  const roles: Partial<
+    Record<TuttiModeOrchestratorRole, TuttiModeOrchestratorAssignment>
+  > = {};
+  for (const role of ORCHESTRATOR_ROLE_KEYS) {
+    const assignment = toOrchestratorAssignment(profile.roles[role]);
+    if (assignment) {
+      roles[role] = assignment;
+    }
+  }
+  return {
+    executionMode: profile.executionMode,
+    maxLoopRounds: profile.maxLoopRounds,
+    gateMode: profile.gateMode,
+    roles
+  };
+}
+
+function toOrchestratorProfileUpdate(
+  profile: TuttiModeOrchestratorProfile
+): import("@tutti-os/client-tuttid-ts").OrchestratorRoleProfileUpdate {
+  const roles: Record<
+    string,
+    { agentTargetId: string; model?: string; reasoningEffort?: string }
+  > = {};
+  for (const role of ORCHESTRATOR_ROLE_KEYS) {
+    const assignment = profile.roles[role];
+    roles[role] = assignment
+      ? {
+          agentTargetId: assignment.agentTargetId,
+          ...(assignment.model ? { model: assignment.model } : {}),
+          ...(assignment.reasoningEffort
+            ? { reasoningEffort: assignment.reasoningEffort }
+            : {})
+        }
+      : { agentTargetId: "" };
+  }
+  return {
+    executionMode: profile.executionMode,
+    maxLoopRounds: profile.maxLoopRounds,
+    gateMode: profile.gateMode,
+    roles
+  } as import("@tutti-os/client-tuttid-ts").OrchestratorRoleProfileUpdate;
+}
+
+function toLoopStateSnapshot(
+  state: import("@tutti-os/client-tuttid-ts").TuttiModeLoopStateResponse
+): TuttiModeLoopStateSnapshot {
+  return {
+    checkpointId: state.checkpointId,
+    graphRevision: state.graphRevision,
+    currentRound: state.currentRound,
+    maxRounds: state.maxRounds,
+    executionMode: state.executionMode,
+    gateMode: state.gateMode,
+    lastVerdict: state.lastVerdict,
+    pendingGate: state.pendingGate,
+    lastDecision: state.lastDecision
+  };
+}
+
+function createOrchestratorSource(
+  input: DesktopTuttiModePlanReviewRuntimeInput
+): TuttiModeOrchestratorSource {
+  return {
+    async getProfile({ workspaceId }) {
+      return toOrchestratorProfile(
+        await input.tuttidClient.getWorkspaceOrchestratorRoleProfile(workspaceId)
+      );
+    },
+    async putProfile({ workspaceId, profile }) {
+      return toOrchestratorProfile(
+        await input.tuttidClient.putWorkspaceOrchestratorRoleProfile(
+          workspaceId,
+          toOrchestratorProfileUpdate(profile)
+        )
+      );
+    },
+    async getLoopState({ workspaceId, issueId }) {
+      try {
+        return toLoopStateSnapshot(
+          await input.tuttidClient.getTuttiModeLoopState(workspaceId, issueId)
+        );
+      } catch {
+        // A missing execution or loop row is a normal "no gate yet" state.
+        return null;
+      }
+    },
+    async decideLoop({
+      workspaceId,
+      issueId,
+      checkpointId,
+      expectedGraphRevision,
+      decision,
+      requestId,
+      roleTargetOverride
+    }) {
+      const result = await input.tuttidClient.decideTuttiModeLoop(
+        workspaceId,
+        issueId,
+        {
+          checkpointId,
+          expectedGraphRevision,
+          decision,
+          requestId,
+          ...(roleTargetOverride?.agentTargetId
+            ? {
+                roleTargetOverride: {
+                  agentTargetId: roleTargetOverride.agentTargetId,
+                  ...(roleTargetOverride.model
+                    ? { model: roleTargetOverride.model }
+                    : {}),
+                  ...(roleTargetOverride.reasoningEffort
+                    ? { reasoningEffort: roleTargetOverride.reasoningEffort }
+                    : {})
+                }
+              }
+            : {})
+        }
+      );
+      return {
+        dispatchId: result.dispatchId ?? "",
+        dispatchStatus: result.dispatchStatus ?? "",
+        dispatchError: result.dispatchError ?? ""
+      };
+    }
+  };
 }
 
 /**
@@ -268,7 +435,8 @@ export function createDesktopTuttiModePlanReviewRuntime(
     },
 
     assignmentOptions: assignmentOptionsCache.source,
-    planIssues: createPlanIssueSource(input)
+    planIssues: createPlanIssueSource(input),
+    orchestrator: createOrchestratorSource(input)
   };
 }
 

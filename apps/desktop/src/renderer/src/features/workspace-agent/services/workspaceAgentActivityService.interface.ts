@@ -173,6 +173,12 @@ export interface IWorkspaceAgentActivityService {
     agentSessionId: string,
     signal?: AbortSignal
   ): Promise<AgentActivitySession>;
+  resolveHandoffSession(input: {
+    workspaceId: string;
+    sourceAgentSessionId: string;
+    agentTargetId: string;
+    userProjectPath?: string | null;
+  }): Promise<string>;
   getComposerOptions(input: {
     agentSessionId?: string | null;
     agentTargetId: string;

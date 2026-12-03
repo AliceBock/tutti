@@ -855,9 +855,10 @@ test("replay rebases child Session and Turn identities from lineage", async () =
 });
 
 test("resolves the tuttid listener from the daemon run directory", () => {
+  const stateRoot = join(tmpdir(), "replay-state");
   assert.equal(
-    replayListenerInfoPath("/tmp/replay-state"),
-    "/tmp/replay-state/run/tuttid.listener.json"
+    replayListenerInfoPath(stateRoot),
+    join(stateRoot, "run", "tuttid.listener.json")
   );
 });
 
@@ -2431,16 +2432,17 @@ test("resolveAgentSessionScreenshotClip returns null without a session id", asyn
 });
 
 test("record arguments accept an external scenario file", () => {
+  const scenarioFile = resolve(tmpdir(), "cases", "c01", "scenario.mjs");
   const options = parseArgs([
     "--record",
     ".tmp/cassettes/example",
     "--scenario",
     "c01",
     "--scenario-file",
-    "/tmp/cases/c01/scenario.mjs"
+    scenarioFile
   ]);
   assert.equal(options.scenario, "c01");
-  assert.equal(options.scenarioFile, "/tmp/cases/c01/scenario.mjs");
+  assert.equal(options.scenarioFile, scenarioFile);
 });
 
 test("replay arguments accept an optional scenario file for screenshot settle", () => {
@@ -2455,7 +2457,7 @@ test("replay arguments accept an optional scenario file for screenshot settle", 
   ]);
   assert.equal(options.mode, "replay");
   assert.equal(options.scenario, "c01");
-  assert.equal(options.scenarioFile, "/tmp/cases/c01/scenario.mjs");
+  assert.equal(options.scenarioFile, resolve("/tmp/cases/c01/scenario.mjs"));
   assert.equal(options.screenshotCheckpoints, true);
 });
 
@@ -2914,8 +2916,10 @@ test("Replay Workspace seeds each portable project once before blobs", async () 
   );
   assert.deepEqual(calls, [
     "database:workspace-a",
-    "project:/runtime/state/tuttid.db:${REPLAY_CWD}",
-    "project:/runtime/state/tuttid.db:${REPLAY_CWD}/packages/agent",
+    "project:" + join("/runtime/state", "tuttid.db") + ":${REPLAY_CWD}",
+    "project:" +
+      join("/runtime/state", "tuttid.db") +
+      ":${REPLAY_CWD}/packages/agent",
     "blobs"
   ]);
 });
@@ -2936,7 +2940,7 @@ test("Replay registrations carry cassette provider and frozen model metadata", (
       {
         cassetteId: replayCassetteAID,
         rootAgentSessionId: "root-a",
-        cassetteDirectory: "/tmp/cassette-a/provider",
+        cassetteDirectory: join("/tmp/cassette-a", "provider"),
         artifactDirectory: "/tmp/cassette-a",
         workspaceId: "workspace-a",
         providers: ["codex"],

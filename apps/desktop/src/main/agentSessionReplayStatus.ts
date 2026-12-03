@@ -1,4 +1,5 @@
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
   DesktopGetAgentSessionReplayStatusInput,
   DesktopAgentSessionReplayPhase,
@@ -65,7 +66,7 @@ export function createAgentSessionReplayCassetteStatusWriter(
             }),
             { mode: 0o600 }
           );
-          await rename(temporaryPath, surfaceStatusPath);
+          await replaceReplayFile(temporaryPath, surfaceStatusPath);
         } catch (error) {
           await rm(temporaryPath, { force: true }).catch(() => undefined);
           throw error;
@@ -214,7 +215,7 @@ export function createAgentSessionReplayControlWriter(
             }
           })
         );
-        await rename(temporaryPath, controlPath);
+        await replaceReplayFile(temporaryPath, controlPath);
       } catch (error) {
         await rm(temporaryPath, { force: true }).catch(() => undefined);
         throw error;
@@ -223,6 +224,28 @@ export function createAgentSessionReplayControlWriter(
     pending = write.catch(() => undefined);
     return write;
   };
+}
+
+async function replaceReplayFile(
+  temporaryPath: string,
+  destinationPath: string
+) {
+  for (let retries = 0; ; retries += 1) {
+    try {
+      await rename(temporaryPath, destinationPath);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (
+        process.platform !== "win32" ||
+        retries >= 5 ||
+        (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")
+      ) {
+        throw error;
+      }
+      await delay(10 * 2 ** retries);
+    }
+  }
 }
 
 interface ReplayControlDocument {

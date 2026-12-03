@@ -13,7 +13,9 @@ test("pre-commit runs the staged CSS :has() performance policy", () => {
     "utf8"
   );
 
-  assert.ok(hook.split("\n").includes("pnpm check:css-has-performance:staged"));
+  assert.ok(
+    hook.split(/\r?\n/u).includes("pnpm check:css-has-performance:staged")
+  );
 });
 
 test("pre-commit runs the staged runtime image budget policy", () => {
@@ -23,7 +25,7 @@ test("pre-commit runs the staged runtime image budget policy", () => {
   );
 
   assert.ok(
-    hook.split("\n").includes("pnpm check:runtime-image-budgets:staged")
+    hook.split(/\r?\n/u).includes("pnpm check:runtime-image-budgets:staged")
   );
 });
 

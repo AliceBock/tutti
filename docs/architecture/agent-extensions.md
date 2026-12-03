@@ -68,7 +68,10 @@ missing or invalid development directory; reconciliation removes the stale
 Target while preserving its enabled preference when a valid new snapshot is
 registered. Removing the override requires the signed remote source again.
 Production ignores this override and continues to require the signed HTTPS
-release path.
+release path. A configured `localPackageOnly` source has no remote
+release authority and is active only while the development package override is
+present. Disabling that override removes its Target at reconciliation, even
+if a Desktop feature flag for that source is still set.
 
 Development clients may use synthetic or zero application versions while the
 desktop is running from source. Remote extension selection still requires the
@@ -460,7 +463,10 @@ descriptor, so replacing the staging pathname or placing a link at the metadata
 name cannot redirect a write. Windows retains the established package-manager
 staging and activation path for npm, pnpm, and uv runtimes; raw binary runtimes
 remain fail-closed there until an equivalent no-follow activation implementation
-is available.
+is available. On both platforms the installer closes a
+directory handle before removing its staging or scratch directory. An in-place
+uv rollback closes the replacement handle before deleting the failed install
+and restoring the previous version.
 
 For package-manager runtimes, `tuttid` resolves a regular executable inside
 staging. A v2 manifest may instead set `runtime.install.runner` to `binary` and
@@ -704,7 +710,10 @@ true` is a stable integration and is always reconciled; historical
 `enabled: false` remain Early Access integrations that Desktop settings can
 activate through the generic `agent.extension.<key>` feature flag. A preference
 write reconciles only when one of those opt-in sources changes effective
-activation, then the desktop refreshes its Agent Target catalog. The daemon
+activation, then the desktop refreshes its Agent Target catalog. An active
+local-only DeepSeek Harness and Google Antigravity Targets are visible without
+enabling Early Access when their development package overrides are present.
+The daemon
 keeps this source-key driven rather than branching on individual providers.
 
 Disabled Early Access sources do not perform network requests and their system

@@ -81,12 +81,21 @@ func (adapter tuttiModeReviewerAgentAdapter) SendReviewer(
 	computerUse := false
 	title := "Tutti Mode Goal Review"
 	permissionModeID := "read-only"
+	var model, reasoningEffort *string
+	if value := strings.TrimSpace(launch.Model); value != "" {
+		model = &value
+	}
+	if value := strings.TrimSpace(launch.ReasoningEffort); value != "" {
+		reasoningEffort = &value
+	}
 	result, err := adapter.Sessions.CreateWithResult(
 		ctx,
 		strings.TrimSpace(launch.WorkspaceID),
 		agentservice.CreateSessionInput{
-			AgentSessionID: strings.TrimSpace(launch.SessionID),
-			AgentTargetID:  strings.TrimSpace(launch.AgentTargetID),
+			AgentSessionID:  strings.TrimSpace(launch.SessionID),
+			AgentTargetID:   strings.TrimSpace(launch.AgentTargetID),
+			Model:           model,
+			ReasoningEffort: reasoningEffort,
 			InitialContent: []agentservice.PromptContentBlock{{
 				Type: "text", Text: launch.Prompt,
 			}},

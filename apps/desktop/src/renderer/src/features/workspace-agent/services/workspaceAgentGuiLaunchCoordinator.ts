@@ -3,6 +3,7 @@ import type { DesktopAgentGUIProvider } from "../desktopAgentGUINodeState.ts";
 export interface WorkspaceAgentGuiLaunchRequest {
   agentSessionId?: string;
   agentTargetId?: string | null;
+  appendDraftToSession?: boolean;
   autoSubmit?: boolean;
   draftPrompt?: string;
   forceNewInstance?: boolean;

@@ -1528,6 +1528,9 @@ function createWorkspaceAgentActivityService(
     getSessionEngine() {
       throw new Error("not implemented");
     },
+    async resolveHandoffSession() {
+      throw new Error("not implemented");
+    },
     async activateSession(input) {
       calls.push(
         `activateSession:${input.workspaceId}:${input.agentSessionId}:${input.mode}`

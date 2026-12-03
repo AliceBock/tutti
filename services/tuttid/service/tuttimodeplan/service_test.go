@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -187,6 +189,10 @@ func TestServiceProposeRejectsParallelPlanWithoutIsolatedDirectories(t *testing.
 	}
 }
 
+func isolationFixtureDir(name string) string {
+	return filepath.Join(os.TempDir(), "tutti-plan-isolation", name)
+}
+
 func TestValidatePlanExecutionIsolation(t *testing.T) {
 	t.Parallel()
 
@@ -207,8 +213,8 @@ func TestValidatePlanExecutionIsolation(t *testing.T) {
 			document: PlanDocument{
 				Execution: PlanExecution{Mode: "parallel"},
 				Tasks: []PlanTask{
-					task("task-1", "/tmp/worktrees/a"),
-					task("task-2", "/tmp/worktrees/b"),
+					task("task-1", isolationFixtureDir("a")),
+					task("task-2", isolationFixtureDir("b")),
 				},
 			},
 		},
@@ -216,7 +222,7 @@ func TestValidatePlanExecutionIsolation(t *testing.T) {
 			document: PlanDocument{
 				Execution: PlanExecution{Mode: "parallel"},
 				Tasks: []PlanTask{
-					task("task-1", "/tmp/worktrees/a"),
+					task("task-1", isolationFixtureDir("a")),
 					task("task-2", ""),
 				},
 			},
@@ -233,8 +239,8 @@ func TestValidatePlanExecutionIsolation(t *testing.T) {
 			document: PlanDocument{
 				Execution: PlanExecution{Mode: "parallel"},
 				Tasks: []PlanTask{
-					task("task-1", "/tmp/worktrees/a"),
-					task("task-2", "/tmp/worktrees/a/"),
+					task("task-1", isolationFixtureDir("a")),
+					task("task-2", isolationFixtureDir("a")+string(filepath.Separator)),
 				},
 			},
 			wantErr: true,

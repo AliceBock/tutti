@@ -13,6 +13,10 @@ This document defines the repository-managed test discovery and gate policy.
 - `pnpm test:go:prepared`: run the blocking Go workspace test set when builtin app assets are already prepared
 - `pnpm test:go:agent-daemon`: run the blocking agent daemon module as a focused lane
 
+Workspace app packaging tests that verify POSIX executable mode bits run on
+POSIX hosts. Windows also runs the workspace app manifest and release-policy
+tests that do not need those mode bits.
+
 ## Validation Selection
 
 Validation entrypoints are scopes, not a cumulative checklist. For normal

@@ -47,6 +47,11 @@ composer-options call.
 ### 4. Apply hard constraints
 
 - Honor an explicit user model, model plan, or target.
+- Treat the workspace Orchestrator role profile as a hard constraint for the
+  requested delivery stage. When the user configured `planner`, `executor`,
+  `reviewer`, `repair_planner`, or `architecture_advisor`, use that binding's
+  `agentTargetId`, `model`, and `reasoningEffort` for the matching stage unless
+  the user explicitly overrides it for a specific node or round.
 - Require advertised image/tool/context capabilities needed by the task.
 - Use only exact `agentTargetId`, `model`, and `permissionModeId` values returned
   by the current commands.

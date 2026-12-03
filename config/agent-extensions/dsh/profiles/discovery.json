@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "tutti.agent.discovery.v1",
+  "candidates": [
+    {
+      "binaryNames": ["dsh"],
+      "version": {
+        "args": ["--version"],
+        "constraint": ">=0.2.2-rc.5 <0.3.0"
+      },
+      "launchArgs": ["--profile", "acp"],
+      "probe": {
+        "kind": "acp-initialize",
+        "timeoutMs": 20000
+      }
+    }
+  ]
+}

@@ -272,13 +272,34 @@ func (api DaemonAPI) SearchWorkspaceFiles(
 	if request.Params.Within != nil {
 		within = *request.Params.Within
 	}
+	includeChangedFiles := false
+	if request.Params.IncludeChangedFiles != nil {
+		includeChangedFiles = *request.Params.IncludeChangedFiles
+	}
+	query := ""
+	if request.Params.Query != nil {
+		query = string(*request.Params.Query)
+	}
+	if strings.TrimSpace(query) == "" &&
+		len(filters) == 0 && within == "" && !includeChangedFiles {
+		return tuttigenerated.SearchWorkspaceFiles400JSONResponse{
+			InvalidRequestErrorJSONResponse: invalidRequestError(
+				apierrors.MalformedRequest(apierrors.WithDeveloperMessage(
+					"query, filters, within, or includeChangedFiles is required",
+				)),
+			),
+		}, nil
+	}
 	result, err := api.FileService.Search(ctx, workspaceID, workspacefiles.SearchInput{
-		Query:         string(request.Params.Query),
+		Query:         query,
 		Limit:         limit,
 		IncludeKinds:  workspaceapi.DomainSearchKindsFromGenerated(request.Params.IncludeKinds),
 		IncludeHidden: includeHidden,
 		Filters:       filters,
 		Within:        within,
+		// Worktree hints and within-scoping are meaningful even without a
+		// keyword, so an empty `@` can surface dirty and spec files.
+		IncludeChangedPaths: includeChangedFiles,
 	})
 	if err != nil {
 		return writeSearchWorkspaceFilesError(err), nil

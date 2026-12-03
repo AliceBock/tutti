@@ -252,6 +252,8 @@ same result back to the shared cache. Freshness may suppress a speculative
 startup or focus preload, but it must never suppress a user-opened query.
 Closing or replacing the browse aborts its consumer and advances the controller
 request fence, so an older response cannot overwrite a later open.
+An omitted or empty hidden-category list has one stable identity. Composer
+renders that recreate an empty list keep the active query and controller.
 
 ## Search Relevance
 
@@ -261,14 +263,23 @@ re-sort it by node kind or label. Host-only collections such as open Dock files
 may provide the empty-query browse list and presentation metadata, but must not
 be prepended to ranked query results.
 
-The Desktop AgentGUI file provider adds one host-context tier without creating
-a second relevance model: when the composer working directory resolves to a
-registered current project, matching candidates are placed before candidates
-from elsewhere, while the daemon's order is preserved within both tiers. The
-provider also supplies each row's parent path relative to the search root and
-its owning registered-project label. AgentGUI renders that combined context
-after the basename; it does not parse absolute paths, discover projects, or
-infer current-workspace ownership.
+For a keyword query with a registered current project, the Desktop AgentGUI
+file provider searches the project directory alongside the wider file scope.
+This lets project matches surface even when the wider search reaches its
+candidate limit. Project matches appear first, repeated paths appear once,
+and the daemon's relevance order is preserved within each tier. Inside the
+active worktree, modified or untracked files reported by the optional
+`includeChangedFiles` search hint rank first, then plan and spec Markdown
+documents (`docs/specs/**`, `docs/plans/**`, or any `.md` file), while the
+daemon's fuzzy order breaks remaining ties. The `changedPaths` hint comes from
+a bounded `git status` read scoped to the active worktree (`within`), including
+nested worktrees under a non-Git workspace root; a non-repository directory or
+unavailable git degrades to no hints instead of failing the search. An empty
+`@` query still scopes to the session worktree and lists dirty files plus
+plan/spec Markdown, and the active worktree boundary stays the session `cwd`
+rather than widening to a parent registered project. The provider also
+supplies each row's parent path relative to the search root and its owning
+registered-project label. AgentGUI renders that context after the basename.
 
 Picker purpose constrains result kinds before pagination: the reference picker
 searches files only, while the project-directory picker searches folders only.

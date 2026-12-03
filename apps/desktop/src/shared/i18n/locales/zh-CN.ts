@@ -299,6 +299,11 @@ export const zhCN = {
         "Tutti 积分不足，充值积分后可继续使用",
       insufficientCreditsUnknownMessage: "Tutti 积分不足，请查看积分方案后继续"
     },
+    agentHandoff: {
+      opening: "正在打开配对会话…",
+      ready: "交接草稿已就绪",
+      failed: "无法打开配对会话"
+    },
     agentEnv: {
       configTitle: "{{provider}} 环境",
       wizardDescription:

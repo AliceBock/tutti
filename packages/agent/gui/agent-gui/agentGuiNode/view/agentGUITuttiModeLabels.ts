@@ -23,6 +23,7 @@ type AgentGUITuttiModeLabels = Pick<
   | "tuttiModePlanIssueCreateFailed"
   | "tuttiModePlanIssueAcceptPrompt"
   | "tuttiModePlanIssuePanel"
+  | "tuttiModeOrchestratorPanel"
   | "tuttiModePlanIssueReworkPrompt"
   | "tuttiModePlanLoadFailed"
   | "tuttiModePlanPanel"
@@ -173,6 +174,87 @@ export function agentGUITuttiModeLabels(
       ),
       statusFailed: t("agentHost.agentGui.tuttiModePlan.issueStatusFailed"),
       statusCanceled: t("agentHost.agentGui.tuttiModePlan.issueStatusCanceled")
+    },
+    tuttiModeOrchestratorPanel: {
+      title: t("agentHost.agentGui.tuttiModePlan.orchestratorTitle"),
+      description: t("agentHost.agentGui.tuttiModePlan.orchestratorDescription"),
+      roleLabel: {
+        planner: t("agentHost.agentGui.tuttiModePlan.orchestratorRolePlanner"),
+        executor: t("agentHost.agentGui.tuttiModePlan.orchestratorRoleExecutor"),
+        reviewer: t("agentHost.agentGui.tuttiModePlan.orchestratorRoleReviewer"),
+        repair_planner: t(
+          "agentHost.agentGui.tuttiModePlan.orchestratorRoleRepairPlanner"
+        ),
+        architecture_advisor: t(
+          "agentHost.agentGui.tuttiModePlan.orchestratorRoleArchitectureAdvisor"
+        )
+      },
+      agent: t("agentHost.agentGui.tuttiModePlan.orchestratorAgent"),
+      model: t("agentHost.agentGui.tuttiModePlan.orchestratorModel"),
+      reasoningEffort: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorReasoningEffort"
+      ),
+      inherit: t("agentHost.agentGui.tuttiModePlan.orchestratorInherit"),
+      noAgents: t("agentHost.agentGui.tuttiModePlan.orchestratorNoAgents"),
+      executionMode: t("agentHost.agentGui.tuttiModePlan.orchestratorExecutionMode"),
+      executionModeSingle: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorExecutionSingle"
+      ),
+      executionModeMulti: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorExecutionMulti"
+      ),
+      maxLoopRounds: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorMaxLoopRounds"
+      ),
+      gateMode: t("agentHost.agentGui.tuttiModePlan.orchestratorGateMode"),
+      gateModeConfirm: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorGateConfirm"
+      ),
+      gateModeAuto: t("agentHost.agentGui.tuttiModePlan.orchestratorGateAuto"),
+      save: t("agentHost.agentGui.tuttiModePlan.orchestratorSave"),
+      saving: t("agentHost.agentGui.tuttiModePlan.orchestratorSaving"),
+      saved: t("agentHost.agentGui.tuttiModePlan.orchestratorSaved"),
+      invalidRounds: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorInvalidRounds"
+      ),
+      saveFailed: t("agentHost.agentGui.tuttiModePlan.orchestratorSaveFailed"),
+      loopTitle: t("agentHost.agentGui.tuttiModePlan.orchestratorLoopTitle"),
+      loopRound: (current, max) =>
+        t("agentHost.agentGui.tuttiModePlan.orchestratorLoopRound", {
+          current,
+          max
+        }),
+      loopNoGate: t("agentHost.agentGui.tuttiModePlan.orchestratorLoopNoGate"),
+      loopGateReview: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorLoopGateReview"
+      ),
+      loopGateCap: t("agentHost.agentGui.tuttiModePlan.orchestratorLoopGateCap"),
+      decideDirect: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDecideDirect"
+      ),
+      decideArchitecture: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDecideArchitecture"
+      ),
+      decideStop: t("agentHost.agentGui.tuttiModePlan.orchestratorDecideStop"),
+      deciding: t("agentHost.agentGui.tuttiModePlan.orchestratorDeciding"),
+      dispatchDispatched: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDispatchDispatched"
+      ),
+      dispatchSkipped: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDispatchSkipped"
+      ),
+      dispatchFailed: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDispatchFailed"
+      ),
+      overrideLabel: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorOverrideLabel"
+      ),
+      loopDecisionFailed: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorDecisionFailed"
+      ),
+      loopUnavailable: t(
+        "agentHost.agentGui.tuttiModePlan.orchestratorLoopUnavailable"
+      )
     },
     tuttiModePlanIssueAcceptPrompt: (reference) =>
       t("agentHost.agentGui.tuttiModePlan.issueAcceptPrompt", { reference }),

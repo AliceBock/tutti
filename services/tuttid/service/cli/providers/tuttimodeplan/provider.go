@@ -59,6 +59,14 @@ type IssueArchives interface {
 	) (executionbiz.ArchiveOperation, error)
 }
 
+// LoopDecisions records the typed review-to-repair gate decision.
+type LoopDecisions interface {
+	DecideLoop(
+		context.Context,
+		tuttimodeexecutionservice.LoopDecisionInput,
+	) (tuttimodeexecutionservice.LoopDecisionResult, error)
+}
+
 type IssueMutations interface {
 	MutateTuttiModeIssue(
 		context.Context,
@@ -110,8 +118,10 @@ type Provider struct {
 	acknowledgements IssueAcknowledgements
 	completions      IssueCompletions
 	archives         IssueArchives
+	loopDecisions    LoopDecisions
 	resumes          IssueResumes
 	activations      TuttiModeActivations
+	loopStates       IssueLoopStates
 }
 
 // WithTuttiModeActivations wires the Tutti Mode activation reader used to gate
@@ -119,6 +129,25 @@ type Provider struct {
 // setter so existing constructors and their many call sites stay unchanged.
 func (p Provider) WithTuttiModeActivations(activations TuttiModeActivations) Provider {
 	p.activations = activations
+	return p
+}
+
+// IssueLoopStates reads the durable review-to-repair projection for one Issue.
+type IssueLoopStates interface {
+	GetLoopState(
+		context.Context, string, string,
+	) (executionbiz.LoopState, bool, error)
+}
+
+// WithLoopStates wires the loop projection into the execution snapshot.
+func (p Provider) WithLoopStates(loopStates IssueLoopStates) Provider {
+	p.loopStates = loopStates
+	return p
+}
+
+// WithLoopDecisions wires the durable review-to-repair gate.
+func (p Provider) WithLoopDecisions(loopDecisions LoopDecisions) Provider {
+	p.loopDecisions = loopDecisions
 	return p
 }
 
@@ -208,6 +237,9 @@ func (p Provider) Commands() []cliservice.Command {
 		p.newIssueAcknowledgeCommand(),
 		p.newIssueCompleteCommand(),
 		p.newIssueStopCommand(),
+	}
+	if p.loopDecisions != nil {
+		commands = append(commands, p.newIssueLoopDecisionCommand())
 	}
 	if p.issueDetails != nil && p.executionReads != nil {
 		commands = append(commands, p.newIssueGetCommand())

@@ -244,3 +244,22 @@ compensation, a prepared Run with no canonical Turn, and workflow recovery
 fenced before inbox drain. Keep the generic Issue ownership guard intact;
 source Stop is a Tutti execution lifecycle operation, not a generic Issue
 mutation.
+
+## Windows conformance rejects every schedule with `/tmp` task directories
+
+Symptom: on Windows, `tuttimodeexecution` conformance suites (Goal Review,
+Wake, Archive, and one settlement scenario) fail with
+`Schedule() error = tutti mode schedule was rejected`, while the same suites
+pass on macOS and Linux.
+
+Quick checks: the fixtures use POSIX task execution directories such as
+`/tmp/tutti-contract-task-a`. On Windows `filepath.IsAbs("/tmp/...")` is false,
+so `validateTuttiModeScheduleIsolation` cannot treat two distinct fixture
+directories as isolated and rejects the schedule.
+
+Fix: keep test fixture paths platform-absolute. The conformance driver
+normalizes a non-absolute fixture execution directory under the platform temp
+directory before AcceptPlan and before a graph mutation; direct service tests
+use a `filepath.Join(os.TempDir(), ...)` helper for parallel execution
+directories. Product validation is unchanged; do not normalize real task
+directories outside the test seam or weaken the isolation guard.

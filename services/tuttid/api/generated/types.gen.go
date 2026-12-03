@@ -3172,6 +3172,78 @@ func (e ModelPolicyReviewRuleTrigger) Valid() bool {
 	}
 }
 
+// Defines values for OrchestratorRoleProfileExecutionMode.
+const (
+	OrchestratorRoleProfileExecutionModeMultiAgent  OrchestratorRoleProfileExecutionMode = "multi_agent"
+	OrchestratorRoleProfileExecutionModeSingleAgent OrchestratorRoleProfileExecutionMode = "single_agent"
+)
+
+// Valid indicates whether the value is a known member of the OrchestratorRoleProfileExecutionMode enum.
+func (e OrchestratorRoleProfileExecutionMode) Valid() bool {
+	switch e {
+	case OrchestratorRoleProfileExecutionModeMultiAgent:
+		return true
+	case OrchestratorRoleProfileExecutionModeSingleAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrchestratorRoleProfileGateMode.
+const (
+	OrchestratorRoleProfileGateModeAutoUntilDecisionOrCap OrchestratorRoleProfileGateMode = "auto_until_decision_or_cap"
+	OrchestratorRoleProfileGateModeConfirmEachTransition  OrchestratorRoleProfileGateMode = "confirm_each_transition"
+)
+
+// Valid indicates whether the value is a known member of the OrchestratorRoleProfileGateMode enum.
+func (e OrchestratorRoleProfileGateMode) Valid() bool {
+	switch e {
+	case OrchestratorRoleProfileGateModeAutoUntilDecisionOrCap:
+		return true
+	case OrchestratorRoleProfileGateModeConfirmEachTransition:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrchestratorRoleProfileUpdateExecutionMode.
+const (
+	OrchestratorRoleProfileUpdateExecutionModeMultiAgent  OrchestratorRoleProfileUpdateExecutionMode = "multi_agent"
+	OrchestratorRoleProfileUpdateExecutionModeSingleAgent OrchestratorRoleProfileUpdateExecutionMode = "single_agent"
+)
+
+// Valid indicates whether the value is a known member of the OrchestratorRoleProfileUpdateExecutionMode enum.
+func (e OrchestratorRoleProfileUpdateExecutionMode) Valid() bool {
+	switch e {
+	case OrchestratorRoleProfileUpdateExecutionModeMultiAgent:
+		return true
+	case OrchestratorRoleProfileUpdateExecutionModeSingleAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrchestratorRoleProfileUpdateGateMode.
+const (
+	OrchestratorRoleProfileUpdateGateModeAutoUntilDecisionOrCap OrchestratorRoleProfileUpdateGateMode = "auto_until_decision_or_cap"
+	OrchestratorRoleProfileUpdateGateModeConfirmEachTransition  OrchestratorRoleProfileUpdateGateMode = "confirm_each_transition"
+)
+
+// Valid indicates whether the value is a known member of the OrchestratorRoleProfileUpdateGateMode enum.
+func (e OrchestratorRoleProfileUpdateGateMode) Valid() bool {
+	switch e {
+	case OrchestratorRoleProfileUpdateGateModeAutoUntilDecisionOrCap:
+		return true
+	case OrchestratorRoleProfileUpdateGateModeConfirmEachTransition:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionModeSemantic.
 const (
 	PermissionModeSemanticAcceptEdits    PermissionModeSemantic = "accept-edits"
@@ -3334,6 +3406,183 @@ func (e TuttiModeArchiveOperationStatus) Valid() bool {
 	case TuttiModeArchiveOperationStatusFailed:
 		return true
 	case TuttiModeArchiveOperationStatusRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopDecisionRequestDecision.
+const (
+	TuttiModeLoopDecisionRequestDecisionArchitectureThenRepair TuttiModeLoopDecisionRequestDecision = "architecture_then_repair"
+	TuttiModeLoopDecisionRequestDecisionDirectRepair           TuttiModeLoopDecisionRequestDecision = "direct_repair"
+	TuttiModeLoopDecisionRequestDecisionStopForManual          TuttiModeLoopDecisionRequestDecision = "stop_for_manual"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopDecisionRequestDecision enum.
+func (e TuttiModeLoopDecisionRequestDecision) Valid() bool {
+	switch e {
+	case TuttiModeLoopDecisionRequestDecisionArchitectureThenRepair:
+		return true
+	case TuttiModeLoopDecisionRequestDecisionDirectRepair:
+		return true
+	case TuttiModeLoopDecisionRequestDecisionStopForManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopDecisionResponseDecision.
+const (
+	TuttiModeLoopDecisionResponseDecisionArchitectureThenRepair TuttiModeLoopDecisionResponseDecision = "architecture_then_repair"
+	TuttiModeLoopDecisionResponseDecisionDirectRepair           TuttiModeLoopDecisionResponseDecision = "direct_repair"
+	TuttiModeLoopDecisionResponseDecisionStopForManual          TuttiModeLoopDecisionResponseDecision = "stop_for_manual"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopDecisionResponseDecision enum.
+func (e TuttiModeLoopDecisionResponseDecision) Valid() bool {
+	switch e {
+	case TuttiModeLoopDecisionResponseDecisionArchitectureThenRepair:
+		return true
+	case TuttiModeLoopDecisionResponseDecisionDirectRepair:
+		return true
+	case TuttiModeLoopDecisionResponseDecisionStopForManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopDecisionResponseDispatchStatus.
+const (
+	TuttiModeLoopDecisionResponseDispatchStatusDisabled      TuttiModeLoopDecisionResponseDispatchStatus = "disabled"
+	TuttiModeLoopDecisionResponseDispatchStatusDispatched    TuttiModeLoopDecisionResponseDispatchStatus = "dispatched"
+	TuttiModeLoopDecisionResponseDispatchStatusFailed        TuttiModeLoopDecisionResponseDispatchStatus = "failed"
+	TuttiModeLoopDecisionResponseDispatchStatusNone          TuttiModeLoopDecisionResponseDispatchStatus = "none"
+	TuttiModeLoopDecisionResponseDispatchStatusReplay        TuttiModeLoopDecisionResponseDispatchStatus = "replay"
+	TuttiModeLoopDecisionResponseDispatchStatusSkippedNoRole TuttiModeLoopDecisionResponseDispatchStatus = "skipped_no_role"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopDecisionResponseDispatchStatus enum.
+func (e TuttiModeLoopDecisionResponseDispatchStatus) Valid() bool {
+	switch e {
+	case TuttiModeLoopDecisionResponseDispatchStatusDisabled:
+		return true
+	case TuttiModeLoopDecisionResponseDispatchStatusDispatched:
+		return true
+	case TuttiModeLoopDecisionResponseDispatchStatusFailed:
+		return true
+	case TuttiModeLoopDecisionResponseDispatchStatusNone:
+		return true
+	case TuttiModeLoopDecisionResponseDispatchStatusReplay:
+		return true
+	case TuttiModeLoopDecisionResponseDispatchStatusSkippedNoRole:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopStateResponseExecutionMode.
+const (
+	MultiAgent  TuttiModeLoopStateResponseExecutionMode = "multi_agent"
+	SingleAgent TuttiModeLoopStateResponseExecutionMode = "single_agent"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopStateResponseExecutionMode enum.
+func (e TuttiModeLoopStateResponseExecutionMode) Valid() bool {
+	switch e {
+	case MultiAgent:
+		return true
+	case SingleAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopStateResponseGateMode.
+const (
+	AutoUntilDecisionOrCap TuttiModeLoopStateResponseGateMode = "auto_until_decision_or_cap"
+	ConfirmEachTransition  TuttiModeLoopStateResponseGateMode = "confirm_each_transition"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopStateResponseGateMode enum.
+func (e TuttiModeLoopStateResponseGateMode) Valid() bool {
+	switch e {
+	case AutoUntilDecisionOrCap:
+		return true
+	case ConfirmEachTransition:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopStateResponseLastDecision.
+const (
+	TuttiModeLoopStateResponseLastDecisionArchitectureThenRepair TuttiModeLoopStateResponseLastDecision = "architecture_then_repair"
+	TuttiModeLoopStateResponseLastDecisionDirectRepair           TuttiModeLoopStateResponseLastDecision = "direct_repair"
+	TuttiModeLoopStateResponseLastDecisionEmpty                  TuttiModeLoopStateResponseLastDecision = ""
+	TuttiModeLoopStateResponseLastDecisionStopForManual          TuttiModeLoopStateResponseLastDecision = "stop_for_manual"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopStateResponseLastDecision enum.
+func (e TuttiModeLoopStateResponseLastDecision) Valid() bool {
+	switch e {
+	case TuttiModeLoopStateResponseLastDecisionArchitectureThenRepair:
+		return true
+	case TuttiModeLoopStateResponseLastDecisionDirectRepair:
+		return true
+	case TuttiModeLoopStateResponseLastDecisionEmpty:
+		return true
+	case TuttiModeLoopStateResponseLastDecisionStopForManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopStateResponseLastVerdict.
+const (
+	TuttiModeLoopStateResponseLastVerdictEmpty            TuttiModeLoopStateResponseLastVerdict = ""
+	TuttiModeLoopStateResponseLastVerdictGoalSatisfied    TuttiModeLoopStateResponseLastVerdict = "goal_satisfied"
+	TuttiModeLoopStateResponseLastVerdictInconclusive     TuttiModeLoopStateResponseLastVerdict = "inconclusive"
+	TuttiModeLoopStateResponseLastVerdictMoreWorkRequired TuttiModeLoopStateResponseLastVerdict = "more_work_required"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopStateResponseLastVerdict enum.
+func (e TuttiModeLoopStateResponseLastVerdict) Valid() bool {
+	switch e {
+	case TuttiModeLoopStateResponseLastVerdictEmpty:
+		return true
+	case TuttiModeLoopStateResponseLastVerdictGoalSatisfied:
+		return true
+	case TuttiModeLoopStateResponseLastVerdictInconclusive:
+		return true
+	case TuttiModeLoopStateResponseLastVerdictMoreWorkRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TuttiModeLoopStateResponsePendingGate.
+const (
+	CapReached    TuttiModeLoopStateResponsePendingGate = "cap_reached"
+	Empty         TuttiModeLoopStateResponsePendingGate = ""
+	ReviewVerdict TuttiModeLoopStateResponsePendingGate = "review_verdict"
+)
+
+// Valid indicates whether the value is a known member of the TuttiModeLoopStateResponsePendingGate enum.
+func (e TuttiModeLoopStateResponsePendingGate) Valid() bool {
+	switch e {
+	case CapReached:
+		return true
+	case Empty:
+		return true
+	case ReviewVerdict:
 		return true
 	default:
 		return false
@@ -4722,19 +4971,19 @@ func (e WorkspaceGitPatchErrorCode) Valid() bool {
 
 // Defines values for WorkspaceGitPatchStatus.
 const (
-	WorkspaceGitPatchStatusError          WorkspaceGitPatchStatus = "error"
-	WorkspaceGitPatchStatusPartialSuccess WorkspaceGitPatchStatus = "partial-success"
-	WorkspaceGitPatchStatusSuccess        WorkspaceGitPatchStatus = "success"
+	Error          WorkspaceGitPatchStatus = "error"
+	PartialSuccess WorkspaceGitPatchStatus = "partial-success"
+	Success        WorkspaceGitPatchStatus = "success"
 )
 
 // Valid indicates whether the value is a known member of the WorkspaceGitPatchStatus enum.
 func (e WorkspaceGitPatchStatus) Valid() bool {
 	switch e {
-	case WorkspaceGitPatchStatusError:
+	case Error:
 		return true
-	case WorkspaceGitPatchStatusPartialSuccess:
+	case PartialSuccess:
 		return true
-	case WorkspaceGitPatchStatusSuccess:
+	case Success:
 		return true
 	default:
 		return false
@@ -8521,6 +8770,56 @@ type OpenWorkspaceAgentSideConversationRequest struct {
 	SideAgentSessionId string `json:"sideAgentSessionId"`
 }
 
+// OrchestratorRoleAssignment defines model for OrchestratorRoleAssignment.
+type OrchestratorRoleAssignment struct {
+	// AgentTargetId Registered Agent target ID. An empty value leaves the role unassigned and inherits the execution default.
+	AgentTargetId *string `json:"agentTargetId,omitempty"`
+
+	// Model Optional model override passed to the Agent target.
+	Model *string `json:"model,omitempty"`
+
+	// ReasoningEffort Optional reasoning effort passed to the Agent target.
+	ReasoningEffort *string `json:"reasoningEffort,omitempty"`
+}
+
+// OrchestratorRoleBindings defines model for OrchestratorRoleBindings.
+type OrchestratorRoleBindings struct {
+	ArchitectureAdvisor *OrchestratorRoleAssignment `json:"architecture_advisor,omitempty"`
+	Executor            *OrchestratorRoleAssignment `json:"executor,omitempty"`
+	Planner             *OrchestratorRoleAssignment `json:"planner,omitempty"`
+	RepairPlanner       *OrchestratorRoleAssignment `json:"repair_planner,omitempty"`
+	Reviewer            *OrchestratorRoleAssignment `json:"reviewer,omitempty"`
+}
+
+// OrchestratorRoleProfile defines model for OrchestratorRoleProfile.
+type OrchestratorRoleProfile struct {
+	ExecutionMode OrchestratorRoleProfileExecutionMode `json:"executionMode"`
+	GateMode      OrchestratorRoleProfileGateMode      `json:"gateMode"`
+	MaxLoopRounds int                                  `json:"maxLoopRounds"`
+	Roles         OrchestratorRoleBindings             `json:"roles"`
+	WorkspaceId   string                               `json:"workspaceId"`
+}
+
+// OrchestratorRoleProfileExecutionMode defines model for OrchestratorRoleProfile.ExecutionMode.
+type OrchestratorRoleProfileExecutionMode string
+
+// OrchestratorRoleProfileGateMode defines model for OrchestratorRoleProfile.GateMode.
+type OrchestratorRoleProfileGateMode string
+
+// OrchestratorRoleProfileUpdate defines model for OrchestratorRoleProfileUpdate.
+type OrchestratorRoleProfileUpdate struct {
+	ExecutionMode OrchestratorRoleProfileUpdateExecutionMode `json:"executionMode"`
+	GateMode      OrchestratorRoleProfileUpdateGateMode      `json:"gateMode"`
+	MaxLoopRounds int                                        `json:"maxLoopRounds"`
+	Roles         *OrchestratorRoleBindings                  `json:"roles,omitempty"`
+}
+
+// OrchestratorRoleProfileUpdateExecutionMode defines model for OrchestratorRoleProfileUpdate.ExecutionMode.
+type OrchestratorRoleProfileUpdateExecutionMode string
+
+// OrchestratorRoleProfileUpdateGateMode defines model for OrchestratorRoleProfileUpdate.GateMode.
+type OrchestratorRoleProfileUpdateGateMode string
+
 // PermissionConfig defines model for PermissionConfig.
 type PermissionConfig struct {
 	Configurable bool                   `json:"configurable"`
@@ -8972,6 +9271,64 @@ type TuttiModeArchiveOperation struct {
 
 // TuttiModeArchiveOperationStatus defines model for TuttiModeArchiveOperation.Status.
 type TuttiModeArchiveOperationStatus string
+
+// TuttiModeLoopDecisionRequest defines model for TuttiModeLoopDecisionRequest.
+type TuttiModeLoopDecisionRequest struct {
+	CheckpointId          string                               `json:"checkpointId"`
+	Decision              TuttiModeLoopDecisionRequestDecision `json:"decision"`
+	ExpectedGraphRevision int64                                `json:"expectedGraphRevision"`
+	RequestId             string                               `json:"requestId"`
+	RoleTargetOverride    *OrchestratorRoleAssignment          `json:"roleTargetOverride,omitempty"`
+}
+
+// TuttiModeLoopDecisionRequestDecision defines model for TuttiModeLoopDecisionRequest.Decision.
+type TuttiModeLoopDecisionRequestDecision string
+
+// TuttiModeLoopDecisionResponse defines model for TuttiModeLoopDecisionResponse.
+type TuttiModeLoopDecisionResponse struct {
+	Decision       TuttiModeLoopDecisionResponseDecision        `json:"decision"`
+	DispatchError  *string                                      `json:"dispatchError,omitempty"`
+	DispatchId     *string                                      `json:"dispatchId,omitempty"`
+	DispatchStatus *TuttiModeLoopDecisionResponseDispatchStatus `json:"dispatchStatus,omitempty"`
+	ExecutionId    string                                       `json:"executionId"`
+	Round          int                                          `json:"round"`
+}
+
+// TuttiModeLoopDecisionResponseDecision defines model for TuttiModeLoopDecisionResponse.Decision.
+type TuttiModeLoopDecisionResponseDecision string
+
+// TuttiModeLoopDecisionResponseDispatchStatus defines model for TuttiModeLoopDecisionResponse.DispatchStatus.
+type TuttiModeLoopDecisionResponseDispatchStatus string
+
+// TuttiModeLoopStateResponse defines model for TuttiModeLoopStateResponse.
+type TuttiModeLoopStateResponse struct {
+	CheckpointId  string                                  `json:"checkpointId"`
+	CurrentRound  int                                     `json:"currentRound"`
+	ExecutionMode TuttiModeLoopStateResponseExecutionMode `json:"executionMode"`
+	GateMode      TuttiModeLoopStateResponseGateMode      `json:"gateMode"`
+	GraphRevision int64                                   `json:"graphRevision"`
+	IssueId       string                                  `json:"issueId"`
+	LastDecision  TuttiModeLoopStateResponseLastDecision  `json:"lastDecision"`
+	LastVerdict   TuttiModeLoopStateResponseLastVerdict   `json:"lastVerdict"`
+	MaxRounds     int                                     `json:"maxRounds"`
+	PendingGate   TuttiModeLoopStateResponsePendingGate   `json:"pendingGate"`
+	WorkspaceId   string                                  `json:"workspaceId"`
+}
+
+// TuttiModeLoopStateResponseExecutionMode defines model for TuttiModeLoopStateResponse.ExecutionMode.
+type TuttiModeLoopStateResponseExecutionMode string
+
+// TuttiModeLoopStateResponseGateMode defines model for TuttiModeLoopStateResponse.GateMode.
+type TuttiModeLoopStateResponseGateMode string
+
+// TuttiModeLoopStateResponseLastDecision defines model for TuttiModeLoopStateResponse.LastDecision.
+type TuttiModeLoopStateResponseLastDecision string
+
+// TuttiModeLoopStateResponseLastVerdict defines model for TuttiModeLoopStateResponse.LastVerdict.
+type TuttiModeLoopStateResponseLastVerdict string
+
+// TuttiModeLoopStateResponsePendingGate defines model for TuttiModeLoopStateResponse.PendingGate.
+type TuttiModeLoopStateResponsePendingGate string
 
 // TuttiModePlanBudget defines model for TuttiModePlanBudget.
 type TuttiModePlanBudget struct {
@@ -10412,9 +10769,11 @@ type WorkspaceFileSearchMatchTarget string
 
 // WorkspaceFileSearchResponse defines model for WorkspaceFileSearchResponse.
 type WorkspaceFileSearchResponse struct {
-	Entries     []WorkspaceFileSearchEntry `json:"entries"`
-	Root        string                     `json:"root"`
-	WorkspaceId string                     `json:"workspaceId"`
+	// ChangedPaths Tracked modifications and untracked files relative to the logical root. Present only when includeChangedFiles was requested.
+	ChangedPaths *[]string                  `json:"changedPaths,omitempty"`
+	Entries      []WorkspaceFileSearchEntry `json:"entries"`
+	Root         string                     `json:"root"`
+	WorkspaceId  string                     `json:"workspaceId"`
 }
 
 // WorkspaceFileTreeDirectory defines model for WorkspaceFileTreeDirectory.
@@ -10875,6 +11234,9 @@ type WorkspaceFileRecentLimit = int
 // WorkspaceFileSearchFilters defines model for WorkspaceFileSearchFilters.
 type WorkspaceFileSearchFilters = []string
 
+// WorkspaceFileSearchIncludeChangedFiles defines model for WorkspaceFileSearchIncludeChangedFiles.
+type WorkspaceFileSearchIncludeChangedFiles = bool
+
 // WorkspaceFileSearchKinds defines model for WorkspaceFileSearchKinds.
 type WorkspaceFileSearchKinds = []WorkspaceFileFilterKind
 
@@ -11138,6 +11500,11 @@ type GoalControlWorkspaceAgentSessionParams struct {
 // GoalControlWorkspaceAgentSessionParamsXTuttiAgentCommandOrigin defines parameters for GoalControlWorkspaceAgentSession.
 type GoalControlWorkspaceAgentSessionParamsXTuttiAgentCommandOrigin string
 
+// ReserveAgentSessionHandoffJSONBody defines parameters for ReserveAgentSessionHandoff.
+type ReserveAgentSessionHandoffJSONBody struct {
+	AgentTargetId string `json:"agentTargetId"`
+}
+
 // SendWorkspaceAgentSessionInputParams defines parameters for SendWorkspaceAgentSessionInput.
 type SendWorkspaceAgentSessionInputParams struct {
 	// XTuttiAgentCommandOrigin Typed caller provenance for Agent command recording. Renderer Engine commands use renderer-engine; absent provenance identifies direct API and CLI commands.
@@ -11252,12 +11619,16 @@ type ListWorkspaceRecentFilesParams struct {
 
 // SearchWorkspaceFilesParams defines parameters for SearchWorkspaceFiles.
 type SearchWorkspaceFilesParams struct {
-	Query WorkspaceFileSearchQuery `form:"query" json:"query"`
+	// Query 关键词。可为空,但空查询必须同时提供 within 或 includeChangedFiles, 用于 `@` 面板展示当前 worktree 的改动与规格文件。
+	Query *WorkspaceFileSearchQuery `form:"query,omitempty" json:"query,omitempty"`
 
 	// Within 可选:把搜索限定在工作区根下的某子路径(对应左栏选中的「位置」,如 文稿/下载/桌面)。相对工作区根的逻辑路径;缺省/空 = 跨整根搜索。
-	Within       *WorkspaceFileSearchWithin `form:"within,omitempty" json:"within,omitempty"`
-	Limit        *WorkspaceFileSearchLimit  `form:"limit,omitempty" json:"limit,omitempty"`
-	IncludeKinds *WorkspaceFileSearchKinds  `form:"includeKinds,omitempty" json:"includeKinds,omitempty"`
+	Within *WorkspaceFileSearchWithin `form:"within,omitempty" json:"within,omitempty"`
+
+	// IncludeChangedFiles When true, also return the root's tracked modifications and untracked files as changedPaths. A non-repository directory or unavailable git returns an empty list instead of failing the search.
+	IncludeChangedFiles *WorkspaceFileSearchIncludeChangedFiles `form:"includeChangedFiles,omitempty" json:"includeChangedFiles,omitempty"`
+	Limit               *WorkspaceFileSearchLimit               `form:"limit,omitempty" json:"limit,omitempty"`
+	IncludeKinds        *WorkspaceFileSearchKinds               `form:"includeKinds,omitempty" json:"includeKinds,omitempty"`
 
 	// Filters 已选「文件类型筛选分类」id(全局统一口径:image/video/document/ webpage/other)。筛选与搜索是同一能力:query 可空、filters 非空时即按类型 list-all。空/缺省 = 不按类型过滤。
 	Filters       *WorkspaceFileSearchFilters `form:"filters,omitempty" json:"filters,omitempty"`
@@ -11451,6 +11822,9 @@ type ForkWorkspaceAgentSessionJSONRequestBody = ForkWorkspaceAgentSessionRequest
 // GoalControlWorkspaceAgentSessionJSONRequestBody defines body for GoalControlWorkspaceAgentSession for application/json ContentType.
 type GoalControlWorkspaceAgentSessionJSONRequestBody = WorkspaceAgentSessionGoalControlRequest
 
+// ReserveAgentSessionHandoffJSONRequestBody defines body for ReserveAgentSessionHandoff for application/json ContentType.
+type ReserveAgentSessionHandoffJSONRequestBody ReserveAgentSessionHandoffJSONBody
+
 // SendWorkspaceAgentSessionInputJSONRequestBody defines body for SendWorkspaceAgentSessionInput for application/json ContentType.
 type SendWorkspaceAgentSessionInputJSONRequestBody = SendWorkspaceAgentSessionInputRequest
 
@@ -11637,6 +12011,9 @@ type CreateWorkspaceIssueTaskRunJSONRequestBody = CreateIssueManagerRunRequest
 // CompleteWorkspaceIssueTaskRunJSONRequestBody defines body for CompleteWorkspaceIssueTaskRun for application/json ContentType.
 type CompleteWorkspaceIssueTaskRunJSONRequestBody = CompleteIssueManagerRunRequest
 
+// DecideTuttiModeLoopJSONRequestBody defines body for DecideTuttiModeLoop for application/json ContentType.
+type DecideTuttiModeLoopJSONRequestBody = TuttiModeLoopDecisionRequest
+
 // SwitchTuttiModeGoalReviewToSelfJSONRequestBody defines body for SwitchTuttiModeGoalReviewToSelf for application/json ContentType.
 type SwitchTuttiModeGoalReviewToSelfJSONRequestBody = SwitchTuttiModeGoalReviewToSelfRequest
 
@@ -11660,6 +12037,9 @@ type CreateModelPolicyJSONRequestBody = PutModelPolicyRequest
 
 // UpdateModelPolicyJSONRequestBody defines body for UpdateModelPolicy for application/json ContentType.
 type UpdateModelPolicyJSONRequestBody = PutModelPolicyRequest
+
+// PutWorkspaceOrchestratorRoleProfileJSONRequestBody defines body for PutWorkspaceOrchestratorRoleProfile for application/json ContentType.
+type PutWorkspaceOrchestratorRoleProfileJSONRequestBody = OrchestratorRoleProfileUpdate
 
 // CreateWorkspaceTerminalJSONRequestBody defines body for CreateWorkspaceTerminal for application/json ContentType.
 type CreateWorkspaceTerminalJSONRequestBody = CreateWorkspaceTerminalRequest

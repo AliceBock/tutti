@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,8 @@ const scriptPath = resolve(
   "check-agent-activity-runtime-boundaries.mjs"
 );
 
-test("allows an unrelated external-store subscription beside a session engine read", async () => {
-  const workspaceRoot = await createFixtureWorkspace({
+test("allows an unrelated external-store subscription beside a session engine read", async (t) => {
+  const workspaceRoot = await createFixtureWorkspace(t, {
     "apps/desktop/src/renderer/src/features/workspace-workbench/AgentSurface.tsx": `
       import { useSyncExternalStore } from "react";
 
@@ -34,8 +34,8 @@ test("allows an unrelated external-store subscription beside a session engine re
   assert.match(result.stdout, /agent gui runtime boundary check passed/i);
 });
 
-test("rejects a direct session-engine external-store subscription", async () => {
-  const workspaceRoot = await createFixtureWorkspace({
+test("rejects a direct session-engine external-store subscription", async (t) => {
+  const workspaceRoot = await createFixtureWorkspace(t, {
     "apps/desktop/src/renderer/src/features/workspace-workbench/AgentSurface.tsx": `
       import { useSyncExternalStore } from "react";
 
@@ -60,8 +60,8 @@ test("rejects a direct session-engine external-store subscription", async () => 
   );
 });
 
-test("rejects aliased callbacks derived from a session engine", async () => {
-  const workspaceRoot = await createFixtureWorkspace({
+test("rejects aliased callbacks derived from a session engine", async (t) => {
+  const workspaceRoot = await createFixtureWorkspace(t, {
     "apps/desktop/src/renderer/src/features/workspace-workbench/AgentSurface.tsx": `
       import { useSyncExternalStore } from "react";
 
@@ -88,10 +88,22 @@ test("rejects aliased callbacks derived from a session engine", async () => {
   );
 });
 
-async function createFixtureWorkspace(files) {
+test("ignores installed dependencies beneath the Agent GUI source root", async (t) => {
+  const workspaceRoot = await createFixtureWorkspace(t, {
+    "packages/agent/gui/node_modules/example/index.js":
+      "workspaceAgents.legacy();"
+  });
+
+  const result = runBoundaryCheck(workspaceRoot);
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+async function createFixtureWorkspace(t, files) {
   const workspaceRoot = await mkdtemp(
     join(tmpdir(), "tutti-agent-activity-boundaries-")
   );
+  t.after(() => rm(workspaceRoot, { recursive: true, force: true }));
   await mkdir(join(workspaceRoot, "packages/agent/gui"), { recursive: true });
 
   for (const [path, content] of Object.entries(files)) {

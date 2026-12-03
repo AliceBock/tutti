@@ -1045,3 +1045,28 @@ emitted before this method can be called`, especially after HMR, navigation,
   [webviewSecurity.ts](../../../packages/browser/workbench-node/src/electron-main/webviewSecurity.ts)
   [workspaceApp.ts](../../../apps/desktop/src/preload/entries/workspaceApp.ts)
   [workspaceAppInteractionForwarding.ts](../../../apps/desktop/src/preload/entries/workspaceAppInteractionForwarding.ts)
+
+### Pinned Go lint binary cannot be installed on an older local Go
+
+- Symptom:
+  `pnpm lint:go` reports that `golangci-lint` is missing. Installing the pinned
+  `v2.12.0` fails with `requires go >= 1.25.0`, or with repeated
+  `proxy.golang.org ... unexpected EOF` while fetching toolchain or module
+  zips.
+- Quick checks:
+  Run `go version` from the same shell that runs the install. The repository
+  pins a golangci-lint release that requires a newer Go than some local
+  toolchains, and `go install` will try to download a toolchain plus the whole
+  linter dependency graph.
+- Root cause:
+  The linter release needs Go >= 1.25, so an older Go fails or attempts a
+  toolchain download; a flaky module proxy makes the dependency download fail
+  with `unexpected EOF`.
+- Fix:
+  Install a portable Go >= 1.25 (or let `go install` download one), then retry
+  with an alternate module proxy, for example
+  `GOPROXY=https://goproxy.cn,direct go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.0`.
+  Put `$(go env GOPATH)/bin` on `PATH` and rerun `pnpm lint:go`. Lint only the
+  changed modules with
+  `golangci-lint run --config services/tuttid/.golangci.yml ./...` when a
+  repository-wide run is blocked by an unrelated module.

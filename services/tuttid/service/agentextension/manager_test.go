@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -545,11 +546,8 @@ func TestManagerResolveRuntimeUsesSignedUserSearchPath(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	executable := filepath.Join(binDir, "kimi")
 	versionProbeLog := filepath.Join(homeDir, "version-probes.log")
-	if err := os.WriteFile(executable, []byte("#!/bin/sh\nprintf 'probe\\n' >> \"$VERSION_PROBE_LOG\"\nprintf '0.28.0\\n'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	executable := writeVersionExecutable(t, filepath.Join(binDir, "kimi"), "0.28.0")
 
 	manifest := testManifest()
 	manifest.AgentKey = "kimi-code"
@@ -561,7 +559,7 @@ func TestManagerResolveRuntimeUsesSignedUserSearchPath(t *testing.T) {
 			Environ: func() []string {
 				return []string{
 					"PATH=/usr/bin:/bin",
-					"VERSION_PROBE_LOG=" + versionProbeLog,
+					"TUTTI_TEST_VERSION_PROBE_LOG=" + versionProbeLog,
 				}
 			},
 			HomeDir: func() (string, error) { return homeDir, nil },
@@ -591,7 +589,7 @@ func TestManagerResolveRuntimeUsesSignedUserSearchPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Count(string(probes), "probe\n"); got != 1 {
+	if got := strings.Count(strings.ReplaceAll(string(probes), "\r\n", "\n"), "probe\n"); got != 1 {
 		t.Fatalf("version probes = %d, want 1 across repeated runtime resolution", got)
 	}
 }
@@ -614,12 +612,7 @@ func TestManagerResolveRuntimePrefersNativeKimiAndFallsBackToPython(t *testing.T
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		executable := filepath.Join(dir, "kimi")
-		script := "#!/bin/sh\nprintf '" + version + "\\n'\n"
-		if err := os.WriteFile(executable, []byte(script), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		return executable
+		return writeVersionExecutable(t, filepath.Join(dir, "kimi"), version)
 	}
 	newManager := func(t *testing.T, homeDir, pathEnv string) Manager {
 		t.Helper()
@@ -862,6 +855,54 @@ func TestManagerStartupAndPreferenceReconcileUseDesktopAgentExtensionFeatureFlag
 	}
 }
 
+func TestDSHLocalPackageRegistersOnlyWhenConfiguredInDevelopment(t *testing.T) {
+	packageDir, err := filepath.Abs("../../../../config/agent-extensions/dsh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &targetStoreStub{targets: map[string]agenttargetbiz.Target{}}
+	manager := Manager{
+		Installations: agentextensiondata.NewFileInstallationStore(t.TempDir()),
+		Store:         store,
+		Preferences: &preferencesStoreStub{preferences: preferencesbiz.DesktopPreferences{
+			FeatureFlags: map[string]bool{"agent.extension.dsh": true},
+		}},
+	}
+	for _, scenario := range []struct {
+		name       string
+		env        string
+		packageDir string
+		visible    bool
+	}{
+		{name: "configured in development", env: "development", packageDir: packageDir, visible: true},
+		{name: "configured in production", env: "production", packageDir: packageDir},
+		{name: "unconfigured in development", env: "development"},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Setenv("TUTTI_ENV", scenario.env)
+			t.Setenv("TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR", scenario.packageDir)
+			sources := tuttitypes.ResolveAgentExtensionSources()
+			index := slices.IndexFunc(sources, func(source tuttitypes.AgentExtensionSource) bool {
+				return source.Key == "dsh"
+			})
+			if index == -1 {
+				t.Fatal("dsh extension source is missing")
+			}
+			manager.Sources = sources[index : index+1]
+			if errs := manager.Reconcile(context.Background()); len(errs) != 0 {
+				t.Fatalf("Reconcile() errors = %v", errs)
+			}
+			target, visible := store.targets["extension:dsh"]
+			if visible != scenario.visible {
+				t.Fatalf("dsh Agent Target visible = %t, want %t", visible, scenario.visible)
+			}
+			if visible && (target.Provider != "acp:dsh" || !strings.Contains(target.LaunchRefJSON, "+local.")) {
+				t.Fatalf("dsh Agent Target does not use a fixed local ACP installation: %#v", target)
+			}
+		})
+	}
+}
+
 func TestStableSourceIgnoresRetiredActivationFlag(t *testing.T) {
 	source := tuttitypes.AgentExtensionSource{Key: "hermes", Enabled: true}
 	if !sourceEnabled(source, map[string]bool{"agent.extension.hermes": false}) {
@@ -910,7 +951,11 @@ func TestRegisterTargetPreservesExistingEnabledPreference(t *testing.T) {
 func TestCopyLocalPackageRejectsExecutableAndSymlink(t *testing.T) {
 	t.Run("executable", func(t *testing.T) {
 		sourceDir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(sourceDir, "run.json"), []byte("{}"), 0o700); err != nil {
+		name := "run.json"
+		if runtime.GOOS == "windows" {
+			name = "run.exe"
+		}
+		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte("{}"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := copyLocalPackage(sourceDir, t.TempDir()); err == nil || !strings.Contains(err.Error(), "forbidden file") {

@@ -29,10 +29,6 @@ type managedRuntimeDirectory struct {
 	file      *os.File
 }
 
-func openManagedRuntimeWorkspace(runtimeInstallDir, agentKey string) (*managedRuntimeWorkspace, error) {
-	return openManagedRuntimeWorkspaceForInstall(runtimeInstallDir, agentKey, false)
-}
-
 func openManagedRuntimeWorkspaceForInstall(runtimeInstallDir, agentKey string, allowLegacyPackageManager bool) (*managedRuntimeWorkspace, error) {
 	if !allowLegacyPackageManager {
 		return nil, errors.New("no-follow managed binary runtime activation is unavailable on this platform")

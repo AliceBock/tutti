@@ -8,7 +8,7 @@ import {
   isAgentGuiWorkbenchProvider,
   isAgentGuiWorkbenchProviderVisibleWithEarlyAccess
 } from "@tutti-os/agent-gui/workbench/providerCatalog";
-import { isStableAgentExtensionTarget } from "../../../../../../shared/featureFlags/catalog.ts";
+import { isAgentExtensionTargetVisibleWithoutEarlyAccess } from "../../../../../../shared/featureFlags/catalog.ts";
 import type {
   AgentPresentation,
   AgentsSnapshot,
@@ -364,7 +364,9 @@ export function mapAgentTargetPresentationsToAgents(
         target.enabled &&
         (options.earlyAccessEnabled === true ||
           ((target.launchRefType !== "agent_extension" ||
-            isStableAgentExtensionTarget(target.agentTargetId)) &&
+            isAgentExtensionTargetVisibleWithoutEarlyAccess(
+              target.agentTargetId
+            )) &&
             (!isAgentGuiWorkbenchProvider(target.provider) ||
               isAgentGuiWorkbenchProviderVisibleWithEarlyAccess(
                 target.provider,

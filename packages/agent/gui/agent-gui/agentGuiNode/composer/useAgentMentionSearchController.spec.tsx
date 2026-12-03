@@ -42,9 +42,10 @@ describe("useAgentMentionSearchController", () => {
         {children}
       </RichTextMentionServiceProvider>
     );
-    const { result, unmount } = renderHook(
-      () => useAgentMentionSearchController(null),
-      { wrapper }
+    const { result, rerender, unmount } = renderHook(
+      ({ hiddenFilterIds }: { hiddenFilterIds: string[] }) =>
+        useAgentMentionSearchController(null, hiddenFilterIds),
+      { initialProps: { hiddenFilterIds: [] }, wrapper }
     );
 
     act(() => {
@@ -74,6 +75,7 @@ describe("useAgentMentionSearchController", () => {
       maxResults: 30,
       trigger: "@"
     });
+    rerender({ hiddenFilterIds: [] });
     expect(result.current.mentionSearchState).toMatchObject({
       status: "ready",
       mode: "browse",

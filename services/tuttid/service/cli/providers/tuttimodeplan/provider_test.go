@@ -1475,3 +1475,69 @@ func TestTuttiModeGateAppliesToExecutionDrivingCommands(t *testing.T) {
 		})
 	}
 }
+
+type recordingLoopStates struct {
+	state executionbiz.LoopState
+	found bool
+}
+
+func (reader recordingLoopStates) GetLoopState(
+	context.Context, string, string,
+) (executionbiz.LoopState, bool, error) {
+	return reader.state, reader.found, nil
+}
+
+func TestRunIssueGetProjectsLoopState(t *testing.T) {
+	provider := Provider{
+		executionReads: &recordingExecutionReads{aggregate: executionbiz.Aggregate{
+			Execution: executionbiz.Execution{
+				ID: "execution-1", IssueID: "issue-1",
+				SourceSessionID: "source-session", Status: executionbiz.StatusAwaitingMain,
+				GraphRevision: 4, ActiveCheckpointID: "checkpoint-1",
+				ReviewMode: executionbiz.ReviewModeIndependent,
+			},
+			Checkpoints: []executionbiz.Checkpoint{{
+				ID: "checkpoint-1", Kind: executionbiz.CheckpointKindAllTasksTerminal,
+				Status: executionbiz.CheckpointStatusActive, Sequence: 1, GraphRevision: 4,
+			}},
+		}},
+		issueDetails: &recordingIssueDetails{detail: workspaceissues.IssueDetail{
+			Tasks: []workspaceissues.Task{{
+				TaskID: "task-a", Status: workspaceissues.StatusNotStarted,
+				AgentTargetID: "local:codex",
+			}},
+		}},
+		loopStates: recordingLoopStates{found: true, state: executionbiz.LoopState{
+			CurrentRound: 1, MaxRounds: 2, ExecutionMode: "multi_agent",
+			GateMode: "confirm_each_transition", LastVerdict: executionbiz.GoalReviewVerdictMoreWork,
+			PendingGate:  executionbiz.GateKindReviewVerdict,
+			LastDecision: executionbiz.LoopDecisionDirectRepair,
+			CheckpointID: "checkpoint-1", GraphRevision: 4,
+		}},
+	}
+	result, err := provider.runIssueGet(
+		context.Background(),
+		framework.InvokeContext{
+			WorkspaceID: "workspace-1",
+			Request: cliservice.InvokeRequest{Context: cliservice.InvokeContext{
+				AgentSessionID: "source-session",
+			}},
+		},
+		issueGetInput{IssueID: "issue-1"},
+	)
+	if err != nil {
+		t.Fatalf("runIssueGet() error = %v", err)
+	}
+	loop, ok := result.(map[string]any)["loop"].(map[string]any)
+	if !ok {
+		t.Fatalf("loop projection = %#v", result)
+	}
+	if loop["currentRound"] != 1 || loop["maxRounds"] != 2 ||
+		loop["executionMode"] != "multi_agent" ||
+		loop["pendingGate"] != "review_verdict" ||
+		loop["lastDecision"] != "direct_repair" ||
+		loop["checkpointId"] != "checkpoint-1" ||
+		loop["graphRevision"] != int64(4) {
+		t.Fatalf("loop projection = %#v", loop)
+	}
+}

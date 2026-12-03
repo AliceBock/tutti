@@ -2242,6 +2242,13 @@ while Handoff remains available when the host supplies the launch callback.
 Handoff preserves canonical Rail placement: a source in the Chats section
 omits its runtime `cwd` from the destination project selection, while a source
 in a project section carries that project's path.
+The desktop Handoff action reserves one destination session per source session
+and exact Agent target in the workspace catalog. Desktop creates the empty
+destination through the normal Agent Host session API on first use, and later
+handoffs open that same session across restarts. If the destination was deleted,
+the next handoff creates a replacement. The composer receives the source chat
+mention and any source draft text with inline file mentions. The user decides
+when to send the draft.
 AgentGUI DOM surfaces render the target's owner badge through the shared UI
 System Avatar primitive. A failed owner image falls back to the supplied owner
 label initial instead of exposing a browser broken-image glyph.

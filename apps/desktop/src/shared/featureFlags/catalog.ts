@@ -250,6 +250,17 @@ export function isStableAgentExtensionTarget(agentTargetId: string): boolean {
   return STABLE_AGENT_EXTENSION_TARGET_IDS.has(agentTargetId);
 }
 
+export function isAgentExtensionTargetVisibleWithoutEarlyAccess(
+  agentTargetId: string
+): boolean {
+  // The daemon registers this Target only for an explicitly configured local package.
+  return (
+    isStableAgentExtensionTarget(agentTargetId) ||
+    agentTargetId === "extension:dsh" ||
+    agentTargetId === "extension:antigravity"
+  );
+}
+
 export function resolveDesktopWorkspaceUiMode(
   flags: DesktopFeatureFlags
 ): DesktopWorkspaceUiMode {

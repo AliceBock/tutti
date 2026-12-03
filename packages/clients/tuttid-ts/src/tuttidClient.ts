@@ -26,6 +26,10 @@ import {
   deleteWorkspaceIssueTopic,
   deleteWorkspace,
   deleteWorkspaceFileEntry,
+  decideTuttiModeLoop,
+  getTuttiModeLoopState,
+  getWorkspaceOrchestratorRoleProfile,
+  putWorkspaceOrchestratorRoleProfile,
   getDesktopPreferences,
   getDesktopUpdateAdmissionSnapshot,
   getDesktopUpdateAdmissionStartup,
@@ -962,6 +966,53 @@ export function createTuttidClient(
         ...requestOptions
       });
       return unwrapData(response, "Workspace file search request failed.");
+    },
+    async getWorkspaceOrchestratorRoleProfile(workspaceID, requestOptions) {
+      const response = await getWorkspaceOrchestratorRoleProfile({
+        client,
+        path: { workspaceID },
+        ...requestOptions
+      });
+      return unwrapData(
+        response,
+        "Get Orchestrator role profile request failed."
+      );
+    },
+    async putWorkspaceOrchestratorRoleProfile(
+      workspaceID,
+      request,
+      requestOptions
+    ) {
+      const response = await putWorkspaceOrchestratorRoleProfile({
+        client,
+        body: request,
+        path: { workspaceID },
+        ...requestOptions
+      });
+      return unwrapData(
+        response,
+        "Put Orchestrator role profile request failed."
+      );
+    },
+    async getTuttiModeLoopState(workspaceID, issueID, requestOptions) {
+      const response = await getTuttiModeLoopState({
+        client,
+        path: { workspaceID, issueID },
+        ...requestOptions
+      });
+      return unwrapData(response, "Get Tutti Mode loop state request failed.");
+    },
+    async decideTuttiModeLoop(workspaceID, issueID, request, requestOptions) {
+      const response = await decideTuttiModeLoop({
+        client,
+        body: request,
+        path: { workspaceID, issueID },
+        ...requestOptions
+      });
+      return unwrapData(
+        response,
+        "Decide Tutti Mode loop decision request failed."
+      );
     },
     async preflightUploadWorkspaceFiles(workspaceID, request) {
       const response = await preflightUploadWorkspaceFiles({

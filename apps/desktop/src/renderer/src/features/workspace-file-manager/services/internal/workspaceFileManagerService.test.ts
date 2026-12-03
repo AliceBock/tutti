@@ -1171,8 +1171,13 @@ function createDependenciesStub(): {
       decideWorkspaceWorkflowCheckpoint: fail,
       cancelWorkspaceIssueExecution: fail,
       setCollaborationRunAdoption: fail,
+      reserveAgentSessionHandoff: fail,
       cancelTuttiModeExecution: fail,
-      readWorkspaceIssueAttachment: fail
+      readWorkspaceIssueAttachment: fail,
+      getWorkspaceOrchestratorRoleProfile: fail,
+      putWorkspaceOrchestratorRoleProfile: fail,
+      getTuttiModeLoopState: fail,
+      decideTuttiModeLoop: fail
     },
     platformApi: {
       homeDirectory: "/Users/local",

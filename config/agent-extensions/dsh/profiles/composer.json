@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "tutti.agent.composer.v1",
+  "configOptions": {
+    "model": {
+      "acpOptionId": "model"
+    },
+    "reasoning": {
+      "acpOptionId": "reasoning_effort"
+    }
+  }
+}

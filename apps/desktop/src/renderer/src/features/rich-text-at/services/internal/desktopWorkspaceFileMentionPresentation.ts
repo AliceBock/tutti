@@ -13,6 +13,7 @@ export interface DesktopWorkspaceFileMentionEntry {
 }
 
 export function presentDesktopWorkspaceFileMentionEntries(input: {
+  changedPaths?: readonly string[];
   currentWorkspacePath?: string | null;
   entries: readonly DesktopWorkspaceFileMentionEntry[];
   projects: readonly WorkspaceUserProject[];
@@ -22,7 +23,10 @@ export function presentDesktopWorkspaceFileMentionEntries(input: {
     input.currentWorkspacePath,
     input.projects
   );
-  const presented = input.entries.map((entry) => ({
+  const changedPaths = new Set(
+    (input.changedPaths ?? []).map((path) => comparablePath(path))
+  );
+  const presented = input.entries.map((entry, index) => ({
     entry: {
       ...entry,
       contextLabel: workspaceFileMentionContextLabel({
@@ -32,15 +36,50 @@ export function presentDesktopWorkspaceFileMentionEntries(input: {
         searchRoot: input.searchRoot
       })
     },
+    index,
+    isChanged: changedPaths.has(comparablePath(entry.path)),
     isCurrentWorkspace:
       currentWorkspacePath.length > 0 &&
       isPathWithin(entry.path, currentWorkspacePath)
   }));
 
+  // Active-worktree files come first. Inside the active worktree, modified or
+  // untracked files outrank plan/spec Markdown, which outranks other Markdown;
+  // the daemon's fuzzy order (the incoming index) breaks remaining ties.
   return [
-    ...presented.filter((item) => item.isCurrentWorkspace),
+    ...presented
+      .filter((item) => item.isCurrentWorkspace)
+      .sort(
+        (left, right) =>
+          Number(right.isChanged) - Number(left.isChanged) ||
+          worktreeMentionPriority(left.entry.path) -
+            worktreeMentionPriority(right.entry.path) ||
+          left.index - right.index
+      ),
     ...presented.filter((item) => !item.isCurrentWorkspace)
   ].map((item) => item.entry);
+}
+
+export function worktreeMentionPriority(path: string): number {
+  if (isPlanOrSpecMarkdownPath(path)) {
+    return 0;
+  }
+  if (isMarkdownPath(path)) {
+    return 1;
+  }
+  return 2;
+}
+
+function isPlanOrSpecMarkdownPath(path: string): boolean {
+  const normalized = normalizePath(path).toLowerCase();
+  return (
+    /\/docs\/(specs|plans)\//u.test(normalized) ||
+    /^\/(docs\/)?(specs|plans)\//u.test(normalized)
+  );
+}
+
+function isMarkdownPath(path: string): boolean {
+  return /\.(md|mdx|markdown)$/iu.test(normalizePath(path));
 }
 
 function workspaceFileMentionContextLabel(input: {
@@ -88,7 +127,10 @@ function resolveOwningWorkspaceLabel(input: {
       : basenameWorkspaceUserProjectPath(input.currentWorkspacePath);
   }
 
-  const owningProject = findOwningProject(input.entryPath, input.projects);
+  const owningProject = findDesktopWorkspaceFileMentionProject(
+    input.entryPath,
+    input.projects
+  );
   if (owningProject) {
     return resolveWorkspaceUserProjectDisplayLabel(owningProject);
   }
@@ -97,19 +139,40 @@ function resolveOwningWorkspaceLabel(input: {
 
 function resolveCurrentWorkspacePath(
   currentWorkspacePath: string | null | undefined,
-  projects: readonly WorkspaceUserProject[]
+  _projects: readonly WorkspaceUserProject[]
 ): string {
-  const normalizedPath = normalizePath(currentWorkspacePath);
-  if (!normalizedPath) {
-    return "";
-  }
-  return (
-    normalizePath(findOwningProject(normalizedPath, projects)?.path) ||
-    normalizedPath
-  );
+  // Keep the exact session worktree boundary. Widening a nested worktree to a
+  // parent registered project would tie main-checkout siblings with the active
+  // worktree and defeat worktree-first ranking.
+  return normalizePath(currentWorkspacePath);
 }
 
-function findOwningProject(
+export function resolveDesktopWorkspaceFileMentionScope(
+  currentWorkspacePath: string | null | undefined,
+  project?: WorkspaceUserProject
+): string | undefined {
+  const trimmed = currentWorkspacePath?.trim() ?? "";
+  if (!trimmed) {
+    return project?.path;
+  }
+  if (!project) {
+    return trimmed;
+  }
+  if (samePath(trimmed, project.path)) {
+    return project.path;
+  }
+  if (isPathWithin(trimmed, project.path)) {
+    const normalizedSession = normalizePath(trimmed);
+    const normalizedProject = normalizePath(project.path);
+    const suffix = normalizedSession.slice(normalizedProject.length + 1);
+    return suffix
+      ? `${project.path.replace(/\/+$/u, "")}/${suffix}`
+      : project.path;
+  }
+  return trimmed;
+}
+
+export function findDesktopWorkspaceFileMentionProject(
   path: string,
   projects: readonly WorkspaceUserProject[]
 ): WorkspaceUserProject | undefined {
@@ -155,7 +218,11 @@ function comparablePath(path: string): string {
 }
 
 function normalizePath(path: string | null | undefined): string {
-  const normalized = path?.trim().replaceAll("\\", "/") ?? "";
+  const normalized =
+    path
+      ?.trim()
+      .replaceAll("\\", "/")
+      .replace(/^\/(?=[A-Za-z]:\/)/u, "") ?? "";
   if (normalized === "/" || /^[A-Za-z]:\/$/u.test(normalized)) {
     return normalized;
   }

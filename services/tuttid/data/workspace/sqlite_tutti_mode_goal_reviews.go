@@ -319,6 +319,9 @@ func (s *SQLiteStore) AdmitTuttiModeReviewerVerdict(
 		(!fastPreparedVerdict && !dispatchedVerdict) {
 		return executionbiz.ReviewerVerdictResult{}, executionbiz.ErrReviewerVerdictRejected
 	}
+	if err := validateReviewTargetSnapshot(review, admission); err != nil {
+		return executionbiz.ReviewerVerdictResult{}, err
+	}
 	if err := validateGoalReviewFenceTx(
 		ctx, tx, review, admission.ExpectedGraphRevision,
 		executionbiz.ReviewModeIndependent,
@@ -354,6 +357,12 @@ WHERE workspace_id = ? AND review_id = ?
 	}
 	review.TurnID = admission.ReviewTurnID
 	review.Status = executionbiz.GoalReviewStatusSubmitted
+	if err := recordVerdictLoopStateTx(
+		ctx, tx, admission.WorkspaceID, review.ExecutionID, admission.Verdict,
+		admission.LoopSettings, admission.Now,
+	); err != nil {
+		return executionbiz.ReviewerVerdictResult{}, err
+	}
 	if err := callGoalReviewStep(admission.BeforeStep, "wake"); err != nil {
 		return executionbiz.ReviewerVerdictResult{}, err
 	}
@@ -384,6 +393,46 @@ WHERE workspace_id = ? AND review_id = ?
 		return executionbiz.ReviewerVerdictResult{}, err
 	}
 	return response, nil
+}
+
+func validateReviewTargetSnapshot(
+	review executionbiz.GoalReview,
+	admission executionbiz.ReviewerVerdictAdmission,
+) error {
+	if review.PlanRevisionID != "" &&
+		strings.TrimSpace(admission.ExpectedPlanRevisionID) != review.PlanRevisionID {
+		return executionbiz.ErrReviewerVerdictRejected
+	}
+	if review.BaselineRef != "" &&
+		strings.TrimSpace(admission.ExpectedBaselineRef) != review.BaselineRef {
+		return executionbiz.ErrReviewerVerdictRejected
+	}
+	if review.WorktreePath != "" &&
+		strings.TrimSpace(admission.ExpectedWorktreePath) != review.WorktreePath {
+		return executionbiz.ErrReviewerVerdictRejected
+	}
+	return nil
+}
+
+func (s *SQLiteStore) SnapshotTuttiModeGoalReviewTarget(
+	ctx context.Context,
+	workspaceID string,
+	reviewID string,
+	planRevisionID string,
+	baselineRef string,
+	worktreePath string,
+) error {
+	if strings.TrimSpace(workspaceID) == "" || strings.TrimSpace(reviewID) == "" {
+		return executionbiz.ErrReviewerVerdictRejected
+	}
+	_, err := s.writeDB.ExecContext(ctx, `
+UPDATE workspace_tutti_goal_reviews
+SET plan_revision_id = ?, baseline_ref = ?, worktree_path = ?
+WHERE workspace_id = ? AND review_id = ?
+  AND plan_revision_id = '' AND baseline_ref = '' AND worktree_path = ''
+`, strings.TrimSpace(planRevisionID), strings.TrimSpace(baselineRef),
+		strings.TrimSpace(worktreePath), workspaceID, reviewID)
+	return err
 }
 
 func prepareGoalReviewMainWakeTx(
@@ -651,7 +700,8 @@ SELECT r.review_id, r.workspace_id, r.execution_id, e.issue_id,
        r.checkpoint_id, c.graph_revision,
        r.review_agent_target_id, r.client_submit_id,
        r.review_session_id, r.review_turn_id, r.status, r.verdict,
-       r.summary, r.failure_reason, r.attempt_count, r.lease_owner,
+       r.summary, r.failure_reason, r.plan_revision_id, r.baseline_ref,
+       r.worktree_path, r.attempt_count, r.lease_owner,
        r.lease_expires_at_unix_ms, r.created_at_unix_ms,
        r.updated_at_unix_ms, r.submitted_at_unix_ms
 FROM workspace_tutti_goal_reviews r
@@ -683,7 +733,8 @@ func scanGoalReview(scanner rowScanner) (executionbiz.GoalReview, error) {
 		&review.CheckpointID, &review.GraphRevision,
 		&review.AgentTargetID, &review.ClientSubmitID,
 		&review.SessionID, &review.TurnID, &review.Status, &review.Verdict,
-		&review.Summary, &review.FailureReason, &review.AttemptCount,
+		&review.Summary, &review.FailureReason, &review.PlanRevisionID,
+		&review.BaselineRef, &review.WorktreePath, &review.AttemptCount,
 		&review.LeaseOwner, &leaseExpiresAt, &createdAt, &updatedAt, &submittedAt,
 	)
 	if err != nil {

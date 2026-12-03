@@ -16,6 +16,12 @@ It should not:
 - enforce broad stylistic preferences with weak product value
 - apply business-file limits to tests, generated code, or type-only surfaces
 
+The Agent Activity Runtime boundary check uses repository-relative paths
+with forward slashes on every host and prunes excluded directories before
+walking them. This keeps installed dependencies, generated output, and
+filesystem links out of the analysis while enforcing the same source rules
+on Windows and POSIX hosts.
+
 ## Commands
 
 Repository entrypoints:

@@ -89,6 +89,10 @@ const schemaMigrationWorkspaceTuttiModeExecutionV1 = "workspace_tutti_mode_execu
 const schemaMigrationWorkspaceTuttiModeRunCancelCompensationV2 = "workspace_tutti_mode_run_cancel_compensation_v2"
 const schemaMigrationWorkspaceTuttiModeSourceActivityInboxV3 = "workspace_tutti_mode_source_activity_inbox_v3"
 const schemaMigrationWorkspaceTuttiModeGoalReviewV4 = "workspace_tutti_mode_goal_review_v4"
+const schemaMigrationWorkspaceOrchestratorRoleProfilesV1 = "workspace_orchestrator_role_profiles_v1"
+const schemaMigrationWorkspaceTuttiModeLoopV7 = "workspace_tutti_mode_loop_v7"
+const schemaMigrationWorkspaceTuttiModeRoleDispatchesV8 = "workspace_tutti_mode_role_dispatches_v8"
+const schemaMigrationWorkspaceTuttiModeGoalReviewTargetsV9 = "workspace_tutti_mode_goal_review_targets_v9"
 const schemaMigrationWorkspaceTuttiModeLegacyRepairV5 = "workspace_tutti_mode_legacy_repair_v5"
 const schemaMigrationWorkspaceTuttiModeLegacyRecoveryCleanupV6 = "workspace_tutti_mode_legacy_recovery_cleanup_v6"
 const schemaMigrationWorkspaceIssueRunLaunchPayloadV1 = "workspace_issue_run_launch_payload_v1"
@@ -363,6 +367,21 @@ INSERT OR IGNORE INTO tuttid_schema_migrations (id, applied_at_unix_ms)
 		return err
 	}
 	if err := s.applyAgentSessionReplayV4(ctx); err != nil {
+		return err
+	}
+	if err := s.applyAgentSessionHandoffs(ctx); err != nil {
+		return err
+	}
+	if err := s.applyWorkspaceOrchestratorRoleProfilesV1(ctx); err != nil {
+		return err
+	}
+	if err := s.applyWorkspaceTuttiModeLoopV7(ctx); err != nil {
+		return err
+	}
+	if err := s.applyWorkspaceTuttiModeRoleDispatchesV8(ctx); err != nil {
+		return err
+	}
+	if err := s.applyWorkspaceTuttiModeGoalReviewTargetsV9(ctx); err != nil {
 		return err
 	}
 	return s.openReadPool(ctx)

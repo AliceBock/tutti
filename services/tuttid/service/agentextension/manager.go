@@ -144,6 +144,9 @@ func (m *Manager) sourceActivationChanged(previous, current map[string]bool) boo
 }
 
 func sourceEnabled(source tuttitypes.AgentExtensionSource, featureFlags map[string]bool) bool {
+	if source.LocalPackageOnly {
+		return sourceUsesLocalPackage(source)
+	}
 	if source.Enabled {
 		return true
 	}

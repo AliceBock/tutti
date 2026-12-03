@@ -207,7 +207,8 @@ test("desktop release AWS CLI bootstrap avoids apt mirrors and bounds downloads"
     ["promotion", await readFile(promoteWorkflowPath, "utf8")]
   ];
 
-  for (const [name, workflow] of workflows) {
+  for (const [name, source] of workflows) {
+    const workflow = source.replaceAll("\r\n", "\n");
     const installStep = workflow.match(
       /      - name: Install AWS CLI\n[\s\S]*?(?=\n      - name:)/
     )?.[0];

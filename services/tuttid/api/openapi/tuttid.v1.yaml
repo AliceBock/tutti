@@ -1652,6 +1652,50 @@ paths:
           $ref: "#/components/responses/WorkspaceOperationError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/AgentSessionID"
+    post:
+      operationId: reserveAgentSessionHandoff
+      tags:
+        - agent-session
+      summary: Resolve the paired session for a Handoff target
+      description: Returns a stable session ID for this source session and exact Agent Target. A deleted destination is replaced. The caller opens or creates this session through the normal Agent session APIs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agentTargetId]
+              properties:
+                agentTargetId:
+                  type: string
+                  minLength: 1
+      responses:
+        "200":
+          description: Reserved or existing paired session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agentSessionId]
+                properties:
+                  agentSessionId:
+                    type: string
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
   /v1/workspaces/{workspaceID}/collaboration-runs:
     parameters:
       - $ref: "#/components/parameters/WorkspaceID"
@@ -4580,6 +4624,67 @@ paths:
           $ref: "#/components/responses/WorkspaceOperationError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/orchestrator-role-profile:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      operationId: getWorkspaceOrchestratorRoleProfile
+      tags:
+        - tutti-mode
+      summary: Get the workspace-level Orchestrator role profile
+      description: >-
+        Returns the durable my-superpowers role assignment table used by Tutti
+        Mode executions. An unsaved workspace returns the default profile.
+      responses:
+        "200":
+          description: Current Orchestrator role profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrchestratorRoleProfile"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    put:
+      operationId: putWorkspaceOrchestratorRoleProfile
+      tags:
+        - tutti-mode
+      summary: Replace the workspace-level Orchestrator role profile
+      description: >-
+        Replaces the whole role assignment table. Each assigned role must name a
+        registered, enabled Agent target from the local agent catalog.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrchestratorRoleProfileUpdate"
+      responses:
+        "200":
+          description: Persisted Orchestrator role profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrchestratorRoleProfile"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
   /v1/workspaces/{workspaceID}/tutti-executions/{issueID}/cancel-execution:
     parameters:
       - $ref: "#/components/parameters/WorkspaceID"
@@ -6359,6 +6464,75 @@ paths:
           $ref: "#/components/responses/WorkspaceOperationError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/state:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/IssueID"
+    get:
+      operationId: getTuttiModeLoopState
+      tags:
+        - tutti-mode
+      summary: Get the durable goal-loop state for one Tutti execution
+      description: >-
+        Exposes the bounded round counter, last reviewer verdict, and pending
+        review-to-repair gate. Never exposes internal SQLite rows.
+      responses:
+        "200":
+          description: Current goal-loop projection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TuttiModeLoopStateResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/TuttiModeGoalReviewNotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/issues/{issueID}/tutti-mode-loop/decisions:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/IssueID"
+    post:
+      operationId: decideTuttiModeLoop
+      tags:
+        - tutti-mode
+      summary: Record one typed review-to-repair loop decision
+      description: >-
+        Idempotent by requestId plus input digest. A cap-reached gate accepts
+        only stop_for_manual. The authenticated local actor is resolved by the
+        daemon and cannot be supplied in the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TuttiModeLoopDecisionRequest"
+      responses:
+        "200":
+          description: Durable gate decision, or an idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TuttiModeLoopDecisionResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/TuttiModeGoalReviewNotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "409":
+          $ref: "#/components/responses/TuttiModeGoalReviewConflictError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
   /v1/workspaces/{workspaceID}/files/recent:
     parameters:
       - $ref: "#/components/parameters/WorkspaceID"
@@ -6431,6 +6605,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/WorkspaceFileSearchQuery"
         - $ref: "#/components/parameters/WorkspaceFileSearchWithin"
+        - $ref: "#/components/parameters/WorkspaceFileSearchIncludeChangedFiles"
         - $ref: "#/components/parameters/WorkspaceFileSearchLimit"
         - $ref: "#/components/parameters/WorkspaceFileSearchKinds"
         - $ref: "#/components/parameters/WorkspaceFileSearchFilters"
@@ -7234,7 +7409,10 @@ components:
     WorkspaceFileSearchQuery:
       name: query
       in: query
-      required: true
+      required: false
+      description: >-
+        关键词。可为空,但空查询必须同时提供 within 或 includeChangedFiles,
+        用于 `@` 面板展示当前 worktree 的改动与规格文件。
       schema:
         type: string
     WorkspaceFileSearchWithin:
@@ -7247,6 +7425,16 @@ components:
       schema:
         type: string
         minLength: 1
+    WorkspaceFileSearchIncludeChangedFiles:
+      name: includeChangedFiles
+      in: query
+      required: false
+      description: >-
+        When true, also return the root's tracked modifications and untracked
+        files as changedPaths. A non-repository directory or unavailable git
+        returns an empty list instead of failing the search.
+      schema:
+        type: boolean
     WorkspaceFileSearchLimit:
       name: limit
       in: query
@@ -15115,6 +15303,212 @@ components:
         reason:
           type: string
           minLength: 1
+    OrchestratorRoleAssignment:
+      type: object
+      additionalProperties: false
+      properties:
+        agentTargetId:
+          type: string
+          description: >-
+            Registered Agent target ID. An empty value leaves the role
+            unassigned and inherits the execution default.
+        model:
+          type: string
+          description: Optional model override passed to the Agent target.
+        reasoningEffort:
+          type: string
+          description: Optional reasoning effort passed to the Agent target.
+    OrchestratorRoleBindings:
+      type: object
+      additionalProperties: false
+      properties:
+        planner:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+        executor:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+        reviewer:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+        repair_planner:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+        architecture_advisor:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+    OrchestratorRoleProfileUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - executionMode
+        - maxLoopRounds
+        - gateMode
+      properties:
+        executionMode:
+          type: string
+          enum:
+            - single_agent
+            - multi_agent
+        maxLoopRounds:
+          type: integer
+          minimum: 1
+          maximum: 10
+        gateMode:
+          type: string
+          enum:
+            - confirm_each_transition
+            - auto_until_decision_or_cap
+        roles:
+          $ref: "#/components/schemas/OrchestratorRoleBindings"
+    OrchestratorRoleProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - executionMode
+        - maxLoopRounds
+        - gateMode
+        - roles
+      properties:
+        workspaceId:
+          type: string
+          minLength: 1
+        executionMode:
+          type: string
+          enum:
+            - single_agent
+            - multi_agent
+        maxLoopRounds:
+          type: integer
+          minimum: 1
+          maximum: 10
+        gateMode:
+          type: string
+          enum:
+            - confirm_each_transition
+            - auto_until_decision_or_cap
+        roles:
+          $ref: "#/components/schemas/OrchestratorRoleBindings"
+    TuttiModeLoopDecisionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - checkpointId
+        - expectedGraphRevision
+        - decision
+        - requestId
+      properties:
+        checkpointId:
+          type: string
+          minLength: 1
+        expectedGraphRevision:
+          type: integer
+          format: int64
+          minimum: 1
+        decision:
+          type: string
+          enum:
+            - direct_repair
+            - architecture_then_repair
+            - stop_for_manual
+        roleTargetOverride:
+          $ref: "#/components/schemas/OrchestratorRoleAssignment"
+        requestId:
+          type: string
+          minLength: 1
+    TuttiModeLoopDecisionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - executionId
+        - round
+        - decision
+      properties:
+        executionId:
+          type: string
+          minLength: 1
+        round:
+          type: integer
+          minimum: 0
+        decision:
+          type: string
+          enum:
+            - direct_repair
+            - architecture_then_repair
+            - stop_for_manual
+        dispatchId:
+          type: string
+        dispatchStatus:
+          type: string
+          enum:
+            - none
+            - disabled
+            - skipped_no_role
+            - dispatched
+            - failed
+            - replay
+        dispatchError:
+          type: string
+    TuttiModeLoopStateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceId
+        - issueId
+        - currentRound
+        - maxRounds
+        - executionMode
+        - gateMode
+        - lastVerdict
+        - pendingGate
+        - lastDecision
+        - checkpointId
+        - graphRevision
+      properties:
+        workspaceId:
+          type: string
+          minLength: 1
+        issueId:
+          type: string
+          minLength: 1
+        currentRound:
+          type: integer
+          minimum: 0
+        maxRounds:
+          type: integer
+          minimum: 1
+        executionMode:
+          type: string
+          enum:
+            - single_agent
+            - multi_agent
+        gateMode:
+          type: string
+          enum:
+            - confirm_each_transition
+            - auto_until_decision_or_cap
+        lastVerdict:
+          type: string
+          enum:
+            - ""
+            - goal_satisfied
+            - more_work_required
+            - inconclusive
+        pendingGate:
+          type: string
+          enum:
+            - ""
+            - review_verdict
+            - cap_reached
+        lastDecision:
+          type: string
+          enum:
+            - ""
+            - direct_repair
+            - architecture_then_repair
+            - stop_for_manual
+        checkpointId:
+          type: string
+        graphRevision:
+          type: integer
+          format: int64
+          minimum: 0
     TuttiModeArchiveOperation:
       type: object
       additionalProperties: false
@@ -17163,6 +17557,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WorkspaceFileSearchEntry"
+        changedPaths:
+          type: array
+          description: >-
+            Tracked modifications and untracked files relative to the logical
+            root. Present only when includeChangedFiles was requested.
+          items:
+            type: string
+            minLength: 1
     CreateWorkspaceFileRequest:
       type: object
       additionalProperties: false

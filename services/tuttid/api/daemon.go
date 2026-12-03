@@ -37,49 +37,52 @@ type DesktopUpdateAdmissionService interface {
 }
 
 type DaemonAPI struct {
-	UserProjectService            UserProjectService
-	AgentQuickPromptService       AgentQuickPromptService
-	AgentTargetService            AgentTargetService
-	AgentTargetSetupService       AgentTargetSetupService
-	AgentTargetAccountUsage       AgentTargetAccountUsageService
-	PreferencesService            preferencesapi.Service
-	AgentMaintenanceService       AgentMaintenanceService
-	ManagedCredentialsService     *managedcredentialsservice.Service
-	ModelPlanService              ModelPlanService
-	WorkspaceAgentService         WorkspaceAgentService
-	AgentModelBindingService      AgentModelBindingService
-	ModelPolicyService            ModelPolicyService
-	CollaborationRunService       CollaborationRunService
-	AutomationRuleService         AutomationRuleService
-	AccountService                AccountService
-	GlobalAgentActivityService    GlobalAgentActivityService
-	MobileRemoteService           MobileRemoteService
-	UserPresenceService           UserPresenceService
-	EventStreamService            EventStreamService
-	WorkspaceService              workspaceapi.CatalogService
-	WorkbenchService              workspaceapi.WorkbenchService
-	AppCenterService              workspaceapi.AppCenterService
-	AppFactoryService             AppFactoryService
-	FileService                   workspaceapi.FileService
-	AgentSessionService           AgentSessionService
-	AgentSessionRecordingService  AgentSessionRecordingService
-	AgentSessionReplayVerifier    AgentSessionReplayVerifier
-	AgentStatusService            AgentProviderStatusService
-	TuttiAgentReadiness           TuttiAgentReadiness
-	TerminalService               workspaceapi.TerminalService
-	IssueService                  workspaceapi.IssueManagerService
-	IssueExecutionService         workspaceapi.IssueExecutionService
-	TuttiModePlanService          TuttiModePlanService
-	TuttiModeExecutionService     TuttiModeExecutionService
-	TuttiModeActivationService    TuttiModeActivationService
-	TuttiModeGoalReviewService    TuttiModeGoalReviewService
-	CLIRegistry                   *cliservice.Registry
-	AnalyticsReporter             reporterservice.Reporter
-	DesktopUpdateAdmissionService DesktopUpdateAdmissionService
-	SideConversationService       SideConversationService
-	ConnectorMarketService        market.Service
-	ConnectorMarketScope          func() market.OperationScope
-	ConnectorAuthorizationReady   func(string) bool
+	UserProjectService             UserProjectService
+	AgentQuickPromptService        AgentQuickPromptService
+	AgentTargetService             AgentTargetService
+	AgentTargetSetupService        AgentTargetSetupService
+	AgentTargetAccountUsage        AgentTargetAccountUsageService
+	PreferencesService             preferencesapi.Service
+	AgentMaintenanceService        AgentMaintenanceService
+	ManagedCredentialsService      *managedcredentialsservice.Service
+	ModelPlanService               ModelPlanService
+	WorkspaceAgentService          WorkspaceAgentService
+	AgentModelBindingService       AgentModelBindingService
+	ModelPolicyService             ModelPolicyService
+	CollaborationRunService        CollaborationRunService
+	AutomationRuleService          AutomationRuleService
+	AccountService                 AccountService
+	GlobalAgentActivityService     GlobalAgentActivityService
+	MobileRemoteService            MobileRemoteService
+	UserPresenceService            UserPresenceService
+	EventStreamService             EventStreamService
+	WorkspaceService               workspaceapi.CatalogService
+	WorkbenchService               workspaceapi.WorkbenchService
+	AppCenterService               workspaceapi.AppCenterService
+	AppFactoryService              AppFactoryService
+	FileService                    workspaceapi.FileService
+	AgentSessionService            AgentSessionService
+	AgentSessionHandoffs           AgentSessionHandoffStore
+	AgentSessionRecordingService   AgentSessionRecordingService
+	AgentSessionReplayVerifier     AgentSessionReplayVerifier
+	AgentStatusService             AgentProviderStatusService
+	TuttiAgentReadiness            TuttiAgentReadiness
+	TerminalService                workspaceapi.TerminalService
+	IssueService                   workspaceapi.IssueManagerService
+	IssueExecutionService          workspaceapi.IssueExecutionService
+	TuttiModePlanService           TuttiModePlanService
+	TuttiModeExecutionService      TuttiModeExecutionService
+	TuttiModeActivationService     TuttiModeActivationService
+	TuttiModeGoalReviewService     TuttiModeGoalReviewService
+	OrchestratorRoleProfileService OrchestratorRoleProfileService
+	TuttiModeLoopService           TuttiModeLoopService
+	CLIRegistry                    *cliservice.Registry
+	AnalyticsReporter              reporterservice.Reporter
+	DesktopUpdateAdmissionService  DesktopUpdateAdmissionService
+	SideConversationService        SideConversationService
+	ConnectorMarketService         market.Service
+	ConnectorMarketScope           func() market.OperationScope
+	ConnectorAuthorizationReady    func(string) bool
 	// OnListenerReady starts daemon work that may wake an Agent whose next
 	// action calls back into tuttid. Wiring invokes it only after publishing
 	// listener information.

@@ -82,11 +82,16 @@ func GeneratedFileSearchResponseFromDomain(
 		})
 	}
 
-	return tuttigenerated.WorkspaceFileSearchResponse{
+	response := tuttigenerated.WorkspaceFileSearchResponse{
 		WorkspaceId: result.WorkspaceID,
 		Root:        result.Root.String(),
 		Entries:     entries,
 	}
+	if result.ChangedPaths != nil {
+		changedPaths := append([]string(nil), result.ChangedPaths...)
+		response.ChangedPaths = &changedPaths
+	}
+	return response
 }
 
 func generatedFileTreeDirectoryFromDomain(

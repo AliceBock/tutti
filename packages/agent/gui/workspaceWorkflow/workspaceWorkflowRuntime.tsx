@@ -190,6 +190,86 @@ export interface TuttiModePlanAssignmentOptionsSource {
   }): Promise<TuttiModePlanAssignmentAgentDetail>;
 }
 
+export type TuttiModeOrchestratorRole =
+  | "planner"
+  | "executor"
+  | "reviewer"
+  | "repair_planner"
+  | "architecture_advisor";
+
+export interface TuttiModeOrchestratorAssignment {
+  agentTargetId: string;
+  model: string;
+  reasoningEffort: string;
+}
+
+export type TuttiModeOrchestratorExecutionMode =
+  | "single_agent"
+  | "multi_agent";
+
+export type TuttiModeOrchestratorGateMode =
+  | "confirm_each_transition"
+  | "auto_until_decision_or_cap";
+
+export type TuttiModeLoopDecision =
+  | "direct_repair"
+  | "architecture_then_repair"
+  | "stop_for_manual";
+
+export interface TuttiModeOrchestratorProfile {
+  executionMode: TuttiModeOrchestratorExecutionMode;
+  maxLoopRounds: number;
+  gateMode: TuttiModeOrchestratorGateMode;
+  roles: Partial<
+    Record<TuttiModeOrchestratorRole, TuttiModeOrchestratorAssignment>
+  >;
+}
+
+export interface TuttiModeLoopDecisionOutcome {
+  dispatchId: string;
+  dispatchStatus: string;
+  dispatchError: string;
+}
+
+export interface TuttiModeLoopStateSnapshot {
+  checkpointId: string;
+  graphRevision: number;
+  currentRound: number;
+  maxRounds: number;
+  executionMode: TuttiModeOrchestratorExecutionMode;
+  gateMode: TuttiModeOrchestratorGateMode;
+  lastVerdict: "" | "goal_satisfied" | "more_work_required" | "inconclusive";
+  pendingGate: "" | "review_verdict" | "cap_reached";
+  lastDecision: "" | TuttiModeLoopDecision;
+}
+
+/**
+ * Workspace Orchestrator role profile and the durable review-to-repair gate.
+ * The daemon owns validation, idempotency, and the round cap.
+ */
+export interface TuttiModeOrchestratorSource {
+  getProfile(input: {
+    workspaceId: string;
+  }): Promise<TuttiModeOrchestratorProfile>;
+  putProfile(input: {
+    workspaceId: string;
+    profile: TuttiModeOrchestratorProfile;
+  }): Promise<TuttiModeOrchestratorProfile>;
+  getLoopState(input: {
+    workspaceId: string;
+    issueId: string;
+  }): Promise<TuttiModeLoopStateSnapshot | null>;
+  decideLoop(input: {
+    workspaceId: string;
+    issueId: string;
+    checkpointId: string;
+    expectedGraphRevision: number;
+    decision: TuttiModeLoopDecision;
+    requestId: string;
+    roleTargetOverride?: TuttiModeOrchestratorAssignment | null;
+  }): Promise<TuttiModeLoopDecisionOutcome>;
+}
+
 export interface TuttiModePlanReviewRuntime {
   listPending(input: {
     workspaceId: string;
@@ -204,6 +284,8 @@ export interface TuttiModePlanReviewRuntime {
   assignmentOptions?: TuttiModePlanAssignmentOptionsSource;
   /** Optional; without it the embedded plan-issue panel never renders. */
   planIssues?: TuttiPlanIssueSource;
+  /** Optional; without it no Orchestrator controls render. */
+  orchestrator?: TuttiModeOrchestratorSource;
 }
 
 const TuttiModePlanReviewRuntimeContext =

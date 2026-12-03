@@ -135,6 +135,13 @@ Independent reviewer evidence:
 					)
 					if wake.ReviewVerdict != executionbiz.GoalReviewVerdictSatisfied {
 						reviewEvidence += `
+The daemon never advances a repair round on its own. Record the typed choice explicitly; the loop accepts direct_repair, architecture_then_repair, or stop_for_manual, and a reached round cap accepts only stop_for_manual.
+` + executionbiz.LoopGateInstruction(
+							wake.IssueID,
+							wake.CheckpointID,
+							wake.CheckpointRevision,
+							executionbiz.GateKindReviewVerdict,
+						) + `
 
 Completing despite this non-satisfied recommendation requires a nonempty --disagreement-reason that will be audited.`
 					}
@@ -165,13 +172,30 @@ Do not use acknowledge for initial scheduling or Goal Review; choose a legal che
 	}
 }
 
-func ReviewerPrompt(review executionbiz.GoalReview) string {
+func ReviewerPrompt(
+	review executionbiz.GoalReview,
+	binding ReviewTargetBinding,
+) string {
+	target := ""
+	if binding.PlanRevisionID != "" ||
+		binding.BaselineRef != "" ||
+		binding.WorktreePath != "" {
+		target = fmt.Sprintf(`
+
+Settled delivery target (verify these exact artifacts):
+- Plan revision: %s
+- Baseline ref: %s
+- Worktree: %s
+`, displayOrUnknown(binding.PlanRevisionID),
+			displayOrUnknown(binding.BaselineRef),
+			displayOrUnknown(binding.WorktreePath))
+	}
 	return fmt.Sprintf(`Review this Tutti Mode execution as an independent, read-only reviewer.
 
 Issue: %s
 Review: %s
 Checkpoint: %s
-Graph revision: %d
+Graph revision: %d%s
 
 Inspect the Issue, tasks, Runs, outputs, and acceptance evidence. You cannot schedule, mutate, acknowledge, complete, or archive this execution.
 
@@ -185,6 +209,14 @@ tutti goal-review verdict --issue-id %s --review-id %s --checkpoint-id %s --expe
 
 Do not rely on prose as the verdict; the durable structured command is required.`,
 		review.IssueID, review.ID, review.CheckpointID, review.GraphRevision,
+		target,
 		review.IssueID, review.ID, review.CheckpointID, review.GraphRevision,
 	)
+}
+
+func displayOrUnknown(value string) string {
+	if value == "" {
+		return "(not recorded)"
+	}
+	return value
 }
