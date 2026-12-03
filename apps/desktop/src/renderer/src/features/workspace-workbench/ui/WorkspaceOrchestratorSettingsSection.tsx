@@ -300,7 +300,10 @@ export function WorkspaceOrchestratorSettingsSection() {
             <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={workspaceSettingsSelectContentClass}>
+            <SelectContent
+              className={workspaceSettingsSelectContentClass}
+              style={{ zIndex: "var(--z-panel-popover)" }}
+            >
               <SelectItem value="single_agent">
                 {t("workspace.settings.agent.orchestrator.executionSingle")}
               </SelectItem>
@@ -367,7 +370,10 @@ export function WorkspaceOrchestratorSettingsSection() {
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className={workspaceSettingsSelectContentClass}>
+                  <SelectContent
+              className={workspaceSettingsSelectContentClass}
+              style={{ zIndex: "var(--z-panel-popover)" }}
+            >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>
@@ -396,7 +402,10 @@ export function WorkspaceOrchestratorSettingsSection() {
                   <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className={workspaceSettingsSelectContentClass}>
+                  <SelectContent
+              className={workspaceSettingsSelectContentClass}
+              style={{ zIndex: "var(--z-panel-popover)" }}
+            >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>
@@ -425,7 +434,10 @@ export function WorkspaceOrchestratorSettingsSection() {
                   <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className={workspaceSettingsSelectContentClass}>
+                  <SelectContent
+              className={workspaceSettingsSelectContentClass}
+              style={{ zIndex: "var(--z-panel-popover)" }}
+            >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>

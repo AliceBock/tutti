@@ -133,4 +133,16 @@ test("workspace settings exposes Orchestrator under Agent tabs", () => {
     panelSource,
     /agentTab === "orchestrator"[\s\S]{0,220}<WorkspaceOrchestratorSettingsSection \/>/
   );
+  const orchestratorSource = readFileSync(
+    resolve(directory, "WorkspaceOrchestratorSettingsSection.tsx"),
+    "utf8"
+  );
+  const selectContentCount = (
+    orchestratorSource.match(/<SelectContent\b/g) ?? []
+  ).length;
+  const popoverZIndexCount = (
+    orchestratorSource.match(/zIndex:\s*"var\(--z-panel-popover\)"/g) ?? []
+  ).length;
+  assert.ok(selectContentCount >= 4);
+  assert.equal(popoverZIndexCount, selectContentCount);
 });
