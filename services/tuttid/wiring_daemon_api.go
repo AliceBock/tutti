@@ -593,9 +593,11 @@ func buildDaemonAPI(
 	tuttiModeExecutions.ReviewerRoles = orchestratorRoleProfiles
 	tuttiModeExecutions.LoopSettings = orchestratorRoleProfiles
 	tuttiModeExecutions.RoleAssignments = orchestratorRoleProfiles
+	tuttiModeExecutions.RoleTargets = orchestratorRoleProfiles
 	tuttiModeExecutions.RoleDispatchTargets = tuttiModeRoleAgentAdapter{
 		Host:     agentHost,
 		Sessions: agentSessionService,
+		Turns:    agentActivityRepo,
 	}
 	if roleStore, ok := store.(tuttimodeexecutionservice.RoleDispatchStore); ok {
 		tuttiModeExecutions.RoleDispatches = roleStore
@@ -636,7 +638,7 @@ func buildDaemonAPI(
 		TurnSnapshots:     tuttiModeActivations,
 		Revisions:         workspacedata.WorkflowRevisionFiles{StateDir: tuttitypes.DefaultStateDir()},
 		Publisher:         eventstreamservice.WorkspaceWorkflowPublisher{Service: events},
-		IssueMaterializer: tuttimodeplanservice.WorkspaceIssueMaterializer{Issues: &issueService},
+		IssueMaterializer: tuttimodeplanservice.WorkspaceIssueMaterializer{Issues: &issueService, Roles: orchestratorRoleProfiles},
 		FeedbackDispatcher: &tuttiModePlanFeedbackDispatcher{
 			Agents:    agentSessionService,
 			TurnLinks: workflowStore,
@@ -833,6 +835,7 @@ func buildDaemonAPI(
 		Preferences:      preferences, TuttiModePlans: tuttiModePlans,
 		TuttiModeExecutions:  tuttiModeExecutions,
 		TuttiModeActivations: tuttiModeActivations,
+		OrchestratorRoles:    orchestratorRoleProfiles,
 		Browser:              browserService, Computer: computerService,
 		AppCommands: appCLIRegistry,
 	})

@@ -28,6 +28,7 @@ import (
 )
 
 type daemonCLIRegistryInput struct {
+	OrchestratorRoles    tuttimodeplancli.OrchestratorRoles
 	Workspaces           workspaceservice.CatalogService
 	Issues               *workspaceservice.IssueManagerService
 	Apps                 *workspaceservice.AppCenterService
@@ -81,7 +82,8 @@ func buildDaemonCLIRegistry(
 			input.TuttiModeExecutions,
 		).WithTuttiModeActivations(input.TuttiModeActivations).
 			WithLoopDecisions(input.TuttiModeExecutions).
-			WithLoopStates(input.TuttiModeExecutions),
+			WithLoopStates(input.TuttiModeExecutions).
+			WithOrchestratorRoles(input.OrchestratorRoles),
 		tuttigoalreviewcli.NewProvider(
 			input.TuttiModeExecutions,
 			input.AgentSessions,

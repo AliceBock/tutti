@@ -64,13 +64,13 @@ Tutti Mode executions follow the `my-superpowers` delivery stages. The workspace
 Orchestrator role profile binds each stage to a live Agent target without
 hardcoding a provider:
 
-| Role                   | Used for                                                 |
-| ---------------------- | -------------------------------------------------------- |
-| `planner`              | plan authoring and revision                              |
-| `executor`             | single-agent execution of the accepted task graph        |
-| `reviewer`             | read-only Goal Review (independent review default)       |
-| `repair_planner`       | targeted repair planning after a non-satisfied verdict   |
-| `architecture_advisor` | optional structural decomposition before repair          |
+| Role                   | Used for                                               |
+| ---------------------- | ------------------------------------------------------ |
+| `planner`              | plan authoring and revision                            |
+| `executor`             | single-agent execution of the accepted task graph      |
+| `reviewer`             | read-only Goal Review (independent review default)     |
+| `repair_planner`       | targeted repair planning after a non-satisfied verdict |
+| `architecture_advisor` | optional structural decomposition before repair        |
 
 Each binding carries `agentTargetId` plus optional `model` and
 `reasoningEffort`. The profile also stores `executionMode`
@@ -88,6 +88,11 @@ is read live at dispatch time. Changing a role never requires restarting
 `tuttid` and never rewrites session history: the independent reviewer launch
 resolves the current `reviewer` binding and passes its model and effort into the
 dedicated read-only session.
+
+Planning reads the workspace bindings with `tutti plan roles --json`. When
+the accepted plan becomes an Issue, first-round tasks without an explicit
+target inherit the saved executor target and any unset model and effort
+defaults. A task with a managed model plan keeps its model selection.
 
 The loop gate dispatches the configured repair roles as dedicated sessions and
 accepts an optional per-decision role-target override, so one loop round can

@@ -452,6 +452,10 @@ The public command set is deliberately narrow:
   task graph) after the user requests changes. When the user rejects the
   review, the daemon also proactively starts a feedback turn on the source
   session instructing the Agent to revise, so the Agent does not have to poll;
+- `tutti plan roles --json` reads the current workspace Orchestrator profile.
+  It returns `workspaceId`, `executionMode`, `maxLoopRounds`, `gateMode`, and
+  assigned `roles` in workflow order. Each entry includes `role`,
+  `agentTargetId`, and optional `model` and `reasoningEffort`.
 - `tutti plan get --workflow-id <id>` returns the caller-session-scoped
   authoritative snapshot;
 - `tutti plan issue get --issue-id <id>` returns the source-session-scoped

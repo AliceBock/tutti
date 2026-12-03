@@ -466,3 +466,41 @@ func TestRootTurnSettlementQueuesMainWakeRecoveryInsteadOfSendingInline(t *testi
 		t.Fatalf("queued workspaces = %#v, want workspace-1", queue.workspaceIDs)
 	}
 }
+
+type roleObservationHost struct {
+	canonicalWakeTurnHost
+	activeTurnID string
+}
+
+func (host roleObservationHost) GetSession(context.Context, agenthost.SessionRef) (agenthost.GetSessionResult, error) {
+	return agenthost.GetSessionResult{Canonical: agentactivitybiz.Session{ActiveTurnID: host.activeTurnID}}, nil
+}
+
+type latestRoleTurnReader struct {
+	turn agentactivitybiz.Turn
+}
+
+func (reader latestRoleTurnReader) GetLatestTurn(context.Context, string, string) (agentactivitybiz.Turn, bool, error) {
+	return reader.turn, true, nil
+}
+
+func TestRoleAdapterObservesCanonicalTurnAndSettlement(t *testing.T) {
+	adapter := tuttiModeRoleAgentAdapter{
+		Host:  roleObservationHost{activeTurnID: "active"},
+		Turns: latestRoleTurnReader{turn: agentactivitybiz.Turn{TurnID: "latest-settled", Phase: agentactivitybiz.TurnPhaseSettled}},
+	}
+	active, err := adapter.ObserveRoleSession(context.Background(), "workspace", "session")
+	if err != nil || !active.Found || !active.Busy || active.Settled || active.TurnID != "active" {
+		t.Fatalf("active observation=%+v err=%v", active, err)
+	}
+	adapter.Host = roleObservationHost{}
+	settled, err := adapter.ObserveRoleSession(context.Background(), "workspace", "session")
+	if err != nil || !settled.Found || settled.Busy || !settled.Settled || settled.TurnID != "latest-settled" {
+		t.Fatalf("settled observation=%+v err=%v", settled, err)
+	}
+	adapter.Host = wrappedMissingWakeSessionHost{}
+	absent, err := adapter.ObserveRoleSession(context.Background(), "workspace", "session")
+	if err != nil || absent.Found || absent.TurnID != "" {
+		t.Fatalf("absent observation=%+v err=%v", absent, err)
+	}
+}

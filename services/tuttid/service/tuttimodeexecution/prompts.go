@@ -134,13 +134,17 @@ Independent reviewer evidence:
 						wake.ReviewID, wake.ReviewVerdict, wake.ReviewSummary,
 					)
 					if wake.ReviewVerdict != executionbiz.GoalReviewVerdictSatisfied {
+						pendingGate := wake.PendingGate
+						if pendingGate == executionbiz.GateKindNone {
+							pendingGate = executionbiz.GateKindReviewVerdict
+						}
 						reviewEvidence += `
 The daemon never advances a repair round on its own. Record the typed choice explicitly; the loop accepts direct_repair, architecture_then_repair, or stop_for_manual, and a reached round cap accepts only stop_for_manual.
 ` + executionbiz.LoopGateInstruction(
 							wake.IssueID,
 							wake.CheckpointID,
 							wake.CheckpointRevision,
-							executionbiz.GateKindReviewVerdict,
+							pendingGate,
 						) + `
 
 Completing despite this non-satisfied recommendation requires a nonempty --disagreement-reason that will be audited.`

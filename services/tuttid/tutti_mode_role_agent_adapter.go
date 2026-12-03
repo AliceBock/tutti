@@ -20,6 +20,9 @@ import (
 type tuttiModeRoleAgentAdapter struct {
 	Host     tuttiModeMainWakeHost
 	Sessions tuttiModeReviewerSessionCreator
+	Turns    interface {
+		GetLatestTurn(context.Context, string, string) (agentactivitybiz.Turn, bool, error)
+	}
 }
 
 func (adapter tuttiModeRoleAgentAdapter) ExecuteRole(
@@ -107,9 +110,23 @@ func (adapter tuttiModeRoleAgentAdapter) ObserveRoleSession(
 		}
 		return executionbiz.RoleSessionObservation{}, err
 	}
-	return executionbiz.RoleSessionObservation{
-		Busy: strings.TrimSpace(result.Canonical.ActiveTurnID) != "",
-	}, nil
+	observation := executionbiz.RoleSessionObservation{
+		Found:  true,
+		TurnID: strings.TrimSpace(result.Canonical.ActiveTurnID),
+	}
+	observation.Busy = observation.TurnID != ""
+	if observation.Busy || adapter.Turns == nil {
+		return observation, nil
+	}
+	turn, found, err := adapter.Turns.GetLatestTurn(ctx, workspaceID, sessionID)
+	if err != nil {
+		return observation, err
+	}
+	if found {
+		observation.TurnID = turn.TurnID
+		observation.Settled = turn.Phase == agentactivitybiz.TurnPhaseSettled
+	}
+	return observation, nil
 }
 
 type tuttiModeRoleTurnSettler interface {

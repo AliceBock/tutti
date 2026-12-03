@@ -106,3 +106,115 @@ func TestSQLiteStoreRoleDispatchLifecycle(t *testing.T) {
 		t.Fatalf("current dispatch = %#v, error = %v", current, err)
 	}
 }
+
+type roleDispatchTestExecution struct {
+	store         *SQLiteStore
+	now           time.Time
+	workspaceID   string
+	issueID       string
+	executionID   string
+	checkpointID  string
+	graphRevision int64
+}
+
+func prepareRoleDispatchTestExecution(t *testing.T) roleDispatchTestExecution {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	store, err := OpenSQLiteStore(filepath.Join(t.TempDir(), "role-dispatch-id.sqlite"))
+	if err != nil {
+		t.Fatalf("OpenSQLiteStore() error = %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if err := store.Migrate(ctx); err != nil {
+		t.Fatalf("Migrate() error = %v", err)
+	}
+	const workspaceID, workflowID, sourceID = "ws-role-id", "workflow-role-id", "source-role-id"
+	prepareTuttiModeExecutionWorkspace(t, store, workspaceID, workflowID, sourceID, now)
+	issues := workspaceissues.Service{Store: store, Clock: func() time.Time { return now }}
+	issue, tasks := prepareTuttiModeIssueGraph(t, issues, workspaceID, workflowID, sourceID)
+	executions := &executionservice.Service{
+		Store: store, Clock: func() time.Time { return now },
+	}
+	createdIssue, _, aggregate, err := executions.Materialize(ctx, executionservice.MaterializeInput{
+		Issue: issue, Tasks: tasks, WorkflowID: workflowID,
+	})
+	if err != nil {
+		t.Fatalf("Materialize() error = %v", err)
+	}
+	checkpointID := aggregate.Execution.ActiveCheckpointID
+	if checkpointID == "" && len(aggregate.Checkpoints) > 0 {
+		checkpointID = aggregate.Checkpoints[0].ID
+	}
+	return roleDispatchTestExecution{
+		store: store, now: now, workspaceID: workspaceID,
+		issueID: createdIssue.IssueID, executionID: aggregate.Execution.ID,
+		checkpointID: checkpointID, graphRevision: aggregate.Execution.GraphRevision,
+	}
+}
+
+func TestSQLiteStoreRoleDispatchPreservesAdmittedDispatchID(t *testing.T) {
+	fixture := prepareRoleDispatchTestExecution(t)
+	dispatchID := "role-service-owned-dispatch"
+	admission := executionbiz.RoleDispatchAdmission{
+		DispatchID:     dispatchID,
+		WorkspaceID:    fixture.workspaceID,
+		ExecutionID:    fixture.executionID,
+		IssueID:        fixture.issueID,
+		CheckpointID:   fixture.checkpointID,
+		GraphRevision:  fixture.graphRevision,
+		Round:          1,
+		Role:           "repair_planner",
+		Decision:       executionbiz.LoopDecisionDirectRepair,
+		AgentTargetID:  "local:codex",
+		SessionID:      executionbiz.RoleDispatchSessionID(dispatchID),
+		ClientSubmitID: executionbiz.RoleDispatchClientSubmitID(dispatchID),
+		Now:            fixture.now,
+	}
+	dispatch, err := fixture.store.AdmitTuttiModeRoleDispatch(
+		context.Background(), admission,
+	)
+	if err != nil {
+		t.Fatalf("AdmitTuttiModeRoleDispatch() error = %v", err)
+	}
+	if dispatch.ID != admission.DispatchID {
+		t.Fatalf("dispatch id = %q, want admitted %q", dispatch.ID, admission.DispatchID)
+	}
+	if got := executionbiz.RoleDispatchSessionID(dispatch.ID); got != dispatch.SessionID {
+		t.Fatalf("session id = %q, want derived %q", dispatch.SessionID, got)
+	}
+}
+
+func TestSQLiteStoreRoleDispatchDerivesDispatchIDWhenAbsent(t *testing.T) {
+	fixture := prepareRoleDispatchTestExecution(t)
+	const requestID = "legacy-request"
+	wantDispatchID := executionbiz.RoleDispatchID(
+		fixture.executionID, 1, "repair_planner", requestID,
+	)
+	admission := executionbiz.RoleDispatchAdmission{
+		WorkspaceID:    fixture.workspaceID,
+		ExecutionID:    fixture.executionID,
+		IssueID:        fixture.issueID,
+		CheckpointID:   fixture.checkpointID,
+		GraphRevision:  fixture.graphRevision,
+		Round:          1,
+		Role:           "repair_planner",
+		Decision:       executionbiz.LoopDecisionDirectRepair,
+		AgentTargetID:  "local:codex",
+		SessionID:      executionbiz.RoleDispatchSessionID(wantDispatchID),
+		ClientSubmitID: requestID,
+		Now:            fixture.now,
+	}
+	dispatch, err := fixture.store.AdmitTuttiModeRoleDispatch(
+		context.Background(), admission,
+	)
+	if err != nil {
+		t.Fatalf("AdmitTuttiModeRoleDispatch() error = %v", err)
+	}
+	if dispatch.ID != wantDispatchID {
+		t.Fatalf("dispatch id = %q, want derived %q", dispatch.ID, wantDispatchID)
+	}
+	if got := executionbiz.RoleDispatchSessionID(dispatch.ID); got != dispatch.SessionID {
+		t.Fatalf("session id = %q, want derived %q", dispatch.SessionID, got)
+	}
+}

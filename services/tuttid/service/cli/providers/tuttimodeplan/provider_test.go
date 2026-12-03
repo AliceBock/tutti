@@ -2,6 +2,7 @@ package tuttimodeplan
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
+	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	activationbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeactivation"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 	workflowbiz "github.com/tutti-os/tutti/services/tuttid/biz/workspaceworkflow"
@@ -74,6 +76,7 @@ func TestProviderExposesAgentPlanAndExecutionCommands(t *testing.T) {
 		"tutti-mode-plan.plan.propose",
 		"tutti-mode-plan.plan.revise",
 		"tutti-mode-plan.plan.get",
+		"tutti-mode-plan.plan.roles",
 		"tutti-mode-plan.plan.issue.mutate",
 		"tutti-mode-plan.plan.issue.schedule",
 		"tutti-mode-plan.plan.issue.acknowledge",
@@ -220,15 +223,21 @@ func (scheduler *recordingIssueScheduler) ScheduleTuttiModeIssue(
 	}, nil
 }
 
+func findPlanIssueCommand(t *testing.T, commands []cliservice.Command, name string) cliservice.Command {
+	t.Helper()
+	id := "tutti-mode-plan.plan.issue." + name
+	for _, command := range commands {
+		if command.Capability.ID == id {
+			return command
+		}
+	}
+	t.Fatalf("missing command %q", id)
+	return cliservice.Command{}
+}
+
 func TestProviderExposesSourceScopedIssueScheduleCommand(t *testing.T) {
 	commands := NewProvider(nil, &recordingPlans{}, nil, &recordingIssueScheduler{}).Commands()
-	if len(commands) != 8 {
-		t.Fatalf("commands = %#v, want schedule and acknowledge commands", commands)
-	}
-	command := commands[4]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.schedule" {
-		t.Fatalf("schedule command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "schedule")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	for _, name := range []string{
 		"issue-id", "checkpoint-id", "expected-graph-revision",
@@ -245,10 +254,7 @@ func TestProviderExposesSourceScopedIssueScheduleCommand(t *testing.T) {
 
 func TestProviderExposesSourceScopedIssueMutateCommand(t *testing.T) {
 	commands := NewProvider(nil, &recordingPlans{}, nil).Commands()
-	command := commands[3]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.mutate" {
-		t.Fatalf("mutate command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "mutate")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	for _, name := range []string{
 		"issue-id", "checkpoint-id", "expected-graph-revision",
@@ -275,13 +281,7 @@ func TestProviderExposesSourceScopedIssueExecutionSnapshot(t *testing.T) {
 		&recordingExecutionReads{},
 	)
 	commands := provider.Commands()
-	if len(commands) != 10 {
-		t.Fatalf("commands = %#v, want execution snapshot and resume commands", commands)
-	}
-	command := commands[8]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.get" {
-		t.Fatalf("execution snapshot command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "get")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	if _, ok := properties["issue-id"]; !ok {
 		t.Fatalf("execution snapshot properties = %#v", properties)
@@ -289,10 +289,7 @@ func TestProviderExposesSourceScopedIssueExecutionSnapshot(t *testing.T) {
 	if _, exists := properties["source-session-id"]; exists {
 		t.Fatalf("execution snapshot exposes untrusted source-session-id: %#v", properties)
 	}
-	resume := commands[9]
-	if resume.Capability.ID != "tutti-mode-plan.plan.issue.resume" {
-		t.Fatalf("resume command id = %q", resume.Capability.ID)
-	}
+	resume := findPlanIssueCommand(t, commands, "resume")
 	resumeProperties := resume.Capability.InputSchema["properties"].(map[string]any)
 	if _, ok := resumeProperties["issue-id"]; !ok {
 		t.Fatalf("resume properties = %#v", resumeProperties)
@@ -313,13 +310,7 @@ func TestProviderExposesSourceScopedIssueAcknowledgeCommand(t *testing.T) {
 		acknowledger,
 	)
 	commands := provider.Commands()
-	if len(commands) != 8 {
-		t.Fatalf("commands = %#v, want acknowledge command", commands)
-	}
-	command := commands[5]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.acknowledge" {
-		t.Fatalf("acknowledge command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "acknowledge")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	for _, name := range []string{
 		"issue-id", "checkpoint-id", "expected-graph-revision", "request-id",
@@ -338,13 +329,7 @@ func TestProviderExposesSourceScopedIssueAcknowledgeCommand(t *testing.T) {
 
 func TestProviderExposesSourceScopedGoalReviewCompleteCommand(t *testing.T) {
 	commands := NewProvider(nil, &recordingPlans{}, nil).Commands()
-	if len(commands) != 8 {
-		t.Fatalf("commands = %#v, want source-main complete command", commands)
-	}
-	command := commands[6]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.complete" {
-		t.Fatalf("complete command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "complete")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	for _, name := range []string{
 		"issue-id", "checkpoint-id", "expected-graph-revision",
@@ -365,10 +350,7 @@ func TestProviderExposesSourceScopedGoalReviewCompleteCommand(t *testing.T) {
 
 func TestProviderExposesSourceScopedIssueStopCommand(t *testing.T) {
 	commands := NewProvider(nil, &recordingPlans{}, nil).Commands()
-	command := commands[7]
-	if command.Capability.ID != "tutti-mode-plan.plan.issue.stop" {
-		t.Fatalf("stop command id = %q", command.Capability.ID)
-	}
+	command := findPlanIssueCommand(t, commands, "stop")
 	properties := command.Capability.InputSchema["properties"].(map[string]any)
 	for _, name := range []string{
 		"issue-id", "checkpoint-id", "expected-graph-revision",
@@ -1539,5 +1521,51 @@ func TestRunIssueGetProjectsLoopState(t *testing.T) {
 		loop["checkpointId"] != "checkpoint-1" ||
 		loop["graphRevision"] != int64(4) {
 		t.Fatalf("loop projection = %#v", loop)
+	}
+}
+
+type savedRolesStub struct {
+	profile     orchestratorprofilebiz.Profile
+	workspaceID string
+}
+
+func (stub *savedRolesStub) Get(_ context.Context, workspaceID string) (orchestratorprofilebiz.Profile, error) {
+	stub.workspaceID = workspaceID
+	return stub.profile, nil
+}
+
+func TestPlanRolesCommandReturnsWorkspaceBindings(t *testing.T) {
+	profile := orchestratorprofilebiz.Empty("workspace")
+	profile.ExecutionMode = orchestratorprofilebiz.ExecutionModeMultiAgent
+	profile.GateMode = orchestratorprofilebiz.GateModeAutoUntilDecisionOrCap
+	profile.MaxLoopRounds = 4
+	profile.Roles[orchestratorprofilebiz.RoleExecutor] = orchestratorprofilebiz.Assignment{
+		AgentTargetID: "local:dsh", Model: "flash", ReasoningEffort: "high",
+	}
+	profile.Roles[orchestratorprofilebiz.RolePlanner] = orchestratorprofilebiz.Assignment{
+		AgentTargetID: "local:antigravity",
+	}
+	profile.Roles[orchestratorprofilebiz.RoleReviewer] = orchestratorprofilebiz.Assignment{}
+	stub := &savedRolesStub{profile: profile}
+	request := cliservice.InvokeRequest{
+		CommandID:  "tutti-mode-plan.plan.roles",
+		OutputMode: cliservice.OutputModeJSON,
+		Context:    cliservice.InvokeContext{WorkspaceID: "workspace"},
+	}
+	command := NewProvider(nil, nil, nil).WithOrchestratorRoles(stub).newRolesCommand()
+	output, err := command.Handler(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(output.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"executionMode":"multi_agent","gateMode":"auto_until_decision_or_cap","maxLoopRounds":4,"roles":[{"role":"planner","agentTargetId":"local:antigravity"},{"role":"executor","agentTargetId":"local:dsh","model":"flash","reasoningEffort":"high"}],"workspaceId":"workspace"}`
+	if string(got) != want || stub.workspaceID != "workspace" {
+		t.Fatalf("workspace=%q output=%s", stub.workspaceID, got)
+	}
+	if _, err := NewProvider(nil, nil, nil).newRolesCommand().Handler(context.Background(), request); !errors.Is(err, cliservice.ErrServiceUnavailable) {
+		t.Fatalf("unwired plan roles error=%v", err)
 	}
 }

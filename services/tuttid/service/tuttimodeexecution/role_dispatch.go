@@ -18,6 +18,10 @@ type RoleAssignmentResolver interface {
 	) (orchestratorprofilebiz.Assignment, bool, error)
 }
 
+type RoleTargetValidator interface {
+	ValidateRoleTarget(context.Context, string) error
+}
+
 // RoleWakePreparer queues a main wake after a delegated role settles.
 type RoleWakePreparer interface {
 	PrepareTuttiModeRoleSettledWake(
@@ -243,6 +247,9 @@ func (service Service) redispatchRole(
 	target executionbiz.RoleDispatchTarget,
 	dispatch executionbiz.RoleDispatch,
 ) error {
+	if reconciled, err := service.reconcileRoleDispatch(ctx, store, target, dispatch); reconciled {
+		return err
+	}
 	role := orchestratorprofilebiz.Role(dispatch.Role)
 	reviewSummary := service.latestReviewSummary(
 		ctx, dispatch.WorkspaceID, dispatch.IssueID,
@@ -297,15 +304,43 @@ func (service Service) redispatchRole(
 		ArchitectureSessionID: dispatch.ArchitectureSessionID,
 	})
 	if err != nil {
-		_ = store.FailTuttiModeRoleDispatch(
+		reconciled, observeErr := service.reconcileRoleDispatch(ctx, store, target, dispatch)
+		if reconciled {
+			return observeErr
+		}
+		if observeErr != nil {
+			// An uncertain observation cannot establish that launch failed.
+			return errors.Join(err, observeErr)
+		}
+		return errors.Join(err, store.FailTuttiModeRoleDispatch(
 			ctx, dispatch.WorkspaceID, dispatch.ID, err.Error(), service.now(),
-		)
-		return err
+		))
 	}
 	return store.MarkTuttiModeRoleDispatchDispatched(
 		ctx, dispatch.WorkspaceID, dispatch.ID,
 		delivery.CanonicalSessionID, delivery.CanonicalTurnID, service.now(),
 	)
+}
+
+func (service Service) reconcileRoleDispatch(
+	ctx context.Context,
+	store RoleDispatchStore,
+	target executionbiz.RoleDispatchTarget,
+	dispatch executionbiz.RoleDispatch,
+) (bool, error) {
+	observation, err := target.ObserveRoleSession(ctx, dispatch.WorkspaceID, dispatch.SessionID)
+	if err != nil || !observation.Found || observation.TurnID == "" {
+		return false, err
+	}
+	if err := store.MarkTuttiModeRoleDispatchDispatched(
+		ctx, dispatch.WorkspaceID, dispatch.ID, dispatch.SessionID, observation.TurnID, service.now(),
+	); err != nil {
+		return true, err
+	}
+	if observation.Settled {
+		return true, service.SettleRoleDispatch(ctx, dispatch.WorkspaceID, dispatch.SessionID, observation.TurnID)
+	}
+	return true, nil
 }
 
 // SettleRoleDispatch finalizes a delegated turn and chains architecture into

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
+	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 	workspaceservice "github.com/tutti-os/tutti/services/tuttid/service/workspace"
 )
@@ -315,4 +316,69 @@ func materializedExecutionFixture(t *testing.T, input MaterializeIssueInput) exe
 		t.Fatalf("NewInitialAggregate() error = %v", err)
 	}
 	return aggregate
+}
+
+type executorRoleStub struct {
+	assignment orchestratorprofilebiz.Assignment
+	err        error
+}
+
+func (stub executorRoleStub) ResolveRoleAssignment(_ context.Context, _, role string) (orchestratorprofilebiz.Assignment, bool, error) {
+	return stub.assignment, role == string(orchestratorprofilebiz.RoleExecutor) && stub.assignment.Assigned(), stub.err
+}
+
+func TestMaterializerUsesExecutorDefaultsOnCreateAndReplay(t *testing.T) {
+	input := materializeIssueFixture()
+	task := &input.ActionableItems[0].Task
+	task.AgentTargetID, task.ModelPlanID, task.Model = "", "", ""
+	target := &recordingWorkspaceIssueTarget{}
+	executor := orchestratorprofilebiz.Assignment{AgentTargetID: "local:dsh", Model: "flash", ReasoningEffort: "high"}
+	materializer := WorkspaceIssueMaterializer{Issues: target, Roles: executorRoleStub{assignment: executor}}
+	issueID, err := materializer.MaterializeIssue(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := target.input.Tasks[0]
+	if got.AgentTargetID != executor.AgentTargetID || got.Model != executor.Model || got.ReasoningEffort != executor.ReasoningEffort {
+		t.Fatalf("materialized task = %#v", got)
+	}
+	if task.AgentTargetID != "" || task.Model != "" || task.ReasoningEffort != "" {
+		t.Fatalf("caller task mutated: %#v", task)
+	}
+	target.createErr = workspaceissues.ErrIssueAlreadyExists
+	target.execution = materializedExecutionFixture(t, input)
+	target.existing = materializedIssueDetailFixture(input)
+	target.existing.Tasks[0].AgentTargetID = executor.AgentTargetID
+	target.existing.Tasks[0].Model = executor.Model
+	target.existing.Tasks[0].ReasoningEffort = executor.ReasoningEffort
+	if replay, err := materializer.MaterializeIssue(context.Background(), input); err != nil || replay != issueID {
+		t.Fatalf("replay=%q err=%v, want %q", replay, err, issueID)
+	}
+}
+
+func TestMaterializerPreservesExplicitLaunchChoices(t *testing.T) {
+	for _, test := range []struct {
+		name, targetID, model, modelPlanID, effort, wantTarget string
+	}{
+		{"explicit target", "local:codex", "explicit", "", "low", "local:codex"},
+		{"managed model plan", "", "", "managed", "low", "local:dsh"},
+		{"explicit model", "", "explicit", "", "low", "local:dsh"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input := materializeIssueFixture()
+			task := &input.ActionableItems[0].Task
+			task.AgentTargetID, task.Model, task.ModelPlanID, task.ReasoningEffort = test.targetID, test.model, test.modelPlanID, test.effort
+			target := &recordingWorkspaceIssueTarget{}
+			materializer := WorkspaceIssueMaterializer{Issues: target, Roles: executorRoleStub{
+				assignment: orchestratorprofilebiz.Assignment{AgentTargetID: "local:dsh", Model: "flash", ReasoningEffort: "high"},
+			}}
+			if _, err := materializer.MaterializeIssue(context.Background(), input); err != nil {
+				t.Fatal(err)
+			}
+			got := target.input.Tasks[0]
+			if got.AgentTargetID != test.wantTarget || got.Model != test.model || got.ModelPlanID != test.modelPlanID || got.ReasoningEffort != test.effort {
+				t.Fatalf("materialized task = %#v", got)
+			}
+		})
+	}
 }

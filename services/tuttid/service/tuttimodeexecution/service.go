@@ -122,6 +122,7 @@ type Service struct {
 	RoleDispatches             RoleDispatchStore
 	RoleDispatchTargets        executionbiz.RoleDispatchTarget
 	RoleAssignments            RoleAssignmentResolver
+	RoleTargets                RoleTargetValidator
 	RoleWakes                  RoleWakePreparer
 	ReviewerActivity           ReviewerActivityReader
 	BeforeGoalReviewCommitStep func(string) error

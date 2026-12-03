@@ -82,6 +82,7 @@ export const enTuttiModePlan = {
   orchestratorSaving: "Saving",
   orchestratorSaved: "Saved",
   orchestratorInvalidRounds: "Max rounds must be 1-10",
+  orchestratorModelWithoutTarget: "Model and effort require an Agent target",
   orchestratorSaveFailed: "Couldn't save the Orchestrator profile",
   orchestratorDecisionFailed: "Couldn't record the loop decision",
   orchestratorLoopTitle: "Review loop",
@@ -95,7 +96,8 @@ export const enTuttiModePlan = {
   orchestratorOverrideLabel: "Next step agent",
   orchestratorDeciding: "Recording",
   orchestratorDispatchDispatched: "Delegated role session started",
-  orchestratorDispatchSkipped: "No role target configured; repair stays in the source session",
+  orchestratorDispatchSkipped:
+    "No role target configured; repair stays in the source session",
   orchestratorDispatchFailed: "Couldn't start the delegated role session",
   orchestratorLoopUnavailable: "No execution yet"
 } as const;

@@ -153,6 +153,22 @@ func (service Service) ResolveRoleAssignment(
 	return assignment, true, nil
 }
 
+// ValidateRoleTarget checks a one-off override against the same catalog as saved roles.
+func (service Service) ValidateRoleTarget(ctx context.Context, agentTargetID string) error {
+	id := strings.TrimSpace(agentTargetID)
+	if id == "" {
+		return ErrUnknownAgentTarget
+	}
+	if service.Targets == nil {
+		return nil
+	}
+	targets, err := service.loadTargets(ctx)
+	if err != nil {
+		return err
+	}
+	return validateAgentTarget(targets, id)
+}
+
 func (service Service) validateTargets(
 	ctx context.Context,
 	profile orchestratorprofilebiz.Profile,
@@ -160,27 +176,39 @@ func (service Service) validateTargets(
 	if service.Targets == nil || len(profile.Roles) == 0 {
 		return nil
 	}
+	targets, err := service.loadTargets(ctx)
+	if err != nil {
+		return err
+	}
+	for role, assignment := range profile.Roles {
+		if assignment.Assigned() {
+			if err := validateAgentTarget(targets, assignment.AgentTargetID); err != nil {
+				return fmt.Errorf("%s %w", role, err)
+			}
+		}
+	}
+	return nil
+}
+
+func (service Service) loadTargets(ctx context.Context) (map[string]agenttargetbiz.Target, error) {
 	targets, err := service.Targets.List(ctx)
 	if err != nil {
-		return fmt.Errorf("list agent targets: %w", err)
+		return nil, fmt.Errorf("list agent targets: %w", err)
 	}
 	byID := make(map[string]agenttargetbiz.Target, len(targets))
 	for _, target := range targets {
 		byID[strings.TrimSpace(target.ID)] = target
 	}
-	for role, assignment := range profile.Roles {
-		if !assignment.Assigned() {
-			continue
-		}
-		target, found := byID[assignment.AgentTargetID]
-		if !found {
-			return fmt.Errorf("%s target %q: %w",
-				role, assignment.AgentTargetID, ErrUnknownAgentTarget)
-		}
-		if !target.Enabled {
-			return fmt.Errorf("%s target %q: %w",
-				role, assignment.AgentTargetID, ErrDisabledAgentTarget)
-		}
+	return byID, nil
+}
+
+func validateAgentTarget(targets map[string]agenttargetbiz.Target, id string) error {
+	target, found := targets[id]
+	if !found {
+		return fmt.Errorf("target %q: %w", id, ErrUnknownAgentTarget)
+	}
+	if !target.Enabled {
+		return fmt.Errorf("target %q: %w", id, ErrDisabledAgentTarget)
 	}
 	return nil
 }

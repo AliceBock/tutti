@@ -14,6 +14,7 @@ import (
 	"time"
 
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
+	agenttargetbiz "github.com/tutti-os/tutti/services/tuttid/biz/agenttarget"
 	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
 	workspacebiz "github.com/tutti-os/tutti/services/tuttid/biz/workspace"
@@ -230,10 +231,17 @@ type recordingLauncher struct {
 	release                 chan struct{}
 }
 
+type conformanceRoleCatalog []agenttargetbiz.Target
+
+func (catalog conformanceRoleCatalog) List(context.Context) ([]agenttargetbiz.Target, error) {
+	return catalog, nil
+}
+
 type recordingRoleDispatchTarget struct {
-	mu       sync.Mutex
-	launches []tuttimodeexecutionconformance.RoleLaunchSnapshot
-	turns    int
+	mu           sync.Mutex
+	launches     []tuttimodeexecutionconformance.RoleLaunchSnapshot
+	turns        int
+	observations map[string]executionbiz.RoleSessionObservation
 }
 
 func (target *recordingRoleDispatchTarget) ExecuteRole(
@@ -257,10 +265,12 @@ func (target *recordingRoleDispatchTarget) ExecuteRole(
 	}, nil
 }
 
-func (*recordingRoleDispatchTarget) ObserveRoleSession(
-	context.Context, string, string,
+func (target *recordingRoleDispatchTarget) ObserveRoleSession(
+	_ context.Context, _, sessionID string,
 ) (executionbiz.RoleSessionObservation, error) {
-	return executionbiz.RoleSessionObservation{}, nil
+	target.mu.Lock()
+	defer target.mu.Unlock()
+	return target.observations[sessionID], nil
 }
 
 func (target *recordingRoleDispatchTarget) snapshots() []tuttimodeexecutionconformance.RoleLaunchSnapshot {
@@ -440,7 +450,16 @@ func newSQLiteConformanceDriver(t *testing.T) *sqliteConformanceDriver {
 	automationTurns := &recordingAutomationTurnCanceller{}
 	roleTarget := &recordingRoleDispatchTarget{}
 	reviewTarget := newConformanceReviewTargetResolver()
-	orchestratorProfiles := &tuttimodeorchestratorservice.Service{Store: store}
+	orchestratorProfiles := &tuttimodeorchestratorservice.Service{
+		Store: store,
+		Targets: conformanceRoleCatalog{
+			{ID: "profile-reviewer", Enabled: true},
+			{ID: "local:codex", Enabled: true},
+			{ID: "local:claude-code", Enabled: true},
+			{ID: "local:antigravity", Enabled: true},
+			{ID: "disabled-target", Enabled: false},
+		},
+	}
 	executions := &tuttimodeexecutionservice.Service{
 		Store: store, Wakes: wakeStore, MainWakeTargets: wakeTarget,
 		ReviewerActivity: store, ReviewerTargets: reviewer, Clock: clock.Now,
@@ -449,6 +468,7 @@ func newSQLiteConformanceDriver(t *testing.T) *sqliteConformanceDriver {
 		LoopSettings:           orchestratorProfiles,
 		ReviewContext:          reviewTarget,
 		RoleAssignments:        orchestratorProfiles,
+		RoleTargets:            orchestratorProfiles,
 		RoleDispatches:         store,
 		RoleWakes:              store,
 		RoleDispatchTargets:    roleTarget,
@@ -486,7 +506,7 @@ func newSQLiteConformanceDriver(t *testing.T) *sqliteConformanceDriver {
 	driver.plans = &tuttimodeplanservice.Service{
 		Store:             store,
 		Revisions:         driver.revisions,
-		IssueMaterializer: tuttimodeplanservice.WorkspaceIssueMaterializer{Issues: &driver.issues},
+		IssueMaterializer: tuttimodeplanservice.WorkspaceIssueMaterializer{Issues: &driver.issues, Roles: orchestratorProfiles},
 		Now:               clock.Now,
 	}
 	return driver
