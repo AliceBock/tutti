@@ -139,7 +139,7 @@ func (c *Controller) finalizeBlockingExecTurn(
 	rootProviderLifecycle bool,
 	directCanonicalTerminalCommitted bool,
 ) {
-	if !rootProviderLifecycle || directCanonicalTerminalCommitted {
+	if !rootProviderLifecycle || directCanonicalTerminalCommitted || session.IsSideConversation() {
 		_, _ = c.finishTurn(session, turnID)
 		return
 	}

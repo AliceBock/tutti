@@ -4,7 +4,9 @@ import (
 	"context"
 	"strings"
 
+	agentruntime "github.com/tutti-os/tutti/packages/agent/daemon/runtime"
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
+	agentactivitybiz "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 )
 
 // SideConversation is a runtime-only projection. It must never be converted
@@ -60,6 +62,9 @@ func (s *Service) OpenSideConversation(
 	if workspaceID == "" || sourceAgentSessionID == "" ||
 		input.SideAgentSessionID == "" || input.RequestID == "" {
 		return SideConversation{}, ErrInvalidArgument
+	}
+	if referenceContext := s.sideConversationReferenceContext(ctx, workspaceID, sourceAgentSessionID); referenceContext != "" {
+		ctx = agentruntime.WithSideConversationReferenceContext(ctx, referenceContext)
 	}
 	result, err := s.ApplicationHost().OpenSideConversation(
 		ctx,
@@ -161,4 +166,101 @@ func (s *Service) CloseSideConversation(
 		workspaceID,
 		sideAgentSessionID,
 	)
+}
+
+const (
+	sideReferenceMessageLimit      = 24
+	sideReferencePerMessageMaxRune = 1200
+	sideReferenceTotalMaxRune      = 8000
+)
+
+func (s *Service) sideConversationReferenceContext(
+	ctx context.Context,
+	workspaceID string,
+	sourceAgentSessionID string,
+) string {
+	if s == nil {
+		return ""
+	}
+	page, err := s.ListMessages(ctx, workspaceID, sourceAgentSessionID, ListMessagesInput{
+		Limit: sideReferenceMessageLimit,
+		Order: agentactivitybiz.MessageOrderDesc,
+	})
+	if err != nil || len(page.Messages) == 0 {
+		return ""
+	}
+	return formatSideConversationReferenceMessages(page.Messages)
+}
+
+func formatSideConversationReferenceMessages(descMessages []SessionMessage) string {
+	var lines []string
+	totalRunes := 0
+	for i := len(descMessages) - 1; i >= 0; i-- {
+		msg := descMessages[i]
+		role := strings.ToLower(strings.TrimSpace(msg.Role))
+		if role != "user" && role != "assistant" {
+			continue
+		}
+		text := extractSideReferenceMessageText(msg.Payload)
+		if text == "" {
+			continue
+		}
+		text = truncateRunes(text, sideReferencePerMessageMaxRune)
+		label := "User"
+		if role == "assistant" {
+			label = "Assistant"
+		}
+		entry := label + ": " + text
+		entryLen := len([]rune(entry))
+		if totalRunes+entryLen > sideReferenceTotalMaxRune {
+			remaining := sideReferenceTotalMaxRune - totalRunes
+			if remaining > 64 {
+				lines = append(lines, truncateRunes(entry, remaining))
+			}
+			break
+		}
+		lines = append(lines, entry)
+		totalRunes += entryLen + 1
+	}
+	return strings.Join(lines, "\n\n")
+}
+
+func extractSideReferenceMessageText(payload map[string]any) string {
+	if len(payload) == 0 {
+		return ""
+	}
+	if text, ok := payload["text"].(string); ok {
+		if trimmed := strings.TrimSpace(text); trimmed != "" {
+			return trimmed
+		}
+	}
+	if blocks, ok := payload["content"].([]any); ok {
+		var parts []string
+		for _, raw := range blocks {
+			block, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if text, ok := block["text"].(string); ok {
+				if trimmed := strings.TrimSpace(text); trimmed != "" {
+					parts = append(parts, trimmed)
+				}
+			}
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, "\n")
+		}
+	}
+	return ""
+}
+
+func truncateRunes(text string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	runes := []rune(text)
+	if len(runes) <= maxRunes {
+		return text
+	}
+	return string(runes[:maxRunes]) + "..."
 }
