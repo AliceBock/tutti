@@ -69,7 +69,7 @@ func (s *Service) ListPage(ctx context.Context, workspaceID string, input ListSe
 		}
 		result = append(result, cloneSession(projected))
 	}
-	result, err = s.withProtocolV2TurnStates(ctx, workspaceID, result)
+	result, err = s.projectSessionsForResponse(ctx, workspaceID, result)
 	if err != nil {
 		return SessionListPage{}, err
 	}

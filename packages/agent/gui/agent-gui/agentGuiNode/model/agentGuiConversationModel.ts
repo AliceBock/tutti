@@ -342,6 +342,9 @@ export function conversationSummaryFromAgentSession(
     cwd: session.cwd?.trim() ?? "",
     isolation: session.isolation,
     railSectionKey: session.railSectionKey,
+    ...(session.handoffGroupId?.trim()
+      ? { handoffGroupId: session.handoffGroupId.trim() }
+      : {}),
     project: resolveConversationProject(session, projectResolver),
     pinnedAtUnixMs: session.pinnedAtUnixMs ?? null,
     needsUserAction: options.needsUserAction ?? false,

@@ -177,4 +177,19 @@ func TestSQLiteStoreListPairedAgentSessionHandoffIDs(t *testing.T) {
 			}
 		}
 	}
+
+	groups, err := store.ListAgentSessionHandoffGroupIDs(ctx, ws, []string{"sess-a", idB, idC, "sess-unrelated", idDeleted})
+	if err != nil {
+		t.Fatalf("ListAgentSessionHandoffGroupIDs() error = %v", err)
+	}
+	groupA := groups["sess-a"]
+	if groupA == "" || groups[idB] != groupA || groups[idC] != groupA {
+		t.Fatalf("expected sess-a, %s, %s to share a non-empty group ID, got %v", idB, idC, groups)
+	}
+	if _, ok := groups["sess-unrelated"]; ok {
+		t.Fatalf("unrelated session should not have a handoff group: %v", groups)
+	}
+	if _, ok := groups[idDeleted]; ok {
+		t.Fatalf("deleted session should not have a handoff group: %v", groups)
+	}
 }

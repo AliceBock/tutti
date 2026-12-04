@@ -785,6 +785,7 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 		ProviderSessionId:    stringPointer(strings.TrimSpace(session.ProviderSessionID)),
 		PinnedAtUnixMs:       int64Pointer(session.PinnedAtUnixMS),
 		RailSectionKey:       strings.TrimSpace(session.RailSectionKey),
+		HandoffGroupId:       optionalStringPointer(strings.TrimSpace(session.HandoffGroupID)),
 		Resumable:            session.Resumable,
 		RootAgentSessionId:   optionalStringPointer(strings.TrimSpace(session.RootAgentSessionID)),
 		RootTurnId:           optionalStringPointer(strings.TrimSpace(session.RootTurnID)),

@@ -639,7 +639,7 @@ function DesktopAgentGUISurfaceImpl({
           agentTargetId,
           appendDraftToSession: true,
           draftPrompt: request.draftPrompt,
-          openInNewWindow: true,
+          openInNewWindow: false,
           provider: normalizeDesktopAgentGUIProvider(request.provider),
           workspaceId
         });

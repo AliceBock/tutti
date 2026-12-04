@@ -96,6 +96,8 @@ export interface AgentActivitySession {
   isolation?: AgentActivitySessionIsolation | null;
   /** Backend-owned conversation-rail membership; absent for non-rail runtimes. */
   railSectionKey?: string;
+  /** Canonical identifier shared by live sessions linked through handoff. */
+  handoffGroupId?: string | null;
   title: string;
   activeTurnId: string | null;
   activeTurn: AgentActivityTurn | null;

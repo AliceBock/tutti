@@ -13988,6 +13988,13 @@ components:
             Persisted conversation-rail membership key. Clients must use this
             exact key for section placement and must not infer membership from
             cwd or project paths.
+        handoffGroupId:
+          type: string
+          nullable: true
+          description: >-
+            Canonical identifier shared by two or more live sessions linked
+            through handoff in the same workspace. Omitted or null for ungrouped
+            sessions.
         activeTurnId:
           type: string
           nullable: true

@@ -6775,6 +6775,23 @@ button.agent-gui-node__conversation-section-toggle:hover
   gap: 2px;
 }
 
+.agent-gui-node__conversation-handoff-group {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  padding: 3px;
+  margin: 2px 0;
+  border-radius: 8px;
+  border: 1px solid var(--agent-gui-border-subtle, var(--line-2));
+  background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.agent-gui-node__conversation-section[data-kind="project"]
+  .agent-gui-node__conversation-handoff-group
+  .agent-gui-node__conversation-select {
+  padding-left: 22px;
+}
+
 .agent-gui-node__conversation-section-pagination {
   display: flex;
   flex-wrap: wrap;

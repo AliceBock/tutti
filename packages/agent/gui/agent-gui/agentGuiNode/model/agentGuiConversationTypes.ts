@@ -43,6 +43,7 @@ export interface AgentGUIConversationSummary {
   cwd: string;
   isolation?: AgentActivitySession["isolation"];
   railSectionKey?: string;
+  handoffGroupId?: string | null;
   project?: AgentGUIConversationProjectSummary | null;
   pinnedAtUnixMs?: number | null;
   sortTimeUnixMs?: number;

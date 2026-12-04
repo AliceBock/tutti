@@ -53,6 +53,9 @@ export function agentActivitySessionFromTuttidSession(
         }
       : null,
     railSectionKey: session.railSectionKey,
+    ...(session.handoffGroupId?.trim()
+      ? { handoffGroupId: session.handoffGroupId.trim() }
+      : {}),
     title: session.title ?? "",
     activeTurnId: session.activeTurnId,
     activeTurn: session.activeTurn ?? null,

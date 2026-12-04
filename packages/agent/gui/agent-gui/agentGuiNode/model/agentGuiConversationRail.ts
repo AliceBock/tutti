@@ -681,6 +681,7 @@ export function conversationSummariesRenderEqual(
     left.cwd === right.cwd &&
     left.isolation?.mode === right.isolation?.mode &&
     left.railSectionKey === right.railSectionKey &&
+    (left.handoffGroupId ?? null) === (right.handoffGroupId ?? null) &&
     left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
     left.sortTimeUnixMs === right.sortTimeUnixMs &&
     left.updatedAtUnixMs === right.updatedAtUnixMs &&
@@ -712,4 +713,46 @@ export function conversationProjectsRenderEqual(
         left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
         left.sectionKey === right.sectionKey)
   );
+}
+
+export type ConversationRailVisibleEntry<
+  T extends { handoffGroupId?: string | null }
+> =
+  | { kind: "single"; item: T }
+  | { kind: "handoff-group"; groupId: string; items: T[] };
+
+export function groupConversationRailVisibleItems<
+  T extends { handoffGroupId?: string | null }
+>(items: readonly T[]): ConversationRailVisibleEntry<T>[] {
+  const byGroup = new Map<string, T[]>();
+  for (const item of items) {
+    const groupId = item.handoffGroupId?.trim();
+    if (!groupId) continue;
+    const bucket = byGroup.get(groupId);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      byGroup.set(groupId, [item]);
+    }
+  }
+  const emittedGroups = new Set<string>();
+  const entries: ConversationRailVisibleEntry<T>[] = [];
+  for (const item of items) {
+    const groupId = item.handoffGroupId?.trim();
+    if (!groupId) {
+      entries.push({ kind: "single", item });
+      continue;
+    }
+    const members = byGroup.get(groupId);
+    if (!members || members.length < 2) {
+      entries.push({ kind: "single", item });
+      continue;
+    }
+    if (emittedGroups.has(groupId)) {
+      continue;
+    }
+    emittedGroups.add(groupId);
+    entries.push({ kind: "handoff-group", groupId, items: members });
+  }
+  return entries;
 }

@@ -2768,6 +2768,10 @@ export type WorkspaceAgentSession = {
    */
   railSectionKey: string;
   /**
+   * Canonical identifier shared by two or more live sessions linked through handoff in the same workspace.
+   */
+  handoffGroupId?: string | null;
+  /**
    * Protocol v2. The only turn reference kept on the session; null when no turn is in flight.
    */
   activeTurnId: string | null;

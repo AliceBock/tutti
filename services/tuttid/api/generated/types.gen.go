@@ -9948,8 +9948,9 @@ type WorkspaceAgentSession struct {
 	ProviderSessionId   *string                     `json:"providerSessionId"`
 
 	// RailSectionKey Persisted conversation-rail membership key. Clients must use this exact key for section placement and must not infer membership from cwd or project paths.
-	RailSectionKey string `json:"railSectionKey"`
-	Resumable      bool   `json:"resumable"`
+	RailSectionKey string  `json:"railSectionKey"`
+	HandoffGroupId *string `json:"handoffGroupId,omitempty"`
+	Resumable      bool    `json:"resumable"`
 
 	// RootAgentSessionId Root session that owns this child session. Null when kind is root.
 	RootAgentSessionId *string `json:"rootAgentSessionId"`

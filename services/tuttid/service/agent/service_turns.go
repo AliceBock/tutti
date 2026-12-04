@@ -219,14 +219,51 @@ func (s *Service) persistedActiveTurnID(ctx context.Context, workspaceID string,
 // session-associated activation read projection here so mutations cannot
 // accidentally return a partial Session that clears newer client state.
 func (s *Service) projectSessionForResponse(ctx context.Context, workspaceID string, session Session) (Session, error) {
-	return s.withProtocolV2TurnState(ctx, strings.TrimSpace(workspaceID), session)
+	wsID := strings.TrimSpace(workspaceID)
+	projected, err := s.withProtocolV2TurnState(ctx, wsID, session)
+	if err != nil {
+		return Session{}, err
+	}
+	enriched := s.withHandoffGroupIDs(ctx, wsID, []Session{projected})
+	return enriched[0], nil
 }
 
 // projectSessionsForResponse is the batched form of
 // projectSessionForResponse. List and section responses must use the same
 // projection contract as single-session mutations.
 func (s *Service) projectSessionsForResponse(ctx context.Context, workspaceID string, sessions []Session) ([]Session, error) {
-	return s.withProtocolV2TurnStates(ctx, strings.TrimSpace(workspaceID), sessions)
+	wsID := strings.TrimSpace(workspaceID)
+	projected, err := s.withProtocolV2TurnStates(ctx, wsID, sessions)
+	if err != nil {
+		return nil, err
+	}
+	return s.withHandoffGroupIDs(ctx, wsID, projected), nil
+}
+
+func (s *Service) withHandoffGroupIDs(ctx context.Context, workspaceID string, sessions []Session) []Session {
+	if s == nil || s.HandoffSessionReader == nil || len(sessions) == 0 || workspaceID == "" {
+		return sessions
+	}
+	groupReader, ok := s.HandoffSessionReader.(HandoffGroupReader)
+	if !ok {
+		return sessions
+	}
+	ids := make([]string, 0, len(sessions))
+	for _, session := range sessions {
+		if id := strings.TrimSpace(session.ID); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	groups, err := groupReader.ListAgentSessionHandoffGroupIDs(ctx, workspaceID, ids)
+	if err != nil || len(groups) == 0 {
+		return sessions
+	}
+	for index := range sessions {
+		if groupID := strings.TrimSpace(groups[strings.TrimSpace(sessions[index].ID)]); groupID != "" {
+			sessions[index].HandoffGroupID = groupID
+		}
+	}
+	return sessions
 }
 
 // withProtocolV2TurnState enriches the canonical response projection with the

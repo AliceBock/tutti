@@ -104,6 +104,7 @@ const styles = {
   conversationSectionActions: "agent-gui-node__conversation-section-actions",
   conversationSectionChevron: "agent-gui-node__conversation-section-chevron",
   conversationSectionEmpty: "agent-gui-node__conversation-section-empty",
+  conversationHandoffGroup: "agent-gui-node__conversation-handoff-group",
   conversationSectionHeader: "agent-gui-node__conversation-section-header",
   conversationSectionItems: "agent-gui-node__conversation-section-items",
   conversationSectionItemsInner:

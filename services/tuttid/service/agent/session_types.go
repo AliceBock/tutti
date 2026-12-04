@@ -300,6 +300,7 @@ type Session struct {
 	RailSectionKind      string
 	RailProjectPath      string
 	RailSectionKey       string
+	HandoffGroupID       string
 	Visible              bool
 	Resumable            bool
 	Settings             *ComposerSettings
@@ -618,6 +619,10 @@ type SessionTitleUpdater interface {
 
 type HandoffSessionReader interface {
 	ListPairedAgentSessionHandoffIDs(ctx context.Context, workspaceID string, agentSessionID string) ([]string, error)
+}
+
+type HandoffGroupReader interface {
+	ListAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string, sessionIDs []string) (map[string]string, error)
 }
 
 // ProviderRuntimeSession is an adapter/controller-private snapshot. Its

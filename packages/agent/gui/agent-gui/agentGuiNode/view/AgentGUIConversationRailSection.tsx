@@ -5,7 +5,10 @@ import type { ConversationSection } from "../agentGuiNodeViewConversation";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
 import { AgentGUIConversationRailItem } from "./AgentGUIConversationRailItem";
 import { AgentGUIConversationRailSectionHeader } from "./AgentGUIConversationRailSectionHeader";
-import { insertConversationRailSectionOverlay } from "../model/agentGuiConversationRail";
+import {
+  groupConversationRailVisibleItems,
+  insertConversationRailSectionOverlay
+} from "../model/agentGuiConversationRail";
 import { AGENT_GUI_CONVERSATION_RAIL_SECTION_PAGE_SIZE } from "../model/agentGuiConversationRailViewState";
 import {
   useOptionalStableEventCallback,
@@ -351,30 +354,46 @@ export const AgentGUIConversationRailSection = memo(
                 {labels.emptyProjectConversations}
               </div>
             ) : null}
-            {visibleItems.map((item) => (
-              <AgentGUIConversationRailItem
-                key={item.id}
-                active={item.id === activeConversationId}
-                isDeletingConversation={isDeletingConversation}
-                isPendingDeleteConversation={
-                  pendingDeleteConversationId === item.id
-                }
-                isRailInteractionLocked={isRailInteractionLocked}
-                item={item}
-                labels={labels}
-                registerItemElement={registerItemElement}
-                uiLanguage={uiLanguage}
-                workspaceId={workspaceId}
-                onCancelDeleteConversation={onCancelDeleteConversation}
-                onConfirmDeleteConversation={onConfirmDeleteConversation}
-                onRequestDeleteConversation={onRequestDeleteConversation}
-                onRequestRenameConversation={onRequestRenameConversation}
-                onSelectConversation={onSelectConversation}
-                onToggleConversationPinned={onToggleConversationPinned}
-                onMarkConversationUnread={onMarkConversationUnread}
-                onOpenConversationWindow={onOpenConversationWindow}
-              />
-            ))}
+            {groupConversationRailVisibleItems(visibleItems).map((entry) => {
+              const renderItem = (
+                item: ConversationSection["items"][number]
+              ) => (
+                <AgentGUIConversationRailItem
+                  key={item.id}
+                  active={item.id === activeConversationId}
+                  isDeletingConversation={isDeletingConversation}
+                  isPendingDeleteConversation={
+                    pendingDeleteConversationId === item.id
+                  }
+                  isRailInteractionLocked={isRailInteractionLocked}
+                  item={item}
+                  labels={labels}
+                  registerItemElement={registerItemElement}
+                  uiLanguage={uiLanguage}
+                  workspaceId={workspaceId}
+                  onCancelDeleteConversation={onCancelDeleteConversation}
+                  onConfirmDeleteConversation={onConfirmDeleteConversation}
+                  onRequestDeleteConversation={onRequestDeleteConversation}
+                  onRequestRenameConversation={onRequestRenameConversation}
+                  onSelectConversation={onSelectConversation}
+                  onToggleConversationPinned={onToggleConversationPinned}
+                  onMarkConversationUnread={onMarkConversationUnread}
+                  onOpenConversationWindow={onOpenConversationWindow}
+                />
+              );
+              if (entry.kind === "handoff-group") {
+                return (
+                  <div
+                    key={`handoff-group:${entry.groupId}`}
+                    className={styles.conversationHandoffGroup}
+                    data-handoff-group-id={entry.groupId}
+                  >
+                    {entry.items.map(renderItem)}
+                  </div>
+                );
+              }
+              return renderItem(entry.item);
+            })}
             {canShowMore || canShowLess ? (
               <div className={styles.conversationSectionPagination}>
                 {canShowMore ? (

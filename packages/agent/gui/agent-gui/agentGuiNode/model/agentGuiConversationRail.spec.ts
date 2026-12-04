@@ -5,6 +5,7 @@ import {
   conversationRailActiveOverlayCountsTowardTotal,
   conversationRailSectionActiveConversationId,
   conversationRailSectionHeaderVisibility,
+  groupConversationRailVisibleItems,
   insertConversationRailSectionOverlay,
   conversationSummariesRenderEqual,
   isConversationRailInitialLoadPending,
@@ -1167,5 +1168,21 @@ describe("conversationRailActiveOverlayCountsTowardTotal", () => {
         sectionItems: [conversation("older")]
       })
     ).toBe(true);
+  });
+});
+
+describe("groupConversationRailVisibleItems", () => {
+  it("clusters sessions with the same handoffGroupId into one card at the first member position", () => {
+    const a = { ...conversation("a"), handoffGroupId: "group-1" };
+    const solo = conversation("solo");
+    const b = { ...conversation("b"), handoffGroupId: "group-1" };
+    const orphan = { ...conversation("orphan"), handoffGroupId: "group-single" };
+
+    const entries = groupConversationRailVisibleItems([a, solo, b, orphan]);
+    expect(entries).toEqual([
+      { kind: "handoff-group", groupId: "group-1", items: [a, b] },
+      { kind: "single", item: solo },
+      { kind: "single", item: orphan }
+    ]);
   });
 });
