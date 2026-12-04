@@ -239,6 +239,7 @@ export function conversationSummariesRenderEqual(
     left.status === right.status &&
     left.cwd === right.cwd &&
     left.railSectionKey === right.railSectionKey &&
+    (left.handoffGroupId ?? null) === (right.handoffGroupId ?? null) &&
     left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
     left.sortTimeUnixMs === right.sortTimeUnixMs &&
     left.updatedAtUnixMs === right.updatedAtUnixMs &&

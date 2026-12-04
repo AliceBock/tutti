@@ -117,6 +117,7 @@ function conversationSummariesRenderEqual(
     left.cwd === right.cwd &&
     left.isolation?.mode === right.isolation?.mode &&
     left.railSectionKey === right.railSectionKey &&
+    (left.handoffGroupId ?? null) === (right.handoffGroupId ?? null) &&
     left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
     left.sortTimeUnixMs === right.sortTimeUnixMs &&
     left.updatedAtUnixMs === right.updatedAtUnixMs &&

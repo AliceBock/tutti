@@ -105,6 +105,7 @@ function optionalSessionFieldsMatch(
     optionalNullableString(value.model) &&
     optionalNullableBoolean(value.noProject) &&
     optionalString(value.railSectionKey) &&
+    optionalNullableString(value.handoffGroupId) &&
     optionalSettings(value.settings) &&
     optionalPermissionConfig(value.permissionConfig) &&
     optionalCapabilities(value.capabilities) &&

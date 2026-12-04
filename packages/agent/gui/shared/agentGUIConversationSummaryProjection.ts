@@ -32,6 +32,7 @@ export type AgentConversationRailStatus =
 export interface AgentConversationRailSummary {
   agentTargetId?: string | null;
   cwd: string;
+  handoffGroupId?: string | null;
   id: string;
   isolation?: AgentActivitySession["isolation"];
   needsUserAction?: boolean;
@@ -79,6 +80,9 @@ export function projectCanonicalAgentGUIConversationSummaries(
     return {
       agentTargetId: item.session.agentTargetId ?? null,
       cwd: item.session.cwd,
+      ...(item.session.handoffGroupId?.trim()
+        ? { handoffGroupId: item.session.handoffGroupId.trim() }
+        : {}),
       id: item.session.agentSessionId,
       isolation: item.session.isolation,
       needsUserAction:
