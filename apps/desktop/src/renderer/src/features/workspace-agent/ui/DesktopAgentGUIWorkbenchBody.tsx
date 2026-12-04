@@ -18,7 +18,6 @@ import {
 } from "@tutti-os/agent-gui";
 import { resolveInsufficientCreditsSemantic } from "@tutti-os/commerce";
 import { useService } from "@tutti-os/infra/di";
-import { requestWorkspaceAgentGuiLaunch } from "../services/workspaceAgentGuiLaunchCoordinator.ts";
 import { registerWorkspaceAgentGuiOpenSession } from "../../workspace-workbench/services/workspaceAgentGuiOpenSessionCoordinator.ts";
 import {
   selectWorkbenchNodeIsVisuallyExposed,
@@ -337,6 +336,7 @@ function DesktopAgentGUISurfaceImpl({
       () => prefillPromptBootstrapRequest
     );
   const handledOpenSessionActivationSequenceRef = useRef<number | null>(null);
+  const openSessionRequestSequenceRef = useRef(0);
   const handledPrefillPromptActivationSequenceRef = useRef<number | null>(null);
   // onStateChange is recreated on every host render; pin it so the writer stays
   // referentially stable and effects don't resubscribe each render.
@@ -408,6 +408,13 @@ function DesktopAgentGUISurfaceImpl({
     if (!provider) {
       return;
     }
+    let pendingActivationSequence: number | null = null;
+    const resolveActivationRequestSequence = () => {
+      if (pendingActivationSequence === null) {
+        pendingActivationSequence = ++openSessionRequestSequenceRef.current;
+      }
+      return pendingActivationSequence;
+    };
     consumeDesktopAgentGUIOpenSessionActivation({
       activation: surface.activation,
       agentActivityRuntime,
@@ -417,8 +424,22 @@ function DesktopAgentGUISurfaceImpl({
         handledOpenSessionActivationSequenceRef.current = sequence;
       },
       nodeId: surface.nodeId,
-      onOpenSessionRequest: setOpenSessionRequest,
-      onOpenSessionComposerRequest: setOpenSessionComposerRequest,
+      onOpenSessionRequest: (request) => {
+        setOpenSessionRequest({
+          agentSessionId: request.agentSessionId,
+          sequence: resolveActivationRequestSequence()
+        });
+      },
+      onOpenSessionComposerRequest: (composerRequest) => {
+        setOpenSessionComposerRequest(
+          composerRequest
+            ? {
+                ...composerRequest,
+                sequence: resolveActivationRequestSequence()
+              }
+            : null
+        );
+      },
       // Persistence is owned by handleUpdateNode (the single writer).
       onStateChange: DESKTOP_AGENT_GUI_NOOP,
       provider,
@@ -634,18 +655,44 @@ function DesktopAgentGUISurfaceImpl({
             userProjectPath: request.userProjectPath,
             workspaceId
           });
-        const opened = await requestWorkspaceAgentGuiLaunch({
+        const targetProvider = normalizeDesktopAgentGUIProvider(
+          request.provider
+        );
+        const sequence = ++openSessionRequestSequenceRef.current;
+        agentActivityRuntime.getSessionEngine(workspaceId).activateSession({
+          agentSessionId,
+          mode: "existing",
+          requestId: [
+            "handoff-open-session",
+            workspaceId,
+            surface.nodeId,
+            agentSessionId,
+            sequence
+          ].join(":")
+        });
+        handleUpdateNode((current) => ({
+          ...current,
+          agentTargetId,
+          lastActiveAgentSessionId: agentSessionId,
+          provider: targetProvider
+        }));
+        setOpenSessionRequest({
           agentSessionId,
           agentTargetId,
-          appendDraftToSession: true,
-          draftPrompt: request.draftPrompt,
-          openInNewWindow: false,
-          provider: normalizeDesktopAgentGUIProvider(request.provider),
-          workspaceId
+          sequence
         });
-        if (!opened) {
-          throw new Error("Agent window launch handler unavailable");
-        }
+        const normalizedDraftPrompt = request.draftPrompt?.trim() ?? "";
+        setOpenSessionComposerRequest(
+          normalizedDraftPrompt
+            ? {
+                agentSessionId,
+                draftPrompt: normalizedDraftPrompt,
+                focusComposer: true,
+                mode: "append",
+                sequence
+              }
+            : null
+        );
         toast.resolve(t("workspace.agentHandoff.ready"));
       } catch {
         toast.reject(t("workspace.agentHandoff.failed"));
@@ -653,7 +700,14 @@ function DesktopAgentGUISurfaceImpl({
         handoffInProgressRef.current = false;
       }
     },
-    [t, workspaceAgentActivityService, workspaceId]
+    [
+      agentActivityRuntime,
+      handleUpdateNode,
+      surface.nodeId,
+      t,
+      workspaceAgentActivityService,
+      workspaceId
+    ]
   );
   const sessionRecordingEnabled =
     isFeatureEnabled(

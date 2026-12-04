@@ -80,6 +80,7 @@ export {
 } from "./useAgentConversationMessagePaging";
 export interface AgentGUIOpenSessionRequest {
   agentSessionId: string;
+  agentTargetId?: string | null;
   sequence: number;
 }
 export function createPendingOptimisticTurnId(clientSubmitId: string): string {
@@ -127,8 +128,10 @@ export function normalizeAgentGUIOpenSessionRequest(
   if (!agentSessionId || typeof request?.sequence !== "number") {
     return null;
   }
+  const agentTargetId = request.agentTargetId?.trim() || null;
   return {
     agentSessionId,
+    ...(agentTargetId ? { agentTargetId } : {}),
     sequence: request.sequence
   };
 }

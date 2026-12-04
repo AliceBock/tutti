@@ -281,4 +281,98 @@ describe("useAgentGUIConversationRouting", () => {
 
     expect(setIntent).not.toHaveBeenCalledWith({ tag: "home" });
   });
+
+  it("switches a scoped agent rail filter when openSessionRequest targets another agent", () => {
+    const sessionEngine = createAgentSessionEngine({
+      clock: { nowUnixMs: () => 1 },
+      commandPort: createTestEngineCommandPort({
+        execute: async () => undefined
+      }),
+      identity: { origin: "test", workspaceId: "workspace-1" },
+      scheduler: { schedule: () => ({ cancel() {} }) }
+    });
+    const selectConversation = vi.fn();
+    const setConversationFilter = vi.fn();
+
+    renderHook(() =>
+      useAgentGUIConversationRouting({
+        activeConversationIdRef: { current: "dsh-session" },
+        conversationFilter: {
+          agentTargetId: "extension:dsh",
+          kind: "agentTarget"
+        },
+        conversationListQuery: {},
+        conversations: [],
+        conversationsRef: { current: [] },
+        handledOpenSessionSequenceRef: { current: null },
+        hasLoadedConversations: true,
+        intent: { id: "dsh-session", source: "user-selection", tag: "active" },
+        openSessionRequest: {
+          agentSessionId: "codex-session",
+          agentTargetId: "local:codex",
+          sequence: 2
+        },
+        pendingOpenSessionRequestRef: { current: null },
+        selectConversation,
+        sessionEngine,
+        setConversationFilter,
+        setIntent: vi.fn(),
+        transientConversation: null,
+        workspaceId: "workspace-1"
+      })
+    );
+
+    expect(setConversationFilter).toHaveBeenCalledWith({
+      agentTargetId: "local:codex",
+      kind: "agentTarget"
+    });
+    expect(selectConversation).toHaveBeenCalledWith("codex-session", {
+      reloadConversations: false,
+      reveal: "external-open"
+    });
+  });
+
+  it("preserves the all-agents rail filter when openSessionRequest targets another agent", () => {
+    const sessionEngine = createAgentSessionEngine({
+      clock: { nowUnixMs: () => 1 },
+      commandPort: createTestEngineCommandPort({
+        execute: async () => undefined
+      }),
+      identity: { origin: "test", workspaceId: "workspace-1" },
+      scheduler: { schedule: () => ({ cancel() {} }) }
+    });
+    const selectConversation = vi.fn();
+    const setConversationFilter = vi.fn();
+
+    renderHook(() =>
+      useAgentGUIConversationRouting({
+        activeConversationIdRef: { current: "dsh-session" },
+        conversationFilter: { kind: "all" },
+        conversationListQuery: {},
+        conversations: [],
+        conversationsRef: { current: [] },
+        handledOpenSessionSequenceRef: { current: null },
+        hasLoadedConversations: true,
+        intent: { id: "dsh-session", source: "user-selection", tag: "active" },
+        openSessionRequest: {
+          agentSessionId: "codex-session",
+          agentTargetId: "local:codex",
+          sequence: 2
+        },
+        pendingOpenSessionRequestRef: { current: null },
+        selectConversation,
+        sessionEngine,
+        setConversationFilter,
+        setIntent: vi.fn(),
+        transientConversation: null,
+        workspaceId: "workspace-1"
+      })
+    );
+
+    expect(setConversationFilter).not.toHaveBeenCalled();
+    expect(selectConversation).toHaveBeenCalledWith("codex-session", {
+      reloadConversations: false,
+      reveal: "external-open"
+    });
+  });
 });

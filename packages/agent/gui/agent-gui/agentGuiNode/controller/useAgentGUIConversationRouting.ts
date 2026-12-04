@@ -1,4 +1,5 @@
 import {
+  selectEngineSession,
   selectFailedNewActivationResolution,
   selectEngineSessionReconcile,
   selectWorkspaceAgentConsumerSession,
@@ -6,6 +7,7 @@ import {
 } from "@tutti-os/agent-activity-core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback, useEffect } from "react";
+import type { AgentGUIConversationFilter } from "../model/agentGuiConversationFilter";
 import type { AgentGUIConversationSummary } from "../model/agentGuiConversationModel";
 import {
   normalizeAgentGUIOpenSessionRequest,
@@ -19,6 +21,7 @@ import {
 
 interface UseAgentGUIConversationRoutingInput {
   activeConversationIdRef: RefObject<string | null>;
+  conversationFilter?: AgentGUIConversationFilter;
   conversationListQuery: unknown | null;
   conversations: readonly AgentGUIConversationSummary[];
   conversationsRef: RefObject<AgentGUIConversationSummary[]>;
@@ -32,6 +35,7 @@ interface UseAgentGUIConversationRoutingInput {
     options?: AgentGUIConversationSelectionOptions
   ): void;
   sessionEngine: AgentSessionEngine;
+  setConversationFilter?: Dispatch<SetStateAction<AgentGUIConversationFilter>>;
   setIntent: Dispatch<SetStateAction<ConversationIntent>>;
   transientConversation: AgentGUIConversationSummary | null;
   workspaceId: string;
@@ -42,6 +46,7 @@ export function useAgentGUIConversationRouting(
 ): void {
   const {
     activeConversationIdRef,
+    conversationFilter,
     conversationListQuery,
     conversations,
     conversationsRef,
@@ -52,6 +57,7 @@ export function useAgentGUIConversationRouting(
     pendingOpenSessionRequestRef,
     selectConversation,
     sessionEngine,
+    setConversationFilter,
     setIntent,
     transientConversation,
     workspaceId
@@ -124,7 +130,29 @@ export function useAgentGUIConversationRouting(
     if (hasExplicitOpenSessionRequest) {
       const requestedId = pendingOpenSessionRequest!.agentSessionId.trim();
       if (!hasLoadedConversations) return;
+      const requestedAgentTargetId =
+        pendingOpenSessionRequest!.agentTargetId?.trim() ||
+        selectEngineSession(
+          sessionEngine.getSnapshot(),
+          requestedId
+        )?.agentTargetId?.trim() ||
+        resolveConversationSummaryById(
+          conversations,
+          requestedId,
+          transientConversation
+        )?.agentTargetId?.trim() ||
+        "";
       pendingOpenSessionRequestRef.current = null;
+      if (
+        requestedAgentTargetId &&
+        conversationFilter?.kind === "agentTarget" &&
+        conversationFilter.agentTargetId.trim() !== requestedAgentTargetId
+      ) {
+        setConversationFilter?.({
+          kind: "agentTarget",
+          agentTargetId: requestedAgentTargetId
+        });
+      }
       selectConversation(requestedId, {
         reloadConversations: false,
         reveal: "external-open"
@@ -174,6 +202,7 @@ export function useAgentGUIConversationRouting(
         return;
     }
   }, [
+    conversationFilter,
     conversationListQuery,
     conversations,
     ensureTransientOpenSessionConversation,
@@ -181,6 +210,8 @@ export function useAgentGUIConversationRouting(
     intent,
     openSessionRequest,
     selectConversation,
+    sessionEngine,
+    setConversationFilter,
     transientConversation
   ]);
 }

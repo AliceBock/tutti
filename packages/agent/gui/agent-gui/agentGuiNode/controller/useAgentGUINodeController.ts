@@ -617,6 +617,7 @@ export function useAgentGUINodeController({
 
   useAgentGUIConversationRouting({
     activeConversationIdRef,
+    conversationFilter,
     conversationListQuery,
     conversations,
     conversationsRef,
@@ -627,6 +628,7 @@ export function useAgentGUINodeController({
     pendingOpenSessionRequestRef,
     selectConversation,
     sessionEngine,
+    setConversationFilter: conversationList.setConversationFilter,
     setIntent,
     transientConversation,
     workspaceId
