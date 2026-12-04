@@ -340,6 +340,57 @@ describe("useAgentGUIConversationPresentation", () => {
       )
     ).toBe(false);
   });
+
+  it("does not overwrite a newly handed-off session with a stale activeConversationId render", () => {
+    const dshConversation: AgentGUIConversationSummary = {
+      ...createConversation(),
+      agentTargetId: "extension:dsh",
+      id: "dsh-session",
+      provider: "acp:dsh"
+    };
+    const input = createInput(dshConversation);
+    let data: AgentGUINodeData = {
+      agentTargetId: "local:codex",
+      lastActiveAgentSessionId: "codex-session",
+      provider: "codex"
+    };
+    const onDataChange = vi.fn(
+      (updater: (current: AgentGUINodeData) => AgentGUINodeData) => {
+        data = updater(data);
+        input.dataRef.current = data;
+      }
+    );
+
+    input.activeConversationId = "dsh-session";
+    input.activeConversationIdRef = { current: "codex-session" };
+    input.data = data;
+    input.dataRef = { current: data };
+    input.normalizedExplicitProviderTargets = [
+      {
+        agentTargetId: "extension:dsh",
+        label: "DeepSeek Harness",
+        provider: "acp:dsh",
+        ref: { kind: "extension", provider: "acp:dsh" },
+        targetId: "extension:dsh"
+      },
+      {
+        agentTargetId: "local:codex",
+        label: "Codex",
+        provider: "codex",
+        ref: { kind: "local", provider: "codex" },
+        targetId: "local:codex"
+      }
+    ];
+    input.normalizedProviderTargets = input.normalizedExplicitProviderTargets;
+    input.onDataChangeRef = { current: onDataChange };
+
+    renderHook(() => useAgentGUIConversationPresentation(input));
+
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(data.lastActiveAgentSessionId).toBe("codex-session");
+    expect(data.agentTargetId).toBe("local:codex");
+    expect(data.provider).toBe("codex");
+  });
 });
 
 function createInput(

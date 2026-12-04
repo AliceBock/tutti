@@ -29,6 +29,7 @@ interface CurrentValue<T> {
 
 interface UseAgentGUIConversationPresentationInput {
   activeConversationId: string | null;
+  activeConversationIdRef?: CurrentValue<string | null>;
   activeLatestPendingSubmitTurnId: string | null;
   activityDisplayStatuses: ReadonlyMap<string, AgentActivityDisplayStatus>;
   conversations: readonly AgentGUIConversationSummary[];
@@ -165,12 +166,31 @@ export function useAgentGUIConversationPresentation(
   ]);
 
   useEffect(() => {
-    if (input.agentTargetsLoading || !input.activeConversationId) {
+    const activeConversationId = normalizeOptionalText(
+      input.activeConversationId
+    );
+    if (input.agentTargetsLoading || !activeConversationId) {
+      return;
+    }
+    if (
+      input.activeConversationIdRef &&
+      normalizeOptionalText(input.activeConversationIdRef.current) !==
+        activeConversationId
+    ) {
+      return;
+    }
+    const persistedActiveSessionId = normalizeOptionalText(
+      input.dataRef.current.lastActiveAgentSessionId
+    );
+    if (
+      persistedActiveSessionId !== null &&
+      persistedActiveSessionId !== activeConversationId
+    ) {
       return;
     }
     const summary = resolveConversationSummaryById(
       input.conversations,
-      input.activeConversationId,
+      activeConversationId,
       input.transientConversation
     );
     if (!summary || isAgentGUIProviderUnresolved(summary.provider)) return;
@@ -216,6 +236,15 @@ export function useAgentGUIConversationPresentation(
           agentGUIAgentTargetRefsEqual(target.ref, sessionTarget.ref)
       );
     input.onDataChangeRef.current((current) => {
+      const currentLastActiveId = normalizeOptionalText(
+        current.lastActiveAgentSessionId
+      );
+      if (
+        currentLastActiveId !== null &&
+        currentLastActiveId !== activeConversationId
+      ) {
+        return current;
+      }
       const targetData = composerTargetDataFromProviderTarget({
         current,
         isExplicit: sessionTargetIsExplicit,
@@ -223,7 +252,7 @@ export function useAgentGUIConversationPresentation(
       });
       const nextData = rememberAgentGUIActiveConversation(
         targetData.data,
-        input.activeConversationId,
+        activeConversationId,
         summaryAgentTargetId
       );
       if (
@@ -233,7 +262,7 @@ export function useAgentGUIConversationPresentation(
         (summaryAgentTargetId === null ||
           current.lastActiveAgentSessionIdByAgentTargetId?.[
             summaryAgentTargetId
-          ] === input.activeConversationId)
+          ] === activeConversationId)
       ) {
         return current;
       }
@@ -242,6 +271,7 @@ export function useAgentGUIConversationPresentation(
     });
   }, [
     input.activeConversationId,
+    input.activeConversationIdRef,
     input.conversations,
     input.dataRef,
     input.defaultAgentTargetId,
