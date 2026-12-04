@@ -33,8 +33,46 @@ VALUES (?, ?);
 // ReserveAgentSessionHandoff returns the durable destination ID. A reservation
 // can precede session creation, so retries keep the ID unless it was deleted.
 func (s *SQLiteStore) ReserveAgentSessionHandoff(ctx context.Context, workspaceID, sourceID, targetID string) (string, error) {
-	var destinationID string
+	// Handoff is a pairing, not a fork: if the source's handoff group already
+	// contains a live session for the requested target (e.g. A->B, then B->A's
+	// agent), point at that session instead of reserving a new one.
+	var existingID string
 	err := s.writeDB.QueryRowContext(ctx, `
+WITH RECURSIVE paired(session_id) AS (
+  SELECT ?
+  UNION
+  SELECT CASE
+    WHEN h.source_agent_session_id = p.session_id THEN h.target_agent_session_id
+    ELSE h.source_agent_session_id
+  END
+  FROM agent_session_handoffs AS h
+  JOIN paired AS p
+    ON h.workspace_id = ?
+   AND (h.source_agent_session_id = p.session_id OR h.target_agent_session_id = p.session_id)
+)
+SELECT s.agent_session_id
+FROM paired AS p
+JOIN workspace_agent_sessions AS s
+  ON s.workspace_id = ?
+ AND s.agent_session_id = p.session_id
+ AND s.deleted_at_unix_ms = 0
+WHERE p.session_id != ?
+  AND s.agent_target_id = ?
+  AND EXISTS (
+    SELECT 1 FROM workspace_agent_sessions AS src
+    WHERE src.workspace_id = ? AND src.agent_session_id = ? AND src.deleted_at_unix_ms = 0
+  )
+ORDER BY s.created_at_unix_ms ASC, s.agent_session_id ASC
+LIMIT 1
+`, sourceID, workspaceID, workspaceID, sourceID, targetID, workspaceID, sourceID).Scan(&existingID)
+	if err == nil && existingID != "" {
+		return existingID, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("find paired agent session handoff: %w", err)
+	}
+	var destinationID string
+	err = s.writeDB.QueryRowContext(ctx, `
 INSERT INTO agent_session_handoffs (workspace_id, source_agent_session_id, target_agent_target_id, target_agent_session_id)
 SELECT workspace_id, agent_session_id, ?, ?
 FROM workspace_agent_sessions

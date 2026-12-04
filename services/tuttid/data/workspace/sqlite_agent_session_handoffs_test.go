@@ -70,6 +70,48 @@ func TestSQLiteStoreReserveAgentSessionHandoff(t *testing.T) {
 	}
 }
 
+func TestSQLiteStoreReserveAgentSessionHandoffReusesPairedSessionOfTarget(t *testing.T) {
+	ctx := context.Background()
+	store, err := OpenSQLiteStore(filepath.Join(t.TempDir(), "handoff-reuse.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if err := store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const ws = "ws-reuse"
+	setTarget := func(id, target string) {
+		t.Helper()
+		if _, err := store.writeDB.ExecContext(ctx,
+			`UPDATE workspace_agent_sessions SET agent_target_id = ? WHERE workspace_id = ? AND agent_session_id = ?`,
+			target, ws, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seedTerminalAnalyticsWorkspace(t, store, ws)
+	seedTerminalAnalyticsSession(t, store, ws, "sess-a", "root", "", "")
+	setTarget("sess-a", "local:codex")
+
+	idB, err := store.ReserveAgentSessionHandoff(ctx, ws, "sess-a", "extension:dsh")
+	if err != nil || idB == "" {
+		t.Fatalf("reserve A->B = (%q, %v)", idB, err)
+	}
+	seedTerminalAnalyticsSession(t, store, ws, idB, "root", "", "")
+	setTarget(idB, "extension:dsh")
+
+	// Handing B back to Codex must point at A, not reserve a new session.
+	back, err := store.ReserveAgentSessionHandoff(ctx, ws, idB, "local:codex")
+	if err != nil || back != "sess-a" {
+		t.Fatalf("reserve B->codex = (%q, %v), want sess-a", back, err)
+	}
+	// And A to DSH again keeps B.
+	again, err := store.ReserveAgentSessionHandoff(ctx, ws, "sess-a", "extension:dsh")
+	if err != nil || again != idB {
+		t.Fatalf("reserve A->dsh again = (%q, %v), want %q", again, err, idB)
+	}
+}
+
 func TestSQLiteStoreListPairedAgentSessionHandoffIDs(t *testing.T) {
 	ctx := context.Background()
 	store, err := OpenSQLiteStore(filepath.Join(t.TempDir(), "handoff-paired.db"))
