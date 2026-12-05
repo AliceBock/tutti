@@ -213,14 +213,23 @@ func (s *Service) persistedActiveTurnID(ctx context.Context, workspaceID string,
 	return strings.TrimSpace(session.ActiveTurnID), nil
 }
 
-// projectSessionForResponse is the canonical boundary for every public service
-// response that contains one Session. Keep the persisted Turn projection, the
-// Host-owned Goal synchronization evidence, and the Tutti-owned,
-// session-associated activation read projection here so mutations cannot
-// accidentally return a partial Session that clears newer client state.
+// projectSessionForResponse projects a Session with provider capabilities.
 func (s *Service) projectSessionForResponse(ctx context.Context, workspaceID string, session Session) (Session, error) {
+	return s.projectSessionForResponseWithOptions(ctx, workspaceID, session, true)
+}
+
+// projectSessionForResponseWithOptions is the shared boundary for single-session
+// responses. Even lightweight detail reads must carry the persisted Turn, Goal,
+// activation and handoff projections because clients use them to update the
+// same Session shown in the conversation rail.
+func (s *Service) projectSessionForResponseWithOptions(
+	ctx context.Context,
+	workspaceID string,
+	session Session,
+	resolveProviderCapabilities bool,
+) (Session, error) {
 	wsID := strings.TrimSpace(workspaceID)
-	projected, err := s.withProtocolV2TurnState(ctx, wsID, session)
+	projected, err := s.withProtocolV2TurnStateProjectionOptions(ctx, wsID, session, resolveProviderCapabilities)
 	if err != nil {
 		return Session{}, err
 	}
@@ -266,21 +275,12 @@ func (s *Service) withHandoffGroupIDs(ctx context.Context, workspaceID string, s
 	return sessions
 }
 
-// withProtocolV2TurnState enriches the canonical response projection with the
+// withProtocolV2TurnStateProjectionOptions enriches the response with the
 // persisted v2 turn state: activeTurnId pointer, embedded active/latest turns,
 // and pending interactions. latestTurn remains an independent turn entity
 // projection; it is never persisted on the session row. The Tutti-owned,
 // session-associated TuttiModeActivation and Host-owned Goal synchronization
 // read projections are attached last.
-func (s *Service) withProtocolV2TurnState(ctx context.Context, workspaceID string, session Session) (Session, error) {
-	return s.withProtocolV2TurnStateProjectionOptions(
-		ctx,
-		workspaceID,
-		session,
-		true,
-	)
-}
-
 func (s *Service) withProtocolV2TurnStateProjectionOptions(
 	ctx context.Context,
 	workspaceID string,

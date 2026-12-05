@@ -1567,6 +1567,12 @@ snapshot retains only memberships, ordered IDs, cursors, totals, loading, and
 failure state. Refreshing a bounded Rail page is not deletion evidence and
 must not replace or prune canonical Engine entities.
 
+Handoff cards group visible members in the same Rail section by the
+daemon-projected `handoffGroupId`. List and detail responses, including
+lightweight message hydration on selection, carry the same group identity.
+They reconcile the same Engine Session, so opening a member preserves its
+placement in the card while it remains in the visible group.
+
 The public headless snapshot contains query and membership state only.
 Desktop-localized conversation summaries are projected from the snapshot plus
 canonical Engine state outside the controller, so the Native entrypoint does

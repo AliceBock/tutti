@@ -79,7 +79,7 @@ func (s *Service) GetDetailWithProjection(
 	for _, persisted := range persistedChildren {
 		children = append(children, sessionFromPersisted(persisted, false))
 	}
-	children, err = s.withProtocolV2TurnStates(ctx, strings.TrimSpace(workspaceID), children)
+	children, err = s.projectSessionsForResponse(ctx, workspaceID, children)
 	if err != nil {
 		return SessionDetail{}, err
 	}
