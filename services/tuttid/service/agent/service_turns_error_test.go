@@ -132,9 +132,9 @@ func TestProtocolV2ProjectionPropagatesPendingInteractionReadFailure(t *testing.
 		listInteractionsErr: want,
 	}}
 
-	_, err := service.withProtocolV2TurnState(context.Background(), "workspace-1", Session{ID: "session-1"})
+	_, err := service.projectSessionForResponse(context.Background(), "workspace-1", Session{ID: "session-1"})
 	if !errors.Is(err, want) {
-		t.Fatalf("withProtocolV2TurnState() error = %v, want %v", err, want)
+		t.Fatalf("projectSessionForResponse() error = %v, want %v", err, want)
 	}
 }
 
@@ -156,9 +156,9 @@ func TestProtocolV2ProjectionRestoresSettledLatestTurnWithoutActiveTurn(t *testi
 		},
 	}}
 
-	got, err := service.withProtocolV2TurnState(context.Background(), "workspace-1", Session{ID: "session-1"})
+	got, err := service.projectSessionForResponse(context.Background(), "workspace-1", Session{ID: "session-1"})
 	if err != nil {
-		t.Fatalf("withProtocolV2TurnState() error = %v", err)
+		t.Fatalf("projectSessionForResponse() error = %v", err)
 	}
 	if got.ActiveTurn != nil || got.ActiveTurnID != "" {
 		t.Fatalf("active turn = %#v id=%q, want none", got.ActiveTurn, got.ActiveTurnID)
@@ -259,13 +259,13 @@ func TestProtocolV2ProjectionIncludesDurableGoalSyncState(t *testing.T) {
 	}}
 	service := &Service{GoalStateStore: store}
 
-	projected, err := service.withProtocolV2TurnState(
+	projected, err := service.projectSessionForResponse(
 		context.Background(),
 		"workspace-1",
 		Session{ID: "session-1"},
 	)
 	if err != nil {
-		t.Fatalf("withProtocolV2TurnState() error = %v", err)
+		t.Fatalf("projectSessionForResponse() error = %v", err)
 	}
 	if projected.GoalSyncState == nil ||
 		projected.GoalSyncState.Revision != 4 ||
@@ -298,7 +298,7 @@ func TestProtocolV2ProjectionUsesDurableGoalOverStaleSessionMetadata(t *testing.
 	service := &Service{GoalStateStore: store}
 	staleUpdatedAt := time.UnixMilli(1_000)
 
-	projected, err := service.withProtocolV2TurnState(
+	projected, err := service.projectSessionForResponse(
 		context.Background(),
 		"workspace-1",
 		Session{
@@ -311,7 +311,7 @@ func TestProtocolV2ProjectionUsesDurableGoalOverStaleSessionMetadata(t *testing.
 		},
 	)
 	if err != nil {
-		t.Fatalf("withProtocolV2TurnState() error = %v", err)
+		t.Fatalf("projectSessionForResponse() error = %v", err)
 	}
 	if projected.Metadata.Goal == nil ||
 		projected.Metadata.Goal.Objective != "replacement goal" ||
@@ -345,13 +345,13 @@ func TestProtocolV2ProjectionUsesSyncedGoalObservation(t *testing.T) {
 	}}
 	service := &Service{GoalStateStore: store}
 
-	projected, err := service.withProtocolV2TurnState(
+	projected, err := service.projectSessionForResponse(
 		context.Background(),
 		"workspace-1",
 		Session{ID: "session-1"},
 	)
 	if err != nil {
-		t.Fatalf("withProtocolV2TurnState() error = %v", err)
+		t.Fatalf("projectSessionForResponse() error = %v", err)
 	}
 	if projected.Metadata.Goal == nil ||
 		projected.Metadata.Goal.Status != "complete" ||
@@ -377,7 +377,7 @@ func TestProtocolV2ProjectionUsesDurableGoalTombstone(t *testing.T) {
 	}}
 	service := &Service{GoalStateStore: store}
 
-	projected, err := service.withProtocolV2TurnState(
+	projected, err := service.projectSessionForResponse(
 		context.Background(),
 		"workspace-1",
 		Session{
@@ -389,7 +389,7 @@ func TestProtocolV2ProjectionUsesDurableGoalTombstone(t *testing.T) {
 		},
 	)
 	if err != nil {
-		t.Fatalf("withProtocolV2TurnState() error = %v", err)
+		t.Fatalf("projectSessionForResponse() error = %v", err)
 	}
 	if projected.Metadata.Goal != nil {
 		t.Fatalf("Goal = %#v, want durable tombstone", projected.Metadata.Goal)

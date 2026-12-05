@@ -341,7 +341,7 @@ func (s *Service) projectHostSessionResult(
 	} else {
 		result = sessionFromPersisted(persisted, s.persistedSessionCanResume(ctx, persisted))
 	}
-	return s.withProtocolV2TurnStateProjectionOptions(
+	return s.projectSessionForResponseWithOptions(
 		ctx,
 		canonical.WorkspaceID,
 		result,
