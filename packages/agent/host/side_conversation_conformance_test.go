@@ -230,6 +230,64 @@ type historicalSideCanonicalStore struct {
 	session storesqlite.Session
 }
 
+type sideTargetBindingPreparation struct {
+	agenthost.RuntimePreparationPort
+}
+
+func (sideTargetBindingPreparation) ResolveRuntimeTargetRef(
+	_ context.Context,
+	session storesqlite.Session,
+) (map[string]any, error) {
+	if session.AgentTargetID != "extension:example" {
+		return nil, errors.New("unexpected Side source target")
+	}
+	return map[string]any{"extensionInstallationId": "example@1.0.0"}, nil
+}
+
+type boundSideHostRuntime struct {
+	*sideHostRuntime
+}
+
+func (r boundSideHostRuntime) ResolveSideConversation(
+	ctx context.Context,
+	source agenthost.ProviderRuntimeSession,
+) (agenthost.SideConversationCapabilities, error) {
+	if source.ProviderTargetRef["extensionInstallationId"] != "example@1.0.0" {
+		return agenthost.SideConversationCapabilities{}, errors.New("missing runtime target binding")
+	}
+	return r.sideHostRuntime.ResolveSideConversation(ctx, source)
+}
+
+func TestHostSideConversationResolvesPersistedExtensionBindingWithoutResume(t *testing.T) {
+	runtime := boundSideHostRuntime{&sideHostRuntime{sessions: map[string]agenthost.ProviderRuntimeSession{}}}
+	store := historicalSideCanonicalStore{session: storesqlite.Session{
+		ID: "historical-parent", WorkspaceID: "workspace-side", AgentTargetID: "extension:example",
+		Provider: "acp:example", ProviderSessionID: "provider-parent", Cwd: t.TempDir(),
+	}}
+	host := agenthost.New(agenthost.Config{
+		CanonicalStore: store, Runtime: runtime, SideConversationRuntime: runtime,
+		RuntimePreparation: sideTargetBindingPreparation{},
+	})
+
+	capabilities, err := host.ResolveSideConversation(t.Context(), "workspace-side", "historical-parent")
+	if err != nil || !capabilities.Supported {
+		t.Fatalf("ResolveSideConversation() = (%#v, %v), want supported", capabilities, err)
+	}
+	result, err := host.OpenSideConversation(t.Context(), agenthost.OpenSideConversationInput{
+		WorkspaceID: "workspace-side", SourceAgentSessionID: "historical-parent",
+		SideAgentSessionID: "historical-side", RequestID: "historical-open",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Session.ProviderTargetRef["extensionInstallationId"]; got != "example@1.0.0" {
+		t.Fatalf("Side installation binding = %v, want example@1.0.0", got)
+	}
+	if runtime.resumeCalls != 0 {
+		t.Fatalf("Resume() calls = %d, want 0", runtime.resumeCalls)
+	}
+}
+
 func (s historicalSideCanonicalStore) GetSession(
 	_ context.Context,
 	workspaceID string,

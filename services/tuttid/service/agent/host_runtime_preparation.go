@@ -144,6 +144,13 @@ type serviceHostPreparation struct {
 	sessionForks    committedSessionForkReader
 }
 
+func (a serviceHostPreparation) ResolveRuntimeTargetRef(
+	ctx context.Context,
+	session storesqlite.Session,
+) (map[string]any, error) {
+	return a.support.resolveProviderTargetRefForResume(ctx, persistedSessionFromHost(session))
+}
+
 type servicePreparedRuntimeContext struct {
 	support  serviceHostRuntimePreparationSupport
 	prepared preparedRuntime

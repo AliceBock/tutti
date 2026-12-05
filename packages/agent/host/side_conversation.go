@@ -62,10 +62,11 @@ func (h *Host) sideSourceRuntime(
 	if !found {
 		return ProviderRuntimeSession{}, ErrRuntimeSessionDisconnected
 	}
-	return historicalSideRuntimeSource(canonical)
+	return h.historicalSideRuntimeSource(ctx, canonical)
 }
 
-func historicalSideRuntimeSource(
+func (h *Host) historicalSideRuntimeSource(
+	ctx context.Context,
 	canonical storesqlite.Session,
 ) (ProviderRuntimeSession, error) {
 	settings := composerSettingsFromMap(canonical.Settings)
@@ -77,15 +78,23 @@ func historicalSideRuntimeSource(
 	if err != nil {
 		return ProviderRuntimeSession{}, err
 	}
+	var targetRef map[string]any
+	if resolver, ok := h.preparation.(RuntimeTargetRefResolver); ok && strings.TrimSpace(canonical.AgentTargetID) != "" {
+		targetRef, err = resolver.ResolveRuntimeTargetRef(ctx, canonical)
+		if err != nil {
+			return ProviderRuntimeSession{}, err
+		}
+	}
 	return ProviderRuntimeSession{
 		ID: canonical.ID, WorkspaceID: canonical.WorkspaceID,
 		UserID: canonical.UserID, AgentTargetID: canonical.AgentTargetID,
 		Provider: canonical.Provider, ProviderSessionID: canonical.ProviderSessionID,
 		Resumable: true, Cwd: canonical.Cwd, Env: env, Settings: &settings,
-		Capabilities:   canonical.Capabilities,
-		RuntimeContext: cloneMap(canonical.InternalRuntimeContext),
-		Status:         persistedRuntimeStatus(canonical.ActiveTurnID),
-		Visible:        canonical.Metadata.Visible, Title: canonical.Title,
+		ProviderTargetRef: cloneMap(targetRef),
+		Capabilities:      canonical.Capabilities,
+		RuntimeContext:    cloneMap(canonical.InternalRuntimeContext),
+		Status:            persistedRuntimeStatus(canonical.ActiveTurnID),
+		Visible:           canonical.Metadata.Visible, Title: canonical.Title,
 		PinnedAtUnixMS:  canonical.PinnedAtUnixMS,
 		CreatedAtUnixMS: canonical.CreatedAtUnixMS,
 		UpdatedAtUnixMS: canonical.UpdatedAtUnixMS,

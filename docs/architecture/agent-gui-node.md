@@ -390,9 +390,11 @@ providers do not show `/side`, including when a provider advertises a command
 with that name. A typed `/side` invocation remains a Side-only intent in those
 states: AgentGUI reports the unavailable operation and never forwards its text
 through the main conversation submit path.
-A released canonical provider connection may be resumed from
-the source Session before capability resolution; the runtime remains the final
-authority for whether the operation can open.
+For a released canonical provider connection, Host reconstructs the source
+from its persisted Session and resolves the provider target binding through
+the host preparation adapter. Side capability discovery and opening do not
+resume the source or prepare its runtime. The runtime validates the exact
+binding and remains the final authority for whether the operation can open.
 
 Desktop supplies a Side runtime factory rather than a workspace singleton.
 Each mounted embedded or detached AgentGUI surface creates and disposes its

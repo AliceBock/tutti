@@ -528,6 +528,12 @@ type RuntimePreparationPort interface {
 	Cleanup(context.Context, RuntimeCleanupInput) error
 }
 
+// RuntimeTargetRefResolver is an optional preparation capability for deriving
+// the adapter binding of a historical session without preparing its runtime.
+type RuntimeTargetRefResolver interface {
+	ResolveRuntimeTargetRef(context.Context, storesqlite.Session) (map[string]any, error)
+}
+
 // SettingsPolicy keeps provider-specific model, reasoning, and speed
 // normalization in adapters while Host owns the application decision between
 // a durable historical update and a live runtime update.
