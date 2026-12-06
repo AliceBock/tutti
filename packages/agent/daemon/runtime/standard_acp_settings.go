@@ -473,8 +473,21 @@ func (a *standardACPAdapter) ValidateSessionSettings(session Session, patch Sess
 				return fmt.Errorf("agent session ACP permission mode %q is not declared", semanticID)
 			}
 		} else {
+			if runtimeID == "" {
+				return fmt.Errorf("agent session ACP permission mode %q is not advertised", semanticID)
+			}
 			permissionConfigID := a.effectivePermissionConfigOptionID()
-			if runtimeID == "" || permissionConfigID == "" || !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, permissionConfigID, runtimeID) {
+			hasAutomaticDecision := a.config.automaticPermissionDecision != nil &&
+				strings.TrimSpace(a.config.automaticPermissionDecision(semanticID)) != ""
+			// Extensions without an ACP permission config option (e.g. DSH)
+			// enforce declared permission tiers via host-side approval policy
+			// rather than a runtime config option. Extensions that bind an ACP
+			// permission option (e.g. Antigravity's "mode") may also declare
+			// host-enforced automatic tiers (e.g. "full-access") that the ACP
+			// runtime does not advertise as a mode value.
+			if permissionConfigID != "" &&
+				!a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, permissionConfigID, runtimeID) &&
+				!hasAutomaticDecision {
 				return fmt.Errorf("agent session ACP permission mode %q is not advertised", semanticID)
 			}
 		}

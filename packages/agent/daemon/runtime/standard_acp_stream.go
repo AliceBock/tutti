@@ -412,6 +412,28 @@ func (a *standardACPAdapter) sessionConfigOptionAdvertisesValue(agentSessionID s
 	return acpConfigOptionAdvertisesValue(session.acpLiveState, configID, value)
 }
 
+func (a *standardACPAdapter) sessionHasConfigOption(agentSessionID string, configID string) bool {
+	if a == nil {
+		return false
+	}
+	configID = strings.TrimSpace(configID)
+	if configID == "" {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	session := a.sessions[strings.TrimSpace(agentSessionID)]
+	if session == nil {
+		return false
+	}
+	for _, descriptor := range session.configOptionDescriptors {
+		if strings.TrimSpace(asString(descriptor["id"])) == configID {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *standardACPAdapter) removeSession(agentSessionID string) {
 	if a == nil {
 		return

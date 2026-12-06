@@ -101,11 +101,32 @@ func (a *standardACPAdapter) effectiveModeID(session Session) string {
 			return ""
 		}
 	}
+	if a.config.launchPermission != nil {
+		if a.config.planModeDisabledRuntimeID != "" {
+			return a.config.planModeDisabledRuntimeID
+		}
+		return ""
+	}
+	permissionConfigID := a.effectivePermissionConfigOptionID()
+	if permissionConfigID != "" {
+		if runtimeID := strings.TrimSpace(a.config.permissionModeID(session.PermissionModeID)); runtimeID != "" &&
+			a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, permissionConfigID, runtimeID) {
+			return runtimeID
+		}
+	}
 	if a.config.planModeDisabledRuntimeID != "" {
 		return a.config.planModeDisabledRuntimeID
 	}
-	if a.config.launchPermission != nil {
+	if permissionConfigID == "" {
 		return ""
 	}
-	return a.config.permissionModeID(session.PermissionModeID)
+	runtimeID := strings.TrimSpace(a.config.permissionModeID(session.PermissionModeID))
+	if runtimeID != "" &&
+		a.config.automaticPermissionDecision != nil &&
+		strings.TrimSpace(a.config.automaticPermissionDecision(session.PermissionModeID)) != "" &&
+		a.sessionHasConfigOption(session.AgentSessionID, permissionConfigID) &&
+		!a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, permissionConfigID, runtimeID) {
+		return ""
+	}
+	return runtimeID
 }
