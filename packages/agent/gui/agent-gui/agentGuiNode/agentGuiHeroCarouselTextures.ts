@@ -158,6 +158,95 @@ export function coverImageTexture(
   return texture;
 }
 
+// Synthesizes a dark vinyl-sleeve cover card from the agent's own icon when an
+// extension does not ship a dedicated heroImage, preventing unselected carousel
+// neighbours from rendering as blank white planes.
+export function fallbackCoverTexture(
+  image: HTMLImageElement,
+  onReadyRender: () => void
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = TEXTURE_SIZE;
+  canvas.height = TEXTURE_SIZE;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const radius = 12;
+    const cardSize = TEXTURE_SIZE * UNSELECTED_COVER_SCALE;
+    const offset = (TEXTURE_SIZE - cardSize) / 2;
+    const center = TEXTURE_SIZE / 2;
+
+    context.clearRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
+    context.save();
+    context.beginPath();
+    context.roundRect(offset, offset, cardSize, cardSize, radius);
+    context.clip();
+
+    const background = context.createLinearGradient(
+      offset,
+      offset,
+      offset + cardSize,
+      offset + cardSize
+    );
+    background.addColorStop(0, "rgb(42 45 54)");
+    background.addColorStop(0.55, "rgb(26 28 34)");
+    background.addColorStop(1, "rgb(18 20 25)");
+    context.fillStyle = background;
+    context.fillRect(offset, offset, cardSize, cardSize);
+
+    // Subtle concentric vinyl groove hint behind the centered icon.
+    context.strokeStyle = "rgb(255 255 255 / 0.06)";
+    context.lineWidth = 1;
+    for (const ratio of [0.34, 0.42]) {
+      context.beginPath();
+      context.arc(center, center, cardSize * ratio, 0, Math.PI * 2);
+      context.stroke();
+    }
+
+    const iconBox = cardSize * 0.52;
+    const iconRadius = iconBox * 0.22;
+    const iconX = center - iconBox / 2;
+    const iconY = center - iconBox / 2;
+    const scale = Math.min(
+      iconBox / Math.max(image.width, 1),
+      iconBox / Math.max(image.height, 1)
+    );
+    const drawWidth = image.width * scale;
+    const drawHeight = image.height * scale;
+
+    context.save();
+    context.beginPath();
+    context.roundRect(iconX, iconY, iconBox, iconBox, iconRadius);
+    context.clip();
+    context.drawImage(
+      image,
+      center - drawWidth / 2,
+      center - drawHeight / 2,
+      drawWidth,
+      drawHeight
+    );
+    context.restore();
+    context.restore();
+
+    context.beginPath();
+    context.roundRect(
+      offset + 0.5,
+      offset + 0.5,
+      cardSize - 1,
+      cardSize - 1,
+      radius
+    );
+    context.strokeStyle = "rgb(255 255 255 / 0.14)";
+    context.lineWidth = 1;
+    context.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  onReadyRender();
+  return texture;
+}
+
 export function roundedIconTexture(
   image: HTMLImageElement,
   onReadyRender: () => void,

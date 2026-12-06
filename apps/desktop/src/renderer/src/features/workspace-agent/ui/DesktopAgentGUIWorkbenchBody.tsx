@@ -155,11 +155,43 @@ function DesktopAgentGUISurfaceImpl({
   resolveWorkspaceReferenceInitialTarget,
   workspaceId
 }: DesktopAgentGUISurfaceProps): JSX.Element {
-  const agents = agentDirectory.agents;
+  const rawAgents = agentDirectory.agents;
+  const visibleAgentDirectory = useMemo(() => {
+    const filteredAgents = rawAgents.filter(
+      (agent) => !isDesktopHiddenAgentTargetId(agent.agentTargetId)
+    );
+    if (
+      filteredAgents.length === 0 ||
+      filteredAgents.length === rawAgents.length
+    ) {
+      return agentDirectory;
+    }
+    return {
+      ...agentDirectory,
+      agents: filteredAgents
+    };
+  }, [agentDirectory, rawAgents]);
+  const agents = visibleAgentDirectory.agents;
+  const effectiveDefaultAgentTargetId = useMemo(() => {
+    const trimmedDefault = defaultAgentTargetId?.trim() || null;
+    if (
+      trimmedDefault &&
+      !isDesktopHiddenAgentTargetId(trimmedDefault)
+    ) {
+      return trimmedDefault;
+    }
+    if (
+      trimmedDefault &&
+      agents.some((agent) => agent.agentTargetId === trimmedDefault)
+    ) {
+      return trimmedDefault;
+    }
+    return agents[0]?.agentTargetId ?? trimmedDefault;
+  }, [agents, defaultAgentTargetId]);
   const replayRuntimeActive =
     runtimeApi?.isAgentSessionReplayRuntime?.() === true;
   const { i18n, locale, t } = useTranslation();
-  const commerceEnabled = hasDesktopLocalTuttiAgent(agents);
+  const commerceEnabled = hasDesktopLocalTuttiAgent(rawAgents);
   const { accountState, handleAgentConfigMenuOpen, renderAgentConfigAccount } =
     useDesktopAgentConfigCommerce(commerceEnabled);
   const { service: desktopPreferencesService, state: desktopPreferencesState } =
@@ -188,7 +220,7 @@ function DesktopAgentGUISurfaceImpl({
     surface.state
   );
   const requestedAgentTargetId =
-    rawWorkbenchState.agentTargetId?.trim() || defaultAgentTargetId;
+    rawWorkbenchState.agentTargetId?.trim() || effectiveDefaultAgentTargetId;
   const readinessProvider =
     agents.find((agent) => agent.agentTargetId === requestedAgentTargetId)
       ?.provider ?? null;
@@ -275,7 +307,17 @@ function DesktopAgentGUISurfaceImpl({
     workbenchStateRef.current = rawWorkbenchState;
   }
   const workbenchState = workbenchStateRef.current;
-  const workbenchAgentTargetId = workbenchState.agentTargetId?.trim() || null;
+  const rawWorkbenchAgentTargetId = workbenchState.agentTargetId?.trim() || null;
+  const hasActiveConversationSession = Boolean(
+    workbenchState.lastActiveAgentSessionId?.trim()
+  );
+  const workbenchAgentTargetId =
+    !hasActiveConversationSession &&
+    rawWorkbenchAgentTargetId &&
+    isDesktopHiddenAgentTargetId(rawWorkbenchAgentTargetId) &&
+    effectiveDefaultAgentTargetId
+      ? effectiveDefaultAgentTargetId
+      : rawWorkbenchAgentTargetId;
   const nodeProvider = useMemo(
     () =>
       resolveDesktopAgentGUIProviderForAgentTarget(
@@ -295,8 +337,13 @@ function DesktopAgentGUISurfaceImpl({
   // Persisted composer defaults are read through target-scoped composer
   // options. Workbench state only carries the local draft and session route.
   const nodeState = useMemo(() => {
+    const normalizedWorkbenchState =
+      workbenchAgentTargetId &&
+      workbenchAgentTargetId !== rawWorkbenchAgentTargetId
+        ? { ...workbenchState, agentTargetId: workbenchAgentTargetId }
+        : workbenchState;
     const baseState = normalizeDesktopAgentGUINodeState(
-      workbenchState,
+      normalizedWorkbenchState,
       nodeProvider
     );
     const railState =
@@ -308,6 +355,8 @@ function DesktopAgentGUISurfaceImpl({
   }, [
     hasExplicitConversationRailCollapsedState,
     preferredConversationRailCollapsed,
+    rawWorkbenchAgentTargetId,
+    workbenchAgentTargetId,
     workbenchState,
     nodeProvider
   ]);
@@ -779,7 +828,7 @@ function DesktopAgentGUISurfaceImpl({
       comingSoonProviders: comingSoonAgentProviders,
       providerReadinessGates,
       accountUsageRefreshInline: true,
-      defaultAgentTargetId,
+      defaultAgentTargetId: effectiveDefaultAgentTargetId,
       providerAuthAccountLabels,
       mentionService,
       workspaceAppIcons
@@ -834,7 +883,7 @@ function DesktopAgentGUISurfaceImpl({
         </Suspense>
       ) : null}
       <AgentGUI
-        agentDirectory={agentDirectory}
+        agentDirectory={visibleAgentDirectory}
         allAgentsPresentation={allAgentsPresentation}
         providerRailHiddenTargetIds={DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS}
         renderAgentsEmpty={renderAgentsEmpty}
@@ -876,6 +925,13 @@ function DesktopAgentGUISurfaceImpl({
 }
 
 const DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS = ["local:tutti-agent"] as const;
+
+function isDesktopHiddenAgentTargetId(targetId: string | null | undefined): boolean {
+  const normalized = targetId?.trim() ?? "";
+  return (DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS as readonly string[]).includes(
+    normalized
+  );
+}
 
 export const DesktopAgentGUISurface = DesktopAgentGUISurfaceImpl;
 

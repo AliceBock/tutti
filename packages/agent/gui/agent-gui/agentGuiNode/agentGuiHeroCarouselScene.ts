@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { AgentGUIAgentAvatarPresentation } from "./model/agentGuiAgentAvatarPresentation";
 import {
   coverImageTexture,
+  fallbackCoverTexture,
   roundedIconTexture,
   vinylRecordTexture
 } from "./agentGuiHeroCarouselTextures";
@@ -254,6 +255,8 @@ export class AgentGuiHeroCarouselScene {
       const coverImage = options.loadedCoverImages[agentIndex] ?? null;
       if (coverImage) {
         this.applyCoverImageTexture(coverImage, agentIndex);
+      } else if (image) {
+        this.applyFallbackCoverTexture(image, agentIndex);
       }
       const badgeImage = options.loadedBadgeImages[agentIndex] ?? null;
       if (item.badge?.iconUrl && badgeImage) {
@@ -546,6 +549,23 @@ export class AgentGuiHeroCarouselScene {
     this.applyPoses();
   }
 
+  private applyFallbackCoverTexture(
+    image: HTMLImageElement,
+    agentIndex: number
+  ): void {
+    if (this.disposed) {
+      return;
+    }
+    const texture = fallbackCoverTexture(image, () => this.requestRender());
+    this.textures.add(texture);
+    for (const tile of this.tiles) {
+      if (tile.poseGroup.userData.agentIndex === agentIndex) {
+        tile.coverTexture = texture;
+      }
+    }
+    this.applyPoses();
+  }
+
   private applyBadgeImageTexture(
     image: HTMLImageElement,
     agentIndex: number
@@ -594,7 +614,9 @@ export class AgentGuiHeroCarouselScene {
       }
       const angle = offset * step;
       const isCenterTile = Math.abs(offset) < 0.5;
-      const faceTexture = isCenterTile ? tile.vinylTexture : tile.coverTexture;
+      const faceTexture = isCenterTile
+        ? tile.vinylTexture
+        : (tile.coverTexture ?? tile.vinylTexture);
       if (tile.faceMaterial.map !== faceTexture) {
         tile.faceMaterial.map = faceTexture;
         tile.faceMaterial.needsUpdate = true;
