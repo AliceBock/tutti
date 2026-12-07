@@ -3,9 +3,72 @@ package workspace
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
+
+	agentactivitybiz "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 )
+
+func TestSQLiteStoreRailPagesIncludeOffPageHandoffMembers(t *testing.T) {
+	ctx := context.Background()
+	store := openTestSQLiteStore(t)
+	const workspaceID = "ws-handoff-rail"
+	seedTerminalAnalyticsWorkspace(t, store, workspaceID)
+	seed := func(id, target, provider string, time int64) {
+		t.Helper()
+		_, err := store.ReportSessionState(ctx, agentactivitybiz.SessionStateReport{
+			WorkspaceID: workspaceID, AgentSessionID: id, AgentTargetID: target,
+			Provider: provider, Origin: "runtime", Status: "completed",
+			RuntimeContext:   map[string]any{"externalImportNoProject": true},
+			OccurredAtUnixMS: time,
+			StartedAtUnixMS:  time,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("standalone", "local:codex", "codex", 600)
+	seed("source", "local:codex", "codex", 500)
+	seed("middle", "local:codex", "codex", 400)
+	older, err := store.ReserveAgentSessionHandoff(ctx, workspaceID, "source", "local:claude-code")
+	if err != nil || older == "" {
+		t.Fatalf("reserve Claude session: (%q, %v)", older, err)
+	}
+	seed(older, "local:claude-code", "claude-code", 100)
+
+	first, ok, err := store.ListSessionSections(ctx, agentactivitybiz.ListSessionSectionsInput{
+		WorkspaceID: workspaceID, SectionKeys: []string{"conversations"}, LimitPerSection: 2,
+	})
+	if err != nil || !ok || len(first.Sections) != 1 {
+		t.Fatalf("list rail sections: (%+v, %v, %v)", first, ok, err)
+	}
+	assertPage := func(page agentactivitybiz.SessionSectionPage, want []string) {
+		t.Helper()
+		ids := activitySessionIDs(page.Sessions)
+		if !slices.Equal(ids, want) || page.TotalCount != 4 || !page.HasMore || page.NextCursor != "500|source" {
+			t.Fatalf("got rows %v, total %d, hasMore %v, cursor %q; want rows %v, total 4, hasMore true, cursor 500|source",
+				ids, page.TotalCount, page.HasMore, page.NextCursor, want)
+		}
+	}
+	assertPage(first.Sections[0], []string{"standalone", "source", older})
+
+	nextInput := agentactivitybiz.ListSessionSectionInput{
+		WorkspaceID: workspaceID, SectionKey: "conversations",
+		CursorSortTimeUnixMS: 600, CursorSessionID: "standalone", Limit: 1,
+	}
+	next, ok, err := store.ListSessionSection(ctx, nextInput)
+	if err != nil || !ok {
+		t.Fatalf("list next rail section: (%v, %v)", ok, err)
+	}
+	assertPage(next, []string{"source", older})
+
+	nextInput.AgentTargetID = "local:codex"
+	filtered, ok, err := store.ListSessionSection(ctx, nextInput)
+	if err != nil || !ok || len(filtered.Sessions) != 1 || filtered.Sessions[0].ID != "source" {
+		t.Fatalf("filtered page included a foreign target: (%+v, %v, %v)", filtered, ok, err)
+	}
+}
 
 func TestSQLiteStoreReserveAgentSessionHandoff(t *testing.T) {
 	ctx := context.Background()

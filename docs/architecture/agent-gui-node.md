@@ -1572,6 +1572,14 @@ daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
 They reconcile the same Engine Session, so opening a member preserves its
 placement in the card while it remains in the visible group.
+The Rail applies its collapsed and expanded display limits to ordered cards
+after grouping the loaded section members. A standalone Session or a whole
+Handoff card uses one slot. A visible live or selected Session also keeps its
+loaded group members visible. Tutti's section queries supplement each page with
+matching members of the groups it introduces, including members beyond the page
+cursor. They preserve the cursor and totals of the underlying Session rows.
+The Rail follows the cursor past pages containing only already-loaded members
+when the user requests more history.
 
 The public headless snapshot contains query and membership state only.
 Desktop-localized conversation summaries are projected from the snapshot plus

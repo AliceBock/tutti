@@ -5,10 +5,7 @@ import type { ConversationSection } from "../agentGuiNodeViewConversation";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
 import { AgentGUIConversationRailItem } from "./AgentGUIConversationRailItem";
 import { AgentGUIConversationRailSectionHeader } from "./AgentGUIConversationRailSectionHeader";
-import {
-  groupConversationRailVisibleItems,
-  insertConversationRailSectionOverlay
-} from "../model/agentGuiConversationRail";
+import { projectConversationRailSectionPage } from "../model/agentGuiConversationRailSectionPage";
 import { AGENT_GUI_CONVERSATION_RAIL_SECTION_PAGE_SIZE } from "../model/agentGuiConversationRailViewState";
 import {
   useOptionalStableEventCallback,
@@ -126,57 +123,21 @@ export const AgentGUIConversationRailSection = memo(
     const projectPinned = (section.project?.pinnedAtUnixMs ?? 0) > 0;
     const projectId = section.project?.id?.trim() ?? "";
     const hasProjectPath = Boolean(projectPath);
-    const pageableItems = section.items.filter(
-      (item) => item.projectionSource === undefined
-    );
-    const visibleItemCount = isSectionCollapsed
-      ? 0
-      : Math.min(visibleItemLimit, pageableItems.length);
-    const baseItems = isSectionCollapsed
-      ? []
-      : section.items
-          .filter((item) => item.projectionSource === undefined)
-          .slice(0, visibleItemCount);
-    let visibleItems = isSectionCollapsed
-      ? []
-      : [
-          ...section.items.filter(
-            (item) => item.projectionSource !== undefined
-          ),
-          ...baseItems
-        ];
-    // Pagination must never make live work disappear. Pending activations are
-    // already projected above; keep every durable working conversation visible
-    // as an overlay as well, even when it falls outside the current history
-    // page or is not the selected conversation.
-    for (const conversation of section.items) {
-      if (
-        !isSectionCollapsed &&
-        conversation.projectionSource !== "pending_activation" &&
-        (conversation.status === "working" ||
-          conversation.status === "waiting") &&
-        !visibleItems.some((item) => item.id === conversation.id)
-      ) {
-        visibleItems = insertConversationRailSectionOverlay(
-          section.kind,
-          visibleItems,
-          conversation
-        );
-      }
-    }
-    const activeId = activeConversation?.id.trim() ?? "";
-    if (
-      activeConversation &&
-      activeId &&
-      activeId === (activeConversationId?.trim() ?? "") &&
-      !visibleItems.some((item) => item.id === activeId)
-    ) {
-      visibleItems = insertConversationRailSectionOverlay(
-        section.kind,
-        visibleItems,
-        activeConversation
-      );
-    }
+    const activeId = activeConversationId?.trim();
+    const {
+      pageableEntryCount,
+      visibleEntries,
+      visibleEntryCount,
+      visibleItems
+    } = projectConversationRailSectionPage({
+      section,
+      activeConversation:
+        activeId && activeConversation?.id.trim() === activeId
+          ? activeConversation
+          : null,
+      isCollapsed: isSectionCollapsed,
+      itemLimit: visibleItemLimit
+    });
     const visiblePageableIds = new Set(
       visibleItems
         .filter((item) => item.projectionSource !== "pending_activation")
@@ -193,13 +154,13 @@ export const AgentGUIConversationRailSection = memo(
     const canShowMore =
       !isSectionCollapsed &&
       visibleCountTowardTotal < sectionTotalCount &&
-      (visibleItemCount < pageableItems.length || sectionHasMore);
+      (visibleEntryCount < pageableEntryCount || sectionHasMore);
     const canShowLess =
       !isSectionCollapsed &&
-      visibleItemCount > AGENT_GUI_CONVERSATION_RAIL_SECTION_PAGE_SIZE;
+      visibleEntryCount > AGENT_GUI_CONVERSATION_RAIL_SECTION_PAGE_SIZE;
     const showMoreConversations = useCallback(() => {
       if (isRailInteractionLocked()) return;
-      if (visibleItemCount >= pageableItems.length && sectionHasMore) {
+      if (visibleEntryCount >= pageableEntryCount && sectionHasMore) {
         onLoadMoreConversations(section);
         onVisibleItemLimitChange(
           section.id,
@@ -210,7 +171,7 @@ export const AgentGUIConversationRailSection = memo(
       onVisibleItemLimitChange(
         section.id,
         Math.min(
-          pageableItems.length,
+          pageableEntryCount,
           visibleItemLimit + AGENT_GUI_CONVERSATION_RAIL_SECTION_PAGE_SIZE
         )
       );
@@ -218,10 +179,10 @@ export const AgentGUIConversationRailSection = memo(
       onLoadMoreConversations,
       onVisibleItemLimitChange,
       isRailInteractionLocked,
-      pageableItems.length,
+      pageableEntryCount,
       section,
       sectionHasMore,
-      visibleItemCount,
+      visibleEntryCount,
       visibleItemLimit
     ]);
     const showLessConversations = useCallback(() => {
@@ -354,7 +315,7 @@ export const AgentGUIConversationRailSection = memo(
                 {labels.emptyProjectConversations}
               </div>
             ) : null}
-            {groupConversationRailVisibleItems(visibleItems).map((entry) => {
+            {visibleEntries.map((entry) => {
               const renderItem = (
                 item: ConversationSection["items"][number]
               ) => (

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	agentactivitybiz "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 )
 
 const schemaMigrationAgentSessionHandoffs = "agent_session_handoffs_v1"
@@ -154,15 +155,20 @@ func (s *SQLiteStore) ListAgentSessionHandoffGroupIDs(
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
-	wanted := make(map[string]struct{}, len(sessionIDs))
+	groups, err := s.liveAgentSessionHandoffGroupIDs(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]string)
 	for _, id := range sessionIDs {
-		if id != "" {
-			wanted[id] = struct{}{}
+		if groupID, ok := groups[id]; ok {
+			result[id] = groupID
 		}
 	}
-	if len(wanted) == 0 {
-		return nil, nil
-	}
+	return result, nil
+}
+
+func (s *SQLiteStore) liveAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string) (map[string]string, error) {
 	rows, err := s.writeDB.QueryContext(ctx, `
 SELECT h.source_agent_session_id, h.target_agent_session_id
 FROM agent_session_handoffs AS h
@@ -221,19 +227,72 @@ WHERE h.workspace_id = ?
 	if len(parent) == 0 {
 		return nil, nil
 	}
-	groupSizes := make(map[string]int, len(parent))
+	result := make(map[string]string, len(parent))
 	for id := range parent {
-		groupSizes[find(id)]++
-	}
-	result := make(map[string]string)
-	for id := range wanted {
-		if _, ok := parent[id]; !ok {
-			continue
-		}
-		root := find(id)
-		if groupSizes[root] >= 2 {
-			result[id] = root
-		}
+		result[id] = find(id)
 	}
 	return result, nil
+}
+
+// Hydrate all visible same-section members of the groups introduced by the
+// page. Pagination still advances across the original ordered session rows.
+func (s *SQLiteStore) appendRailHandoffMembers(
+	ctx context.Context,
+	workspaceID, agentTargetID string,
+	pages []agentactivitybiz.SessionSectionPage,
+) error {
+	groups, err := s.liveAgentSessionHandoffGroupIDs(ctx, workspaceID)
+	if err != nil || len(groups) == 0 {
+		return err
+	}
+	loaded := make(map[string]bool)
+	wantedGroups := make(map[string]bool)
+	groupsBySection := make(map[string]map[string]bool)
+	var sections []string
+	for _, page := range pages {
+		sectionGroups := make(map[string]bool)
+		for _, session := range page.Sessions {
+			loaded[session.ID] = true
+			if groupID := groups[session.ID]; groupID != "" {
+				sectionGroups[groupID] = true
+				wantedGroups[groupID] = true
+			}
+		}
+		if len(sectionGroups) > 0 {
+			groupsBySection[page.SectionKey] = sectionGroups
+			sections = append(sections, page.SectionKey)
+		}
+	}
+	var missing []string
+	for sessionID, groupID := range groups {
+		if wantedGroups[groupID] && !loaded[sessionID] {
+			missing = append(missing, sessionID)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	// Reuse the section reader's visibility, pin, project and target filters.
+	members, ok, err := s.agentReadStore().ListSessionSections(ctx, agentactivitybiz.ListSessionSectionsInput{
+		WorkspaceID: workspaceID, AgentTargetID: agentTargetID, SectionKeys: sections,
+		IncludedSessionIDs: missing, LimitPerSection: len(missing),
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("read rail handoff members: invalid section scope")
+	}
+	bySection := make(map[string][]agentactivitybiz.Session, len(members.Sections))
+	for _, page := range members.Sections {
+		for _, session := range page.Sessions {
+			if groupsBySection[page.SectionKey][groups[session.ID]] {
+				bySection[page.SectionKey] = append(bySection[page.SectionKey], session)
+			}
+		}
+	}
+	for index, page := range pages {
+		pages[index].Sessions = append(page.Sessions, bySection[page.SectionKey]...)
+	}
+	return nil
 }

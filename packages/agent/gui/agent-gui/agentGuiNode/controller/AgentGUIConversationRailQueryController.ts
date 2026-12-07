@@ -46,6 +46,7 @@ import type {
 import { resolveConversationRailQueryScope } from "./agentGuiConversationRailQueryTypes";
 import { AgentGUIConversationRailTargetedPageRefresher } from "./AgentGUIConversationRailTargetedPageRefresher";
 import { requestConversationRailWithRetry } from "./agentGuiConversationRailRequestRetry";
+import { requestNextConversationRailSectionPage } from "./agentGuiConversationRailSectionPageRequest";
 import { AgentGUIConversationRailSearchController } from "./AgentGUIConversationRailSearchController";
 import {
   createAgentGUIConversationActivityController,
@@ -299,24 +300,25 @@ export class AgentGUIConversationRailQueryController {
     };
     this.queryFailed = false;
     this.publishIfReady(undefined, true);
-    const request =
-      membership.kind === "pinned"
-        ? this.runtime.listPinnedSessionsPage!({
-            agentTargetId: this.sectionAgentTargetId || undefined,
-            cursor: currentPageState.nextCursor || undefined,
-            limit: this.sectionPageSize,
-            signal: abortController.signal,
-            workspaceId: this.workspaceId
-          })
-        : this.runtime.listSessionSectionPage!({
-            agentTargetId: this.sectionAgentTargetId || undefined,
-            cursor: currentPageState.nextCursor || undefined,
-            limit: this.sectionPageSize,
-            sectionKey: section.id,
-            signal: abortController.signal,
-            workspaceId: this.workspaceId
-          });
-    void request
+    const requestInput = {
+      agentTargetId: this.sectionAgentTargetId || undefined,
+      limit: this.sectionPageSize,
+      signal: abortController.signal,
+      workspaceId: this.workspaceId
+    };
+    void requestNextConversationRailSectionPage({
+      knownSessionIds: membership.sessionIds,
+      startCursor: currentPageState.nextCursor,
+      signal: abortController.signal,
+      request: (cursor) =>
+        membership.kind === "pinned"
+          ? this.runtime.listPinnedSessionsPage!({ ...requestInput, cursor })
+          : this.runtime.listSessionSectionPage!({
+              ...requestInput,
+              cursor,
+              sectionKey: section.id
+            })
+    })
       .then((page) => {
         if (
           abortController.signal.aborted ||

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import { TooltipProvider } from "@tutti-os/ui-system";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentGUIViewLabels } from "./AgentGUINodeView.types";
@@ -7,6 +13,79 @@ import { AgentGUIConversationRailSection } from "./AgentGUIConversationRailSecti
 import { AgentGUIConversationRailSectionPresentationProvider } from "./agentGUIConversationRailSectionPresentationContext";
 
 describe("AgentGUIConversationRailSection project pin presentation", () => {
+  it("shows more and less in whole cards even when group members straddle the row limit", () => {
+    const firstGroup = [
+      {
+        ...conversation("first-a", "First group A", "ready", 80),
+        handoffGroupId: "first-group"
+      },
+      {
+        ...conversation("first-b", "First group B", "ready", 30),
+        handoffGroupId: "first-group"
+      }
+    ];
+    const secondGroup = [
+      {
+        ...conversation("second-a", "Second group A", "ready", 20),
+        handoffGroupId: "second-group"
+      },
+      {
+        ...conversation("second-b", "Second group B", "ready", 10),
+        handoffGroupId: "second-group"
+      }
+    ];
+    const onVisibleItemLimitChange = vi.fn();
+    const input = {
+      items: [
+        firstGroup[0]!,
+        ...[70, 60, 50, 40].map((time) =>
+          conversation(`single-${time}`, `Single ${time}`, "ready", time)
+        ),
+        firstGroup[1]!,
+        ...secondGroup
+      ],
+      onVisibleItemLimitChange,
+      pinnedAtUnixMs: 0,
+      onToggleProjectPinned: vi.fn(() => Promise.resolve())
+    };
+    const { container, rerender } = renderProjectSection(input);
+    const firstCard = () =>
+      within(
+        container.querySelector<HTMLElement>(
+          '[data-handoff-group-id="first-group"]'
+        )!
+      );
+    expect(firstCard().getByText("First group A")).toBeInTheDocument();
+    expect(firstCard().getByText("First group B")).toBeInTheDocument();
+    expect(screen.getByText("Single 40")).toBeInTheDocument();
+    expect(screen.queryByText("Second group A")).toBeNull();
+    expect(screen.queryByText("Second group B")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(onVisibleItemLimitChange).toHaveBeenLastCalledWith(
+      "project:/alpha",
+      6
+    );
+    rerender(renderProjectSectionElement({ ...input, visibleItemLimit: 6 }));
+    const secondCard = within(
+      container.querySelector<HTMLElement>(
+        '[data-handoff-group-id="second-group"]'
+      )!
+    );
+    expect(secondCard.getByText("Second group A")).toBeInTheDocument();
+    expect(secondCard.getByText("Second group B")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(onVisibleItemLimitChange).toHaveBeenLastCalledWith(
+      "project:/alpha",
+      5
+    );
+    rerender(renderProjectSectionElement(input));
+    expect(screen.queryByText("Second group A")).toBeNull();
+    expect(screen.queryByText("Second group B")).toBeNull();
+    expect(firstCard().getByText("First group B")).toBeInTheDocument();
+  });
+
   it("keeps every live conversation visible outside the history page", () => {
     renderProjectSection({
       items: [
@@ -187,23 +266,9 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
   });
 });
 
-function renderProjectSection(input: {
-  hasMore?: boolean;
-  items?: ConversationSection["items"];
-  pinnedAtUnixMs: number;
-  visibleItemLimit?: number;
-  searchActive?: boolean;
-  sectionKind?: "conversations" | "project";
-  projectActionLocked?: boolean;
-  projectDragDisabled?: boolean;
-  onCreateConversation?: (options?: {
-    projectPath?: string | null;
-    source?: string;
-  }) => void;
-  onProjectDragStart?: (event: React.DragEvent<HTMLElement>) => void;
-  onProjectMenuOpenChange?: (open: boolean) => void;
-  onToggleProjectPinned: (projectId: string, pinned: boolean) => Promise<void>;
-}) {
+function renderProjectSection(
+  input: Parameters<typeof renderProjectSectionElement>[0]
+) {
   return render(renderProjectSectionElement(input));
 }
 
@@ -222,6 +287,7 @@ function renderProjectSectionElement(input: {
   }) => void;
   onProjectDragStart?: (event: React.DragEvent<HTMLElement>) => void;
   onProjectMenuOpenChange?: (open: boolean) => void;
+  onVisibleItemLimitChange?: (sectionId: string, limit: number) => void;
   onToggleProjectPinned: (projectId: string, pinned: boolean) => Promise<void>;
 }) {
   return (
@@ -271,7 +337,9 @@ function renderProjectSectionElement(input: {
                   }
           }}
           sectionHasMore={input.hasMore ?? false}
-          sectionTotalCount={input.hasMore ? 1 : 0}
+          sectionTotalCount={
+            (input.items?.length ?? 0) + (input.hasMore ? 1 : 0)
+          }
           uiLanguage="en"
           visibleItemLimit={input.visibleItemLimit ?? 5}
           workspaceId="workspace-1"
@@ -295,7 +363,9 @@ function renderProjectSectionElement(input: {
           onToggleConversationPinned={() => {}}
           onToggleProjectPinned={input.onToggleProjectPinned}
           onToggleProjectSectionCollapsed={() => {}}
-          onVisibleItemLimitChange={() => {}}
+          onVisibleItemLimitChange={
+            input.onVisibleItemLimitChange ?? (() => {})
+          }
         />
       </AgentGUIConversationRailSectionPresentationProvider>
     </TooltipProvider>

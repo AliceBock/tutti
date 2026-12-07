@@ -227,11 +227,26 @@ func (s *SQLiteStore) ListSessionsPage(ctx context.Context, input agentactivityb
 }
 
 func (s *SQLiteStore) ListSessionSection(ctx context.Context, input agentactivitybiz.ListSessionSectionInput) (agentactivitybiz.SessionSectionPage, bool, error) {
-	return s.agentReadStore().ListSessionSection(ctx, input)
+	page, ok, err := s.agentReadStore().ListSessionSection(ctx, input)
+	if err != nil || !ok || input.IncludedSessionIDs != nil || len(page.Sessions) == 0 {
+		return page, ok, err
+	}
+	pages := []agentactivitybiz.SessionSectionPage{page}
+	if err := s.appendRailHandoffMembers(ctx, page.WorkspaceID, input.AgentTargetID, pages); err != nil {
+		return agentactivitybiz.SessionSectionPage{}, false, err
+	}
+	return pages[0], true, nil
 }
 
 func (s *SQLiteStore) ListSessionSections(ctx context.Context, input agentactivitybiz.ListSessionSectionsInput) (agentactivitybiz.SessionSectionsPage, bool, error) {
-	return s.agentReadStore().ListSessionSections(ctx, input)
+	page, ok, err := s.agentReadStore().ListSessionSections(ctx, input)
+	if err != nil || !ok || input.IncludedSessionIDs != nil {
+		return page, ok, err
+	}
+	if err := s.appendRailHandoffMembers(ctx, page.WorkspaceID, input.AgentTargetID, page.Sections); err != nil {
+		return agentactivitybiz.SessionSectionsPage{}, false, err
+	}
+	return page, true, nil
 }
 
 func (s *SQLiteStore) ListSessionSectionDeletionCandidates(ctx context.Context, input agentactivitybiz.ListSessionSectionDeletionCandidatesInput) (agentactivitybiz.SessionSectionDeletionCandidates, bool, error) {

@@ -1081,6 +1081,76 @@ describe("AgentGUIConversationRailQueryController", () => {
     engine.dispose();
   });
 
+  it("loads a new card with one More action when previously included handoff members occupy the next page", async () => {
+    const engine = createTestAgentSessionEngine();
+    const source = {
+      ...createTestSession("source", "conversations"),
+      handoffGroupId: "pair"
+    };
+    const paired = {
+      ...createTestSession("paired", "conversations"),
+      handoffGroupId: "pair"
+    };
+    const standalone = createTestSession("standalone", "conversations");
+    const controller = new AgentGUIConversationRailQueryController({
+      engine,
+      getActiveConversationId: () => null,
+      runtime: {
+        listSessionSections: async ({ workspaceId }) => ({
+          workspaceId,
+          sections: [
+            {
+              kind: "conversations",
+              sectionKey: "conversations",
+              sessions: [source, paired],
+              totalCount: 3,
+              hasMore: true,
+              nextCursor: "source"
+            }
+          ]
+        }),
+        listSessionSectionPage: async ({ cursor, sectionKey }) => {
+          if (cursor !== "source" && cursor !== "paired") {
+            throw new Error(`Unexpected cursor: ${cursor}`);
+          }
+          return {
+            kind: "conversations",
+            sectionKey,
+            sessions: cursor === "source" ? [paired, source] : [standalone],
+            totalCount: 3,
+            hasMore: cursor === "source",
+            nextCursor: cursor === "source" ? "paired" : undefined
+          };
+        }
+      },
+      workspaceId: "test-workspace"
+    });
+    controller.configure({
+      conversationFilter: { kind: "all" },
+      userProjects: []
+    });
+    const detach = controller.attach();
+    try {
+      await vi.waitFor(() =>
+        expect(
+          controller.getSnapshot().runtimeRailMemberships?.[0]?.sessionIds
+        ).toEqual(["source", "paired"])
+      );
+      controller.loadMoreSectionConversations({ id: "conversations" });
+      await vi.waitFor(() =>
+        expect(
+          controller.getSnapshot().runtimeRailMemberships?.[0]?.sessionIds
+        ).toEqual(["source", "paired", "standalone"])
+      );
+      expect(
+        controller.getSnapshot().sectionPageStates.get("conversations")?.hasMore
+      ).toBe(false);
+    } finally {
+      detach();
+      engine.dispose();
+    }
+  });
+
   it("retries a failed section page load when More is requested again", async () => {
     const engine = createTestAgentSessionEngine();
     const firstSession = createTestSession("session-1", "conversations");
