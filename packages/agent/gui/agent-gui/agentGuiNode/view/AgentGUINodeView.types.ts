@@ -38,6 +38,7 @@ import type {
   AgentGUINodeViewModel
 } from "../model/agentGuiNodeTypes";
 import type { AgentGUIEngagementEventSink } from "../engagement/agentGUIEngagement.types";
+import type { AgentGUINodeHostActions } from "../AgentGUINode.types";
 import type { AgentGUIProviderReadinessLabels } from "../model/agentGuiProviderReadiness";
 import type { OpenAgentEnvPanelInput } from "../../../shared/agentEnv";
 import type {
@@ -620,13 +621,7 @@ export interface AgentGUINodeViewProps extends AgentGUIComposerExternalPromptPro
   renderProviderRailEmpty?: AgentGUIAgentsEmptyRenderer;
   providerRailAllPresentation?: AgentGUIProviderRailAllPresentation | null;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
-  onHandoffConversation?: (input: {
-    agentTargetId?: string | null;
-    draftPrompt: string;
-    provider: AgentGUIProvider;
-    sourceAgentSessionId: string;
-    userProjectPath?: string | null;
-  }) => void | Promise<void>;
+  onHandoffConversation?: AgentGUINodeHostActions["onHandoffConversation"];
   showHandoffTargetOwnershipLabels?: boolean;
   capabilityMenuState?: AgentComposerProps["capabilityMenuState"];
   capabilityControlsReadOnly?: AgentComposerProps["capabilityControlsReadOnly"];

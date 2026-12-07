@@ -2257,6 +2257,10 @@ handoffs open that same session across restarts. If the destination was deleted,
 the next handoff creates a replacement. The composer receives the source chat
 mention and any source draft text with inline file mentions. The user decides
 when to send the draft.
+The action below a settled assistant reply opens the same target menu and
+uses the same paired-session launch. AgentGUI stages only that reply as a
+removable quote in the destination draft. The quote preserves the reply text
+and the destination's existing draft, and reaches the model only on submit.
 AgentGUI DOM surfaces render the target's owner badge through the shared UI
 System Avatar primitive. A failed owner image falls back to the supplied owner
 label initial instead of exposing a browser broken-image glyph.

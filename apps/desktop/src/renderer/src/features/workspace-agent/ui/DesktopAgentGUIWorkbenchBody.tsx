@@ -732,10 +732,11 @@ function DesktopAgentGUISurfaceImpl({
         });
         const normalizedDraftPrompt = request.draftPrompt?.trim() ?? "";
         setOpenSessionComposerRequest(
-          normalizedDraftPrompt
+          normalizedDraftPrompt || request.draftQuote
             ? {
                 agentSessionId,
                 draftPrompt: normalizedDraftPrompt,
+                ...(request.draftQuote ? { draftQuote: request.draftQuote } : {}),
                 focusComposer: true,
                 mode: "append",
                 sequence
@@ -801,7 +802,9 @@ function DesktopAgentGUISurfaceImpl({
       composerAppend: openSessionComposerRequest
         ? {
             agentSessionId: openSessionComposerRequest.agentSessionId,
-            prompt: openSessionComposerRequest.draftPrompt,
+            ...(openSessionComposerRequest.draftQuote
+              ? { quote: openSessionComposerRequest.draftQuote }
+              : { prompt: openSessionComposerRequest.draftPrompt }),
             sequence: openSessionComposerRequest.sequence
           }
         : composerAppendRequest,

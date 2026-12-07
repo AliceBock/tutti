@@ -1,0 +1,133 @@
+import { useCallback, useMemo, type ReactNode } from "react";
+import { translate } from "../../../i18n";
+import type { AgentGUIAgentTarget } from "../../../types";
+import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings";
+import { AgentReplyActionContext } from "../../../shared/agentConversation/components/agentReplyActionContext";
+import { AgentHandoffMenu } from "../composer/AgentHandoffMenu";
+import { filterAgentHandoffTargets } from "../composer/handoffTargetPresentation";
+import type {
+  AgentComposerQuoteBlock,
+  AgentGUINodeViewModel
+} from "../model/agentGuiNodeTypes";
+import type {
+  AgentGUINodeViewProps,
+  AgentGUIViewLabels
+} from "./AgentGUINodeView.types";
+import {
+  buildAgentConversationHandoffPrompt,
+  handoffProjectPathForConversation
+} from "./agentGUIDetailModelHelpers";
+import { useOptionalStableEventCallback } from "./agentGUIViewUtils";
+
+export function useAgentGUIDetailHandoff({
+  labels,
+  onHandoffConversation,
+  sourceTarget,
+  uiLanguage,
+  viewModel
+}: {
+  labels: Pick<AgentGUIViewLabels, "untitledConversationTitle">;
+  onHandoffConversation: AgentGUINodeViewProps["onHandoffConversation"];
+  sourceTarget: AgentGUIAgentTarget | null;
+  uiLanguage: UiLanguage;
+  viewModel: Pick<AgentGUINodeViewModel, "rail" | "shell" | "composer">;
+}) {
+  const { activeConversation, activeConversationId } = viewModel.rail;
+  return useOptionalStableEventCallback(
+    onHandoffConversation && activeConversationId !== null
+      ? (target: AgentGUIAgentTarget, draftQuote?: AgentComposerQuoteBlock) =>
+          onHandoffConversation({
+            agentTargetId: target.agentTargetId ?? target.targetId,
+            draftPrompt: draftQuote
+              ? ""
+              : buildAgentConversationHandoffPrompt({
+                  activeConversation,
+                  sourceDraftPrompt: viewModel.composer.draftPrompt,
+                  labels,
+                  selectedAgentTarget: sourceTarget,
+                  uiLanguage,
+                  workspaceId: viewModel.shell.workspaceId
+                }),
+            ...(draftQuote ? { draftQuote } : {}),
+            provider: target.provider,
+            sourceAgentSessionId: activeConversationId,
+            userProjectPath:
+              handoffProjectPathForConversation(activeConversation)
+          })
+      : undefined
+  );
+}
+
+export function AgentGUIReplyHandoff({
+  children,
+  labels,
+  onHandoff,
+  showOwnershipLabels,
+  sourceTarget,
+  targets
+}: {
+  children: ReactNode;
+  labels: Pick<
+    AgentGUIViewLabels,
+    | "handoffConversationMenu"
+    | "handoffTargetDeviceSource"
+    | "handoffTargetSelf"
+    | "handoffTargetShared"
+  >;
+  onHandoff?: (
+    target: AgentGUIAgentTarget,
+    quote: AgentComposerQuoteBlock
+  ) => void;
+  showOwnershipLabels: boolean;
+  sourceTarget: AgentGUIAgentTarget | null;
+  targets: readonly AgentGUIAgentTarget[];
+}) {
+  const menuTargets = useMemo(
+    () => filterAgentHandoffTargets(targets, sourceTarget),
+    [sourceTarget, targets]
+  );
+  const label = translate("agentHost.agentGui.handoffReply");
+  const {
+    handoffConversationMenu,
+    handoffTargetDeviceSource,
+    handoffTargetSelf,
+    handoffTargetShared
+  } = labels;
+  const renderReplyHandoff = useCallback(
+    (reply: { id: string; text: string }) => (
+      <AgentHandoffMenu
+        iconOnly
+        isolateTriggerEvents
+        labels={{
+          action: label,
+          deviceSource: handoffTargetDeviceSource,
+          menu: handoffConversationMenu,
+          self: handoffTargetSelf,
+          shared: handoffTargetShared,
+          tooltip: label
+        }}
+        onSelect={(target) => onHandoff?.(target, { ...reply, type: "quote" })}
+        showOwnershipLabels={showOwnershipLabels}
+        targets={menuTargets}
+        triggerClassName="size-[22px] min-h-0 p-0"
+      />
+    ),
+    [
+      handoffConversationMenu,
+      handoffTargetDeviceSource,
+      handoffTargetSelf,
+      handoffTargetShared,
+      label,
+      menuTargets,
+      onHandoff,
+      showOwnershipLabels
+    ]
+  );
+  return (
+    <AgentReplyActionContext.Provider
+      value={onHandoff && menuTargets.length > 0 ? renderReplyHandoff : null}
+    >
+      {children}
+    </AgentReplyActionContext.Provider>
+  );
+}

@@ -5,6 +5,19 @@ export interface HandoffTargetOwnershipLabels {
   shared: string;
 }
 
+export function filterAgentHandoffTargets(
+  targets: readonly AgentGUIAgentTarget[],
+  source: Pick<AgentGUIAgentTarget, "targetId" | "agentTargetId"> | null
+): AgentGUIAgentTarget[] {
+  const sourceAgentTargetId = source?.agentTargetId ?? source?.targetId;
+  return targets.filter(
+    (target) =>
+      target.disabled !== true &&
+      target.targetId !== source?.targetId &&
+      (target.agentTargetId ?? target.targetId) !== sourceAgentTargetId
+  );
+}
+
 export function resolveHandoffTargetOwnershipLabel(
   target: Pick<AgentGUIAgentTarget, "ownerLabel" | "ownership">,
   labels: HandoffTargetOwnershipLabels

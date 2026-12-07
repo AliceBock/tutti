@@ -11,8 +11,6 @@ import {
 import { resolveAgentComposerDraftScopeKey } from "../model/agentComposerDraftScope";
 import {
   agentGUIDetailBottomDockStoreRevision,
-  buildAgentConversationHandoffPrompt,
-  handoffProjectPathForConversation,
   resolveAgentGUIComposerInteractionDisabledReason,
   resolveAgentGUITuttiStopTargets
 } from "./agentGUIDetailModelHelpers";
@@ -24,6 +22,10 @@ import {
 } from "./AgentGUIEmptyState";
 import { AgentGUIContentToast } from "./AgentGUIContentToast";
 import { AgentGUIDetailTimeline } from "./AgentGUIDetailTimeline";
+import {
+  AgentGUIReplyHandoff,
+  useAgentGUIDetailHandoff
+} from "./AgentGUIReplyHandoff";
 import {
   useOptionalStableEventCallback,
   useStableEventCallback
@@ -333,28 +335,13 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
             target.agentTargetId === agentTargetId
           );
         }) ?? viewModel.rail.selectedAgentTarget);
-  const handoffSourceSessionId = viewModel.rail.activeConversationId;
-  const stableHandoffConversation = useOptionalStableEventCallback(
-    onHandoffConversation && handoffSourceSessionId !== null
-      ? (target: (typeof composerHandoffProviderTargets)[number]) =>
-          onHandoffConversation({
-            agentTargetId: target.agentTargetId ?? target.targetId,
-            draftPrompt: buildAgentConversationHandoffPrompt({
-              activeConversation: viewModel.rail.activeConversation,
-              sourceDraftPrompt: viewModel.composer.draftPrompt,
-              labels,
-              selectedAgentTarget: composerSelectedProviderTarget,
-              uiLanguage,
-              workspaceId: viewModel.shell.workspaceId
-            }),
-            provider: target.provider,
-            sourceAgentSessionId: handoffSourceSessionId,
-            userProjectPath: handoffProjectPathForConversation(
-              viewModel.rail.activeConversation
-            )
-          })
-      : undefined
-  );
+  const stableHandoffConversation = useAgentGUIDetailHandoff({
+    labels,
+    onHandoffConversation,
+    sourceTarget: composerSelectedProviderTarget,
+    uiLanguage,
+    viewModel
+  });
   const composerInputHistoryProps = useAgentGUIComposerInputHistoryProps({
     actions,
     conversation,
@@ -725,35 +712,43 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
           className={styles.detailPrimary}
           inert={timelineInteractionLocked}
         >
-          <AgentGUIDetailTimeline
-            availableSkills={viewModel.composer.availableSkills}
-            conversation={conversation}
-            editRetry={editRetry}
-            conversationFlowEmpty={conversationFlowEmpty}
-            conversationFlowLabels={conversationFlowLabels}
-            followEndMode={followEndMode}
-            forkedFrom={forkedFrom}
-            hasActiveConversation={hasActiveConversation}
-            homeContent={homeContent}
-            isLoadingOlderMessages={viewModel.detail.isLoadingOlderMessages}
-            isVisible={isVisible}
-            isTimelineScrolledToTop={isTimelineScrolledToTop}
+          <AgentGUIReplyHandoff
             labels={labels}
-            onAuthLogin={authLogin}
-            onForkThroughTurn={handleForkThroughTurn}
-            onOpenForkSourceSession={openForkSourceSession}
-            forkThroughTurnPendingTurnIds={
-              viewModel.operations.forkThroughTurnPendingTurnIds
-            }
-            onLinkAction={stableLinkAction}
-            {...selectionProps}
-            showTimelineSkeleton={showTimelineSkeleton}
-            showUnavailableChatEmpty={showUnavailableChatEmpty}
-            timelineContentRef={timelineContentRef}
-            timelineRef={timelineRef}
-            virtualScrollControllerRef={setVirtualScrollController}
-            workspaceAppIcons={workspaceAppIcons}
-          />
+            onHandoff={stableHandoffConversation}
+            showOwnershipLabels={showHandoffTargetOwnershipLabels}
+            sourceTarget={composerSelectedProviderTarget}
+            targets={composerHandoffProviderTargets}
+          >
+            <AgentGUIDetailTimeline
+              availableSkills={viewModel.composer.availableSkills}
+              conversation={conversation}
+              editRetry={editRetry}
+              conversationFlowEmpty={conversationFlowEmpty}
+              conversationFlowLabels={conversationFlowLabels}
+              followEndMode={followEndMode}
+              forkedFrom={forkedFrom}
+              hasActiveConversation={hasActiveConversation}
+              homeContent={homeContent}
+              isLoadingOlderMessages={viewModel.detail.isLoadingOlderMessages}
+              isVisible={isVisible}
+              isTimelineScrolledToTop={isTimelineScrolledToTop}
+              labels={labels}
+              onAuthLogin={authLogin}
+              onForkThroughTurn={handleForkThroughTurn}
+              onOpenForkSourceSession={openForkSourceSession}
+              forkThroughTurnPendingTurnIds={
+                viewModel.operations.forkThroughTurnPendingTurnIds
+              }
+              onLinkAction={stableLinkAction}
+              {...selectionProps}
+              showTimelineSkeleton={showTimelineSkeleton}
+              showUnavailableChatEmpty={showUnavailableChatEmpty}
+              timelineContentRef={timelineContentRef}
+              timelineRef={timelineRef}
+              virtualScrollControllerRef={setVirtualScrollController}
+              workspaceAppIcons={workspaceAppIcons}
+            />
+          </AgentGUIReplyHandoff>
           {hasActiveConversation ? (
             <AgentGUIBottomDockPane
               bottomDockRef={bottomDockRef}

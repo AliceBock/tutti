@@ -10,6 +10,7 @@ import {
   agentComposerDraftFiles,
   agentComposerDraftConnectors,
   agentComposerDraftPrompt,
+  agentComposerDraftQuotes,
   agentComposerDraftToPromptContent,
   buildAgentComposerDraft
 } from "../model/agentComposerDraft";
@@ -114,6 +115,48 @@ describe("appendAgentGUIComposerPrompt", () => {
 });
 
 describe("resolveAgentGUIComposerAppendRequest", () => {
+  it("stages a handed-off reply as a quote only in the requested session", () => {
+    const quote = {
+      id: "reply-2",
+      text: "The second answer\nIts supporting evidence",
+      type: "quote" as const
+    };
+    const request = { agentSessionId: "paired-session", quote, sequence: 10 };
+    const draftByScopeKey = {
+      "session:paired-session": buildAgentComposerDraft({
+        prompt: "Check this claim"
+      })
+    };
+    expect(
+      resolveAgentGUIComposerAppendRequest({
+        activeConversationId: "source-session",
+        draftByScopeKey,
+        handledSequence: null,
+        request
+      })
+    ).toBeNull();
+    const result = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey,
+      handledSequence: null,
+      request
+    });
+    expect(result).not.toBeNull();
+    expect(agentComposerDraftPrompt(result!.nextDraft)).toBe(
+      "Check this claim"
+    );
+    expect(agentComposerDraftQuotes(result!.nextDraft)).toEqual([quote]);
+    expect(
+      agentComposerDraftToPromptContent({
+        draft: result!.nextDraft,
+        skills: []
+      })
+    ).toEqual([
+      { type: "text", text: "Check this claim" },
+      { type: "text", text: "> The second answer\n> Its supporting evidence" }
+    ]);
+  });
+
   it("routes a connector selection to the exact active draft once", () => {
     const request: AgentGUIComposerAppendRequest = {
       agentSessionId: "session-1",

@@ -1,9 +1,13 @@
 import type { WorkbenchHostActivation } from "@tutti-os/workbench-surface";
+import type { AgentGUIProps } from "@tutti-os/agent-gui";
 import { desktopAgentGUIOpenSessionActivationType } from "../desktopAgentGUINodeState.ts";
 
 export interface DesktopAgentGUIOpenSessionComposerRequest {
   agentSessionId: string;
   draftPrompt: string;
+  draftQuote?: Parameters<
+    NonNullable<AgentGUIProps["hostActions"]["onHandoffConversation"]>
+  >[0]["draftQuote"];
   focusComposer: true;
   mode: "append";
   sequence: number;

@@ -1,4 +1,10 @@
-import { Fragment, useCallback, type JSX, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  type JSX,
+  type ReactNode
+} from "react";
 import { toast } from "@tutti-os/ui-system";
 import { AgentPlanCard } from "./AgentPlanCard";
 import { AgentCollaborationRow } from "./AgentCollaborationRow";
@@ -41,6 +47,7 @@ import {
 import { useAgentUserMessageEditRetry } from "./useAgentUserMessageEditRetry";
 import { AgentCopyableMessageGroup } from "./AgentMessageActions";
 import { AgentSystemNoticeMessage } from "./AgentSystemNoticeMessage";
+import { AgentReplyActionContext } from "./agentReplyActionContext";
 
 const DEFAULT_TOOL_CALLS_LABEL = (count: number): string =>
   `${count} tool calls`;
@@ -86,6 +93,7 @@ export function AgentMessageBlock({
 }: AgentMessageBlockProps): JSX.Element {
   "use memo";
   const agentHostApi = useOptionalAgentHostApi();
+  const renderReplyAction = useContext(AgentReplyActionContext);
   const isUser = row.speaker === "user";
   const {
     canEdit,
@@ -208,7 +216,7 @@ export function AgentMessageBlock({
       : null;
 
   const messageContent = row.messages.map((message, messageIndex) => {
-    const messageFooterAction =
+    const rowFooterAction =
       messageIndex === row.messages.length - 1 ? footerAction : null;
     const isEditTarget = canEdit && message.id === editableTargetMessageId;
     const isEditingTarget = isEditing && isEditTarget;
@@ -226,6 +234,18 @@ export function AgentMessageBlock({
       !isUser && !message.visibleError
         ? recoverVisibleErrorFromMessage(message, provider)
         : null;
+    const replyAction =
+      !isUser && message.isTurnFinalText && message.copyText && !recoveredError
+        ? renderReplyAction?.({ id: message.id, text: message.copyText })
+        : null;
+    const messageFooterAction = replyAction ? (
+      <>
+        {replyAction}
+        {rowFooterAction}
+      </>
+    ) : (
+      rowFooterAction
+    );
     const renderedContent =
       isUser &&
       message.contentKind === "selected-text" &&

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { cn } from "../../../app/renderer/lib/utils";
 import styles from "../AgentGUINode.styles";
 import type { AgentGUIAgentTarget } from "../../../types";
+import { filterAgentHandoffTargets } from "./handoffTargetPresentation";
 
 interface Input {
   layoutMode: "dock" | "embedded" | "hero";
@@ -62,25 +63,10 @@ export function useComposerProviderTargets(input: Input) {
     )
       ? [selectedProviderSwitchTarget, ...providerSwitchTargets]
       : providerSwitchTargets;
-  const enabledHandoffProviderTargets = useMemo(
-    () =>
-      (handoffAgentTargets ?? providerMenuTargets).filter(
-        (target) => target.disabled !== true
-      ),
-    [handoffAgentTargets, providerMenuTargets]
+  const handoffMenuTargets = filterAgentHandoffTargets(
+    handoffAgentTargets ?? providerMenuTargets,
+    selectedProviderSwitchTarget
   );
-  const handoffMenuTargets = selectedProviderSwitchTarget
-    ? enabledHandoffProviderTargets.filter((target) => {
-        if (target.targetId === selectedProviderSwitchTarget.targetId) {
-          return false;
-        }
-        const selectedAgentTargetId =
-          selectedProviderSwitchTarget.agentTargetId ??
-          selectedProviderSwitchTarget.targetId;
-        const targetAgentTargetId = target.agentTargetId ?? target.targetId;
-        return targetAgentTargetId !== selectedAgentTargetId;
-      })
-    : enabledHandoffProviderTargets;
   const selectedProviderLabel =
     selectedProviderSwitchTarget?.label ??
     selectedAgentTarget?.label ??

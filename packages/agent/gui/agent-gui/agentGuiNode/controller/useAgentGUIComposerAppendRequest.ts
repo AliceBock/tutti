@@ -1,4 +1,5 @@
 import {
+  appendAgentComposerDraftQuote,
   agentComposerDraftConnectors,
   agentComposerDraftFiles,
   agentComposerDraftPrompt,
@@ -7,7 +8,8 @@ import {
 } from "../model/agentComposerDraft";
 import type {
   AgentComposerDraft,
-  AgentComposerDraftFile
+  AgentComposerDraftFile,
+  AgentComposerQuoteBlock
 } from "../model/agentGuiNodeTypes";
 import { resolveAgentComposerDraftScopeKey } from "../model/agentComposerDraftScope";
 
@@ -17,6 +19,7 @@ export type AgentGUIComposerAppendRequest =
       connectorKey: string;
       files?: never;
       prompt?: never;
+      quote?: never;
       sequence: number;
     }
   | {
@@ -24,6 +27,7 @@ export type AgentGUIComposerAppendRequest =
       connectorKey?: never;
       files: readonly AgentComposerDraftFile[];
       prompt?: string;
+      quote?: never;
       sequence: number;
     }
   | {
@@ -31,6 +35,15 @@ export type AgentGUIComposerAppendRequest =
       connectorKey?: never;
       files?: never;
       prompt: string;
+      quote?: never;
+      sequence: number;
+    }
+  | {
+      agentSessionId: string;
+      connectorKey?: never;
+      files?: never;
+      prompt?: never;
+      quote: AgentComposerQuoteBlock;
       sequence: number;
     };
 
@@ -117,13 +130,15 @@ export function resolveAgentGUIComposerAppendRequest(input: {
   const currentDraft = draftByScopeKey[draftKey] ?? emptyAgentComposerDraft();
   return {
     draftKey,
-    nextDraft: appendAgentGUIComposerConnector(
-      appendAgentGUIComposerFiles(
-        appendAgentGUIComposerPrompt(currentDraft, request.prompt ?? ""),
-        request.files ?? []
-      ),
-      request.connectorKey ?? ""
-    ),
+    nextDraft: request.quote
+      ? appendAgentComposerDraftQuote(currentDraft, request.quote)
+      : appendAgentGUIComposerConnector(
+          appendAgentGUIComposerFiles(
+            appendAgentGUIComposerPrompt(currentDraft, request.prompt ?? ""),
+            request.files ?? []
+          ),
+          request.connectorKey ?? ""
+        ),
     sequence: request.sequence
   };
 }

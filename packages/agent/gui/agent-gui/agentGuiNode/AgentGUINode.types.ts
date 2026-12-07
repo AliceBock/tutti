@@ -57,6 +57,7 @@ import type { AgentMessageMarkdownWorkspaceAppIcon } from "../../shared/AgentMes
 import type { RichTextMentionService } from "@tutti-os/ui-rich-text/service";
 import type { AgentGUIEngagementEventSink } from "./engagement/agentGUIEngagement.types";
 import type { AgentGUIComposerAppendRequest } from "./controller/useAgentGUIComposerAppendRequest";
+import type { AgentComposerQuoteBlock } from "./model/agentGuiNodeTypes";
 import type { OpenAgentEnvPanelInput } from "../../shared/agentEnv";
 import type { AgentGUISessionLaunchMode } from "./model/agentSessionLaunchMode";
 import type { AgentGUISideConversationPresentation } from "../../agentSideConversationPresentation";
@@ -205,6 +206,7 @@ export interface AgentGUINodeHostActions {
   onHandoffConversation?: (input: {
     agentTargetId?: string | null;
     draftPrompt: string;
+    draftQuote?: AgentComposerQuoteBlock;
     provider: AgentGUIProvider;
     sourceAgentSessionId: string;
     userProjectPath?: string | null;
