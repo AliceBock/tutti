@@ -103,6 +103,7 @@ export function AgentComposerView(
     closeSlashFloatingMenu,
     closeSlashStatusPanel,
     composerControlsHardDisabled,
+    modelReasoningControlsDisabled,
     permissionModeControlsDisabled,
     reviewBranchLoader,
     selectCapability,
@@ -640,6 +641,7 @@ export function AgentComposerView(
             composerControlsHardDisabled={composerControlsHardDisabled}
             inputDisabled={inputDisabled}
             settingsControlsDisabled={settingsControlsDisabled}
+            modelReasoningControlsDisabled={modelReasoningControlsDisabled}
             codexSaverModeDisabled={
               settingsControlsDisabled || Boolean(input.props.agentSessionId)
             }

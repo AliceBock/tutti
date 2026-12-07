@@ -41,7 +41,10 @@ import {
   textPromptContent,
   updateAgentComposerDraft
 } from "../model/agentComposerDraft";
-import { resolvePermissionModeControlsDisabled } from "../model/composerModeSelection";
+import {
+  resolveModelReasoningControlsDisabled,
+  resolvePermissionModeControlsDisabled
+} from "../model/composerModeSelection";
 import { GOAL_MODE_SLASH_COMMAND } from "./AgentComposerChrome";
 import type { AgentComposerProps } from "./AgentComposer.types";
 import { reportAgentComposerDiagnostic } from "./agentComposerDiagnostics";
@@ -178,6 +181,11 @@ export function useComposerSlashActions(input: UseComposerSlashActionsInput) {
 
   const settingsControlsDisabled =
     isSendingTurn || isSubmittingPrompt || showStopButton;
+  const modelReasoningControlsDisabled = resolveModelReasoningControlsDisabled({
+    isSendingTurn,
+    isSubmittingPrompt,
+    showStopButton
+  });
   const permissionModeControlsDisabled = resolvePermissionModeControlsDisabled({
     isSendingTurn,
     isSubmittingPrompt,
@@ -679,6 +687,7 @@ export function useComposerSlashActions(input: UseComposerSlashActionsInput) {
     executeSlashCommandEffect,
     handleSlashCommandMenuKeyDown,
     handleSlashPaletteKeyDown,
+    modelReasoningControlsDisabled,
     permissionModeControlsDisabled,
     reviewBranchLoader,
     selectCapability,

@@ -28,20 +28,32 @@ export function permissionModeSelectionPatch(
 }
 
 /**
- * Decides whether the composer's permission-mode control should be disabled
- * while a turn is in flight.
+ * Decides whether the composer's permission-mode control should be disabled.
  *
- * AgentGUI keeps the permission contract stable for the whole active turn,
- * even when the provider runtime can technically apply changes live.
+ * Permission mode changes remain editable while a turn is running (deferred to
+ * the next turn or applied live depending on the runtime); only the brief
+ * prompt-submission race disables the control.
  */
 export function resolvePermissionModeControlsDisabled(options: {
   isSendingTurn: boolean;
   isSubmittingPrompt: boolean;
   showStopButton: boolean;
 }): boolean {
-  return (
-    options.isSendingTurn ||
-    options.isSubmittingPrompt ||
-    options.showStopButton
-  );
+  return options.isSubmittingPrompt;
+}
+
+/**
+ * Decides whether the composer's model / reasoning / speed picker should be
+ * disabled.
+ *
+ * Users can adjust model, reasoning effort, and speed while a turn is running
+ * (applied live or on the next turn depending on the runtime); only the brief
+ * prompt-submission race disables the picker.
+ */
+export function resolveModelReasoningControlsDisabled(options: {
+  isSendingTurn: boolean;
+  isSubmittingPrompt: boolean;
+  showStopButton: boolean;
+}): boolean {
+  return options.isSubmittingPrompt;
 }

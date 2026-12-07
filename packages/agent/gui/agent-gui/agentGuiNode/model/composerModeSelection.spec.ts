@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizePermissionModeSelection,
   permissionModeSelectionPatch,
+  resolveModelReasoningControlsDisabled,
   resolvePermissionModeControlsDisabled
 } from "./composerModeSelection";
 
@@ -38,14 +39,14 @@ describe("permissionModeSelectionPatch", () => {
 });
 
 describe("resolvePermissionModeControlsDisabled", () => {
-  it("stays disabled while a turn is actively running", () => {
+  it("stays enabled while a turn is actively running", () => {
     expect(
       resolvePermissionModeControlsDisabled({
         isSendingTurn: true,
         isSubmittingPrompt: false,
         showStopButton: true
       })
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("blocks the brief prompt-submission race", () => {
@@ -58,14 +59,14 @@ describe("resolvePermissionModeControlsDisabled", () => {
     ).toBe(true);
   });
 
-  it("blocks waiting and interrupting turns represented by the stop control", () => {
+  it("stays enabled while waiting or interrupting turns are represented by the stop control", () => {
     expect(
       resolvePermissionModeControlsDisabled({
         isSendingTurn: false,
         isSubmittingPrompt: false,
         showStopButton: true
       })
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("enables permission changes once no turn is in flight", () => {
@@ -76,5 +77,27 @@ describe("resolvePermissionModeControlsDisabled", () => {
         showStopButton: false
       })
     ).toBe(false);
+  });
+});
+
+describe("resolveModelReasoningControlsDisabled", () => {
+  it("stays enabled while a turn is actively running", () => {
+    expect(
+      resolveModelReasoningControlsDisabled({
+        isSendingTurn: true,
+        isSubmittingPrompt: false,
+        showStopButton: true
+      })
+    ).toBe(false);
+  });
+
+  it("blocks only during prompt submission", () => {
+    expect(
+      resolveModelReasoningControlsDisabled({
+        isSendingTurn: false,
+        isSubmittingPrompt: true,
+        showStopButton: false
+      })
+    ).toBe(true);
   });
 });

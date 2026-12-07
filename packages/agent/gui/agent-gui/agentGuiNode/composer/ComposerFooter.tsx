@@ -45,6 +45,7 @@ interface Props {
   composerControlsHardDisabled: boolean;
   inputDisabled: boolean;
   settingsControlsDisabled: boolean;
+  modelReasoningControlsDisabled: boolean;
   codexSaverModeDisabled: boolean;
   rtkSaverModeDisabled: boolean;
   permissionModeControlsDisabled: boolean;
@@ -105,6 +106,7 @@ export function ComposerFooter({
   composerControlsHardDisabled,
   inputDisabled,
   settingsControlsDisabled,
+  modelReasoningControlsDisabled,
   codexSaverModeDisabled,
   rtkSaverModeDisabled,
   permissionModeControlsDisabled,
@@ -513,7 +515,7 @@ export function ComposerFooter({
           composerSettings.composerOptionsError ? (
             <AgentModelReasoningDropdown
               composerSettings={composerSettings}
-              disabled={settingsControlsDisabled}
+              disabled={modelReasoningControlsDisabled}
               onRetryComposerOptions={onRetryComposerOptions}
               labels={{
                 modelLabel: labels.modelLabel,
