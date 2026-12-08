@@ -139,6 +139,9 @@ func (service AccountUsageService) probe(ctx context.Context, targetID string) (
 		return base, nil
 	}
 	if profile == nil {
+		if installation.AgentKey == "antigravity" {
+			return service.probeAntigravityAccountUsage(ctx, installation, base), nil
+		}
 		base.Outcome = "unsupported"
 		return base, nil
 	}

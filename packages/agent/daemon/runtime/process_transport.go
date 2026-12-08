@@ -58,8 +58,14 @@ func RunVerifiedExecutableBounded(ctx context.Context, path string, args []strin
 	if identity == nil {
 		return nil, errors.New("verified process executable identity is required")
 	}
+	return RunResolvedExecutableBounded(ctx, path, args, nil, identity, maxBytes)
+}
+
+// RunResolvedExecutableBounded reads stdout from a resolved local or managed
+// runtime. Managed executables must carry the identity from runtime resolution.
+func RunResolvedExecutableBounded(ctx context.Context, path string, args, env []string, identity *ExecutableIdentity, maxBytes int) ([]byte, error) {
 	if maxBytes <= 0 {
-		return nil, errors.New("verified process output limit is required")
+		return nil, errors.New("process output limit is required")
 	}
 	preparedExecutable, err := prepareProcessExecutable(path, identity)
 	if err != nil {
@@ -67,6 +73,9 @@ func RunVerifiedExecutableBounded(ctx context.Context, path string, args []strin
 	}
 	defer func() { _ = preparedExecutable.Close() }()
 	cmd := newManagedProcessCommand(ctx, preparedExecutable.path, args...)
+	if len(env) > 0 {
+		cmd.Env = append(cmd.Environ(), env...)
+	}
 	if preparedExecutable.file != nil {
 		cmd.ExtraFiles = []*os.File{preparedExecutable.file}
 	}
@@ -77,7 +86,7 @@ func RunVerifiedExecutableBounded(ctx context.Context, path string, args []strin
 		return nil, err
 	}
 	if output.overflow {
-		return nil, errors.New("verified process output exceeded limit")
+		return nil, errors.New("process output exceeded limit")
 	}
 	return output.bytes, nil
 }

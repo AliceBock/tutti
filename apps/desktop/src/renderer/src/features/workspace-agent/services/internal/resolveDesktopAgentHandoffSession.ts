@@ -6,7 +6,11 @@ import { isWorkspaceAgentSessionNotFoundError } from "./workspaceAgentActivityDi
 
 type HandoffSession = Pick<
   AgentActivitySession,
-  "agentSessionId" | "agentTargetId" | "cwd" | "railSectionKey"
+  | "agentSessionId"
+  | "agentTargetId"
+  | "cwd"
+  | "handoffGroupId"
+  | "railSectionKey"
 > & {
   title?: string | null;
 };

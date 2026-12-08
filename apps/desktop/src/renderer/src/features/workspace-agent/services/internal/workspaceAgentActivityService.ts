@@ -894,6 +894,12 @@ export class WorkspaceAgentActivityService
       IWorkspaceAgentActivityService["resolveHandoffSession"]
     >[0]
   ): Promise<string> {
+    const workspaceId = normalizeWorkspaceId(input.workspaceId);
+    const engine = this.entry(workspaceId).engine;
+    const previousSessions = this.activitySnapshot(workspaceId).sessions;
+    const previousGroupId = previousSessions.find(
+      (session) => session.agentSessionId === input.sourceAgentSessionId
+    )?.handoffGroupId;
     const session = await resolveDesktopAgentHandoffSession(
       {
         reserve: (...args) =>
@@ -903,6 +909,40 @@ export class WorkspaceAgentActivityService
       },
       input
     );
+    if (session.handoffGroupId && session.handoffGroupId !== previousGroupId) {
+      // The source was read before the destination existed. Reload its group
+      // from the daemon, including cached peers if the canonical group ID changed.
+      const peerIds = previousGroupId
+        ? previousSessions
+            .filter((peer) => peer.handoffGroupId === previousGroupId)
+            .map((peer) => peer.agentSessionId)
+        : [];
+      const memberIds = new Set([input.sourceAgentSessionId, ...peerIds]);
+      memberIds.delete(session.agentSessionId);
+      const results = await Promise.allSettled(
+        [...memberIds].map((id) =>
+          this.fetchActivitySessionDetail(
+            workspaceId,
+            id,
+            "handoff_group_refresh",
+            "messageHydration"
+          )
+        )
+      );
+      const sessions = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value.session] : []
+      );
+      if (sessions.length > 0) {
+        engine.dispatch({ sessions, type: "session/snapshotReceived" });
+      }
+      if (sessions.length < memberIds.size) {
+        this.reportReconcileTrace({
+          agentSessionId: session.agentSessionId,
+          traceEvent: "handoff_group_refresh.incomplete",
+          workspaceId
+        });
+      }
+    }
     return session.agentSessionId;
   }
 

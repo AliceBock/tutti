@@ -126,6 +126,84 @@ test("WorkspaceAgentActivityService applies authoritative Session detail in one 
   );
 });
 
+for (const priorGroupId of [undefined, "session-1"]) {
+  test(`Handoff publishes the group before opening the new session (previous group: ${priorGroupId ?? "none"})`, async () => {
+    const workspaceId = "ws-1";
+    const source = {
+      ...workspaceAgentSession({ status: "ready" }),
+      id: "session-1",
+      agentTargetId: "extension:dsh",
+      handoffGroupId: priorGroupId
+    };
+    const peer = { ...source, id: "session-2", agentTargetId: "local:codex" };
+    const target = {
+      ...source,
+      id: "session-0",
+      agentTargetId: "extension:antigravity",
+      handoffGroupId: "session-0"
+    };
+    const initialSessions = priorGroupId ? [source, peer] : [source];
+    let created = false;
+    const service = new WorkspaceAgentActivityService({
+      tuttidClient: {
+        listWorkspaceAgentSessions: async () => ({
+          hasMore: false,
+          sessions: initialSessions,
+          workspaceId
+        }),
+        reserveAgentSessionHandoff: async () => target.id,
+        getWorkspaceAgentSession: async (
+          ...[, id, projection]: Parameters<
+            TuttidClient["getWorkspaceAgentSession"]
+          >
+        ) => {
+          if (id === target.id && !created) {
+            throw {
+              code: "workspace_not_found",
+              reason: "workspace_agent_session_not_found"
+            };
+          }
+          const session =
+            id === target.id
+              ? target
+              : initialSessions.find((row) => row.id === id);
+          assert.ok(session, `unexpected Session read: ${id}`);
+          return {
+            ...sessionDetailProjection(projection),
+            childSessions: [],
+            editRetry: workspaceAgentEditRetryAvailability(),
+            session: created
+              ? { ...session, handoffGroupId: "session-0" }
+              : session,
+            turns: []
+          };
+        },
+        createWorkspaceAgentSession: async () => {
+          created = true;
+          return target;
+        }
+      } as unknown as TuttidClient,
+      runtimeApi: { logTerminalDiagnostic: async () => {} }
+    });
+    await service.load(workspaceId);
+    const destinationId = await service.resolveHandoffSession({
+      agentTargetId: target.agentTargetId,
+      sourceAgentSessionId: source.id,
+      workspaceId
+    });
+
+    assert.equal(destinationId, target.id);
+    const state = service.getSessionEngine(workspaceId).getSnapshot();
+    for (const { id } of [...initialSessions, target]) {
+      assert.equal(
+        selectEngineSession(state, id)?.handoffGroupId,
+        "session-0",
+        id
+      );
+    }
+  });
+}
+
 test("WorkspaceAgentActivityService coalesces concurrent workspace loads", async () => {
   let listCalls = 0;
   let resolveList!: (value: {

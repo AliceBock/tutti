@@ -7,14 +7,19 @@ import type { useAgentGUINodeController } from "./controller/useAgentGUINodeCont
 
 function slashStatusQuotaLabel(quota: AgentUsageQuota, t: TranslateFn): string {
   const modelName = quota.modelName?.trim();
-  if (modelName) {
+  if (
+    modelName &&
+    quota.quotaType !== "session" &&
+    quota.quotaType !== "weekly"
+  ) {
     return modelName;
   }
+  const groupPrefix = modelName ? `${modelName} · ` : "";
   switch (quota.quotaType) {
     case "session":
-      return t("agentHost.agentGui.slashStatusFiveHourLimit");
+      return groupPrefix + t("agentHost.agentGui.slashStatusFiveHourLimit");
     case "weekly":
-      return t("agentHost.agentGui.slashStatusWeeklyLimit");
+      return groupPrefix + t("agentHost.agentGui.slashStatusWeeklyLimit");
     case "daily":
       return t("agentHost.workspaceAgentProbeQuotaDaily");
     case "monthly":

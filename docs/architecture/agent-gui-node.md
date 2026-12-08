@@ -1586,6 +1586,10 @@ daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
 They reconcile the same Engine Session, so opening a member preserves its
 placement in the card while it remains in the visible group.
+After creating a Handoff destination, Desktop refreshes the source and loaded
+peers when the daemon assigns a new group ID. It publishes their latest Session
+summaries before opening the destination so the card forms without selecting
+another conversation.
 The Rail applies its collapsed and expanded display limits to ordered cards
 after grouping the loaded section members. A standalone Session or a whole
 Handoff card uses one slot. A visible live or selected Session also keeps its

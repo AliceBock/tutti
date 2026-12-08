@@ -6,6 +6,8 @@ import {
 } from "./paths";
 
 const daemonRequestTimeoutMs = 5_000;
+// The daemon bounds account usage probes to 45 seconds, including cold CLI startup.
+const daemonAccountUsageTimeoutMs = 50_000;
 
 interface RequestOptions {
   body?: string;
@@ -40,6 +42,11 @@ function requestOverHttp(
 ): Promise<Response> {
   const url = new URL(options.path, baseUrl);
   const requestImpl = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const timeout =
+    options.method === "POST" &&
+    /^\/v1\/agent-targets\/[^/]+\/account-usage$/u.test(url.pathname)
+      ? daemonAccountUsageTimeoutMs
+      : daemonRequestTimeoutMs;
 
   return new Promise((resolve, reject) => {
     const request = requestImpl(
@@ -49,7 +56,7 @@ function requestOverHttp(
         port: url.port,
         path: `${url.pathname}${url.search}`,
         method: options.method,
-        timeout: daemonRequestTimeoutMs,
+        timeout,
         headers: requestHeaders(options.headers, options.body)
       },
       (response) => {
@@ -59,7 +66,7 @@ function requestOverHttp(
 
     request.on("timeout", () => {
       request.destroy(
-        new Error(`Daemon request timed out after ${daemonRequestTimeoutMs}ms.`)
+        new Error(`Daemon request timed out after ${timeout}ms.`)
       );
     });
     request.on("error", reject);

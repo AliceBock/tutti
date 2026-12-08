@@ -150,6 +150,11 @@ requires a concrete working directory.
 
 ### Provider-owned account usage
 
+The Antigravity integration uses the extension's resolved CLI
+(`agy usage --json`, from version 1.5.22) when no account-usage companion is
+declared. Tutti reports the remaining percentage and reset time for active
+five-hour and weekly windows, with a label for each model group.
+
 An Extension may declare the optional `accountUsage` profile with schema
 `tutti.agent.account-usage-probe.v1`. The profile pins one exact npm or pnpm
 companion package, `node-script` entry below `${installRoot}`, fixed argv, and a
