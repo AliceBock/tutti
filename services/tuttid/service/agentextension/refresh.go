@@ -46,7 +46,7 @@ func (m *Manager) reconcileConfiguredSource(
 
 	installation, reconcileErr := m.reconcileSource(ctx, source)
 	if reconcileErr != nil {
-		if sourceUsesLocalPackage(source) {
+		if sourceUsesPackageSnapshot(source) {
 			if m.Store != nil {
 				if err := m.Store.DeleteAgentTarget(ctx, targetID(source.Key)); err != nil {
 					reconcileErr = errors.Join(reconcileErr, fmt.Errorf("remove stale local target: %w", err))

@@ -145,7 +145,7 @@ func (m *Manager) sourceActivationChanged(previous, current map[string]bool) boo
 
 func sourceEnabled(source tuttitypes.AgentExtensionSource, featureFlags map[string]bool) bool {
 	if source.LocalPackageOnly {
-		return sourceUsesLocalPackage(source)
+		return sourceUsesPackageSnapshot(source)
 	}
 	if source.Enabled {
 		return true
@@ -161,8 +161,12 @@ func sourceUsesLocalPackage(source tuttitypes.AgentExtensionSource) bool {
 	return strings.TrimSpace(source.LocalPackageDir) != ""
 }
 
+func sourceUsesPackageSnapshot(source tuttitypes.AgentExtensionSource) bool {
+	return sourceUsesLocalPackage(source) || hasBundledAgentPackage(source.Key)
+}
+
 func installationMatchesConfiguredSource(source tuttitypes.AgentExtensionSource, installation Installation) bool {
-	if sourceUsesLocalPackage(source) {
+	if sourceUsesPackageSnapshot(source) {
 		return installation.HasLocalPackageProvenance()
 	}
 	return !installation.HasLocalPackageProvenance() &&
@@ -382,6 +386,9 @@ func (m *Manager) reconcileSource(ctx context.Context, source tuttitypes.AgentEx
 	}
 	if sourceUsesLocalPackage(source) {
 		return m.installLocalPackage(source.Key, source.LocalPackageDir)
+	}
+	if hasBundledAgentPackage(source.Key) {
+		return m.installBundledAgentPackage(source.Key)
 	}
 	record, err := m.resolveReleaseRecord(ctx, source)
 	if err != nil {

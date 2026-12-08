@@ -45,6 +45,10 @@ func (m *Manager) RestoreActive(ctx context.Context) (bool, []error) {
 			requiresSynchronousReconcile = true
 			continue
 		}
+		if hasBundledAgentPackage(source.Key) {
+			errs = append(errs, m.reconcileConfiguredSource(ctx, source, featureFlags)...)
+			continue
+		}
 
 		installation, err := m.loadActive(source.Key)
 		if err != nil {

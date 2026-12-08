@@ -903,6 +903,36 @@ func TestDSHLocalPackageRegistersOnlyWhenConfiguredInDevelopment(t *testing.T) {
 	}
 }
 
+func TestQoderIsRegisteredOnStartupWithoutAPackageOverride(t *testing.T) {
+	for _, environment := range []string{"development", "production"} {
+		t.Run(environment, func(t *testing.T) {
+			t.Setenv("TUTTI_ENV", environment)
+			t.Setenv("TUTTI_AGENT_EXTENSION_QODER_PACKAGE_DIR", "")
+			sources := tuttitypes.ResolveAgentExtensionSources()
+			index := slices.IndexFunc(sources, func(source tuttitypes.AgentExtensionSource) bool {
+				return source.Key == "qoder"
+			})
+			if index < 0 {
+				t.Fatal("Qoder source is missing")
+			}
+			store := &targetStoreStub{targets: map[string]agenttargetbiz.Target{}}
+			manager := Manager{
+				Sources:       sources[index : index+1],
+				Store:         store,
+				Installations: agentextensiondata.NewFileInstallationStore(t.TempDir()),
+			}
+			needsReconcile, errs := manager.RestoreActive(context.Background())
+			if needsReconcile || len(errs) != 0 {
+				t.Fatalf("cold startup needs reconcile = %t, errors = %v", needsReconcile, errs)
+			}
+			target, ok := store.targets["extension:qoder"]
+			if !ok || !target.Enabled || target.Provider != "acp:qoder" {
+				t.Fatalf("Qoder is missing from the startup Agent catalog: %+v", target)
+			}
+		})
+	}
+}
+
 func TestStableSourceIgnoresRetiredActivationFlag(t *testing.T) {
 	source := tuttitypes.AgentExtensionSource{Key: "hermes", Enabled: true}
 	if !sourceEnabled(source, map[string]bool{"agent.extension.hermes": false}) {
@@ -958,8 +988,8 @@ func TestCopyLocalPackageRejectsExecutableAndSymlink(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte("{}"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := copyLocalPackage(sourceDir, t.TempDir()); err == nil || !strings.Contains(err.Error(), "forbidden file") {
-			t.Fatalf("copyLocalPackage() error = %v", err)
+		if _, err := copyPackageSnapshot(os.DirFS(sourceDir), t.TempDir()); err == nil || !strings.Contains(err.Error(), "forbidden file") {
+			t.Fatalf("copyPackageSnapshot() error = %v", err)
 		}
 	})
 
@@ -968,8 +998,8 @@ func TestCopyLocalPackageRejectsExecutableAndSymlink(t *testing.T) {
 		if err := os.Symlink(filepath.Join(sourceDir, "missing"), filepath.Join(sourceDir, "profile.json")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := copyLocalPackage(sourceDir, t.TempDir()); err == nil || !strings.Contains(err.Error(), "symlink") {
-			t.Fatalf("copyLocalPackage() error = %v", err)
+		if _, err := copyPackageSnapshot(os.DirFS(sourceDir), t.TempDir()); err == nil || !strings.Contains(err.Error(), "symlink") {
+			t.Fatalf("copyPackageSnapshot() error = %v", err)
 		}
 	})
 }

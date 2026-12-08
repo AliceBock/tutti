@@ -155,8 +155,8 @@ The Antigravity integration uses the extension's resolved CLI
 declared. Tutti reports the remaining percentage and reset time for active
 five-hour and weekly windows, with a label for each model group.
 
-The Qoder development package uses the standard ACP model and permission
-options. It also uses the resolved CLI's SDK account-usage query when no
+The bundled Qoder package uses the standard ACP model and permission options.
+It also uses the resolved CLI's SDK account-usage query when no
 companion is declared. The daemon starts a bounded SDK process that reuses
 the CLI login and queries usage without starting an Agent session or turn.
 Tutti sums the complete plan, add-on, and available organization credit
@@ -724,10 +724,12 @@ true` is a stable integration and is always reconciled; historical
 `enabled: false` remain Early Access integrations that Desktop settings can
 activate through the generic `agent.extension.<key>` feature flag. A preference
 write reconciles only when one of those opt-in sources changes effective
-activation, then the desktop refreshes its Agent Target catalog. DeepSeek
-Harness, Google Antigravity, and Qoder Targets are visible without Early Access
-when enabled by their development package overrides. The daemon uses the
-configured source key to reconcile each package.
+activation, then the desktop refreshes its Agent Target catalog. The daemon
+snapshots the bundled Qoder package and registers its Target during startup.
+Bundled packages and development overrides use the same manifest, profile, and
+content verification. The Qoder Target is visible without Early Access, as
+are the DeepSeek Harness and Google Antigravity Targets enabled by their
+development package overrides.
 
 Disabled Early Access sources do not perform network requests and their system
 Target is removed. When an active source cannot reach its index, a previously

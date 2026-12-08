@@ -132,12 +132,12 @@ directory containing
 development state instead of reading mutable repository files at runtime.
 The override selects package bytes but does not enable its source; use the
 matching Developer setting. Production ignores the variable and still requires
-the configured signed HTTPS release.
+the configured trusted package source. Remote sources require a signed HTTPS
+release. Bundled sources ship with the daemon.
 
-A source marked `localPackageOnly` is active only with a development package
-override. Its activation follows the override rather than the Desktop feature
-flag. This supports development packages that do not have a signed release
-index.
+A source marked `localPackageOnly` uses the bundled package or a development
+package override. Its activation follows package availability rather than the
+Desktop feature flag. This supports sources that have no signed release index.
 
 The DeepSeek Harness package is in `config/agent-extensions/dsh`. With a
 configured `dsh` on your PATH and the Windows E2E build artifacts ready, run this
@@ -193,17 +193,10 @@ The package also pins the official Windows x64 executable for the explicit
 managed-install action. Reuse the same Tutti state and Antigravity sign-in
 when restarting to continue a chat.
 
-The Qoder development package is in `config/agent-extensions/qoder`. Set its
-package override for the development launcher:
-
-```powershell
-$env:TUTTI_AGENT_EXTENSION_QODER_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/qoder').Path
-corepack.cmd pnpm@10.11.0 dev:windows:e2e
-```
-
-Select **Qoder** in the Agent list. Tutti discovers Qoder CLI 1.1.100 or later
-in the 1.x series and uses its existing sign-in. Run `qoder login` first if
-needed. The model menu reads the CLI's live catalog, including custom models
+Tutti bundles the Qoder Agent package. Select **Qoder** in the Agent list.
+Tutti discovers Qoder CLI 1.1.100 or later in the 1.x series and uses its
+existing sign-in. Run `qoder login` first if needed. The model menu reads the
+CLI's live catalog, including custom models
 such as `Qwen4-35B-A3B` when configured in Qoder. The permission menu defaults
 to asking for approval and exposes Qoder's edit approval, automatic,
 no-prompt denial, and bypass modes. **Detect & configure** and `/status`

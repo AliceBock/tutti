@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -40,6 +42,17 @@ func (m *Manager) installLocalPackage(key, sourceDir string) (Installation, erro
 	if pathWithin(root, sourceDir) {
 		return Installation{}, errors.New("local extension package cannot contain daemon extension state")
 	}
+	return m.installPackageSnapshot(key, os.DirFS(sourceDir))
+}
+
+func (m *Manager) installPackageSnapshot(key string, source fs.FS) (Installation, error) {
+	if m.Installations == nil {
+		return Installation{}, errors.New("agent extension installation store is not configured")
+	}
+	root, err := m.Installations.AgentDir(key)
+	if err != nil {
+		return Installation{}, err
+	}
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Installation{}, err
 	}
@@ -48,7 +61,7 @@ func (m *Manager) installLocalPackage(key, sourceDir string) (Installation, erro
 		return Installation{}, err
 	}
 	defer os.RemoveAll(staging)
-	digest, err := copyLocalPackage(sourceDir, staging)
+	digest, err := copyPackageSnapshot(source, staging)
 	if err != nil {
 		return Installation{}, err
 	}
@@ -112,24 +125,20 @@ func (m *Manager) installLocalPackage(key, sourceDir string) (Installation, erro
 	return installation, nil
 }
 
-func copyLocalPackage(sourceDir, destination string) (string, error) {
+func copyPackageSnapshot(source fs.FS, destination string) (string, error) {
 	files := make([]string, 0, maxFiles)
 	entryCount := 0
 	var total int64
-	err := filepath.WalkDir(sourceDir, func(path string, entry os.DirEntry, walkErr error) error {
+	err := fs.WalkDir(source, ".", func(relative string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if path == sourceDir {
+		if relative == "." {
 			return nil
 		}
 		entryCount++
 		if entryCount > maxFiles {
 			return errors.New("local extension package file count exceeds limit")
-		}
-		relative, err := filepath.Rel(sourceDir, path)
-		if err != nil {
-			return err
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
 			return fmt.Errorf("local extension package contains symlink: %s", relative)
@@ -147,7 +156,7 @@ func copyLocalPackage(sourceDir, destination string) (string, error) {
 		if !info.Mode().IsRegular() || info.Mode()&0o111 != 0 {
 			return fmt.Errorf("local extension package contains forbidden file: %s", relative)
 		}
-		if !allowedExtension(filepath.Ext(relative)) {
+		if !allowedExtension(path.Ext(relative)) {
 			return fmt.Errorf("local extension package contains forbidden file type: %s", relative)
 		}
 		total += info.Size()
@@ -166,16 +175,15 @@ func copyLocalPackage(sourceDir, destination string) (string, error) {
 	sort.Strings(files)
 	hash := sha256.New()
 	for _, relative := range files {
-		sourcePath := filepath.Join(sourceDir, relative)
-		data, err := os.ReadFile(sourcePath)
+		data, err := fs.ReadFile(source, relative)
 		if err != nil {
 			return "", err
 		}
-		_, _ = io.WriteString(hash, filepath.ToSlash(relative))
+		_, _ = io.WriteString(hash, relative)
 		_, _ = hash.Write([]byte{0})
 		_, _ = hash.Write(data)
 		_, _ = hash.Write([]byte{0})
-		targetPath := filepath.Join(destination, relative)
+		targetPath := filepath.Join(destination, filepath.FromSlash(relative))
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o700); err != nil {
 			return "", err
 		}
