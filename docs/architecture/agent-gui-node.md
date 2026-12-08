@@ -2265,6 +2265,11 @@ handoffs open that same session across restarts. If the destination was deleted,
 the next handoff creates a replacement. The composer receives the source chat
 mention and any source draft text with inline file mentions. The user decides
 when to send the draft.
+For an empty reserved ACP extension destination, the daemon can apply remembered
+model and reasoning preferences from the destination's own `session/new` catalog.
+This avoids launching a separate discovery session before starting the
+destination. The provider's current settings apply if it no longer advertises
+the remembered values. Explicit selections still follow create-time validation.
 The action below a settled assistant reply opens the same target menu and
 uses the same paired-session launch. AgentGUI stages only that reply as a
 removable quote in the destination draft. The quote preserves the reply text

@@ -232,6 +232,61 @@ func TestServiceCreateSkipsHiddenDiscoveryForColdDefaultExtensionLaunch(t *testi
 	}
 }
 
+func TestServiceCreateReservedHandoffWithRememberedModelStartsOnlyDestination(t *testing.T) {
+	ctx := context.Background()
+	runtime, service := newExtensionComposerValidationService(t)
+	service.HandoffSessionReader = reservedComposerHandoff{sessionID: "reserved-destination"}
+	service.AgentComposerDefaultsReader = fakeAgentComposerDefaultsReader{
+		extensionComposerValidationTargetID: {Model: "gemini-pro"},
+	}
+	hiddenHook := runtime.startHook
+	runtime.startHook = func(input RuntimeStartInput, session ProviderRuntimeSession) ProviderRuntimeSession {
+		if input.AgentSessionID != "reserved-destination" {
+			return hiddenHook(input, session)
+		}
+		session.RuntimeContext["configOptions"] = []any{map[string]any{
+			"id": "model", "currentValue": "gemini-from-destination",
+			"options": []any{map[string]any{"value": "gemini-from-destination"}},
+		}}
+		return session
+	}
+	created, err := service.Create(ctx, "workspace-handoff", CreateSessionInput{
+		AgentSessionID: "reserved-destination",
+		AgentTargetID:  extensionComposerValidationTargetID,
+		Cwd:            stringPointer(t.TempDir()),
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	// The active Chats composer can pass the workspace path, which differs
+	// from the provider's session directory.
+	options, err := service.GetComposerOptions(ctx, ComposerOptionsInput{
+		AgentSessionID: created.ID,
+		AgentTargetID:  extensionComposerValidationTargetID,
+		Provider:       "acp:gemini",
+		WorkspaceID:    "workspace-handoff",
+		Cwd:            t.TempDir(),
+	})
+	if err != nil {
+		t.Fatalf("GetComposerOptions() error = %v", err)
+	}
+	if starts := runtime.startCalls; len(starts) != 1 || starts[0].AgentSessionID != "reserved-destination" {
+		t.Fatalf("provider starts = %d, want only the reserved destination", len(starts))
+	}
+	if options.EffectiveSettings.Model != "gemini-from-destination" {
+		t.Fatalf("composer model = %q, want the destination's live model", options.EffectiveSettings.Model)
+	}
+}
+
+type reservedComposerHandoff struct {
+	fakeHandoffSessionReader
+	sessionID string
+}
+
+func (r reservedComposerHandoff) HasAgentSessionHandoffReservation(_ context.Context, workspaceID, agentSessionID, agentTargetID string) (bool, error) {
+	return workspaceID == "workspace-handoff" && agentSessionID == r.sessionID && agentTargetID == extensionComposerValidationTargetID, nil
+}
+
 func composerValidationConfigHasValue(config ComposerConfigOption, value string) bool {
 	for _, option := range config.Options {
 		if option.Value == value {

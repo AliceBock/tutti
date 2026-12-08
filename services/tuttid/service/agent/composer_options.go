@@ -95,6 +95,7 @@ type ComposerOptionsInput struct {
 	skipHiddenLiveModelDiscovery bool
 	providerTargetRef            map[string]any
 	extensionComposerProfile     ExtensionComposerProfile
+	extensionSessionScope        *composerLiveModelScope
 }
 
 // ComposerOptionsSection lets callers consume the independent parts of the
@@ -261,6 +262,7 @@ func (s *Service) GetComposerOptions(ctx context.Context, input ComposerOptionsI
 			return ComposerOptions{}, err
 		}
 		input.extensionComposerProfile = extensionProfile
+		input.extensionSessionScope = s.activeExtensionComposerScope(input)
 	}
 	modelPlanResolution := modelPlanResolution{}
 	if input.IgnoreModelPlanBinding {

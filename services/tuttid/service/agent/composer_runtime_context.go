@@ -117,6 +117,9 @@ func (s *Service) composerRuntimeContextFromSession(
 		return liveSessions[i].ID > liveSessions[j].ID
 	})
 	for _, session := range liveSessions {
+		if scope.sessionID != "" && scope.sessionID != session.ID {
+			continue
+		}
 		if agentprovider.NormalizeOpen(session.Provider) != scope.provider {
 			continue
 		}

@@ -69,6 +69,9 @@ func (s *Service) liveModelOptionsFromRunningSessionForScope(scope composerLiveM
 	selectedSessionID := ""
 	invalidatedAtUnixMS := s.liveModelInvalidatedAtUnixMSForProvider(scope.provider)
 	for _, session := range s.controller().Sessions(scope.workspaceID) {
+		if scope.sessionID != "" && scope.sessionID != session.ID {
+			continue
+		}
 		if agentprovider.NormalizeOpen(session.Provider) != scope.provider {
 			continue
 		}
@@ -142,6 +145,9 @@ func (s *Service) modelValuesFromRunningSessionForScope(
 	selectedSession := false
 	invalidatedAtUnixMS := s.liveModelInvalidatedAtUnixMSForProvider(scope.provider)
 	for _, session := range s.controller().Sessions(scope.workspaceID) {
+		if scope.sessionID != "" && scope.sessionID != session.ID {
+			continue
+		}
 		if agentprovider.NormalizeOpen(session.Provider) != scope.provider {
 			continue
 		}
@@ -561,7 +567,7 @@ func (s *Service) mergeLiveComposerModelsForComposerOptions(
 			} else if persisted, ok := s.persistedLiveModelFallbackForScope(scope, now); ok {
 				liveModels = persisted
 				modelSource = runtimeLiveModelCatalogSource
-			} else if !input.skipHiddenLiveModelDiscovery {
+			} else if !input.skipHiddenLiveModelDiscovery && scope.sessionID == "" {
 				discovered, err := s.discoverLiveComposerModels(ctx, input, effectiveSettings)
 				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					return ComposerOptions{}, err

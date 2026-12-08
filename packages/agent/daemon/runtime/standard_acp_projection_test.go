@@ -69,6 +69,23 @@ func TestOpenStandardACPAdapterCacheFailsClosedAcrossTargetBindings(t *testing.T
 }
 
 func TestStandardACPUsesSignedConfigOptionIDsForReadAndWrite(t *testing.T) {
+	for _, settings := range []struct {
+		name, model, reasoning, wantModel, wantReasoning string
+		preferred                                        bool
+		wantCalls                                        int
+	}{
+		{"explicit", "example-pro", "deep", "example-pro", "deep", false, 2},
+		{"remembered", "example-pro", "deep", "example-pro", "deep", true, 2},
+		{"retired preferences", "retired", "retired", "example-basic", "medium", true, 0},
+	} {
+		t.Run(settings.name, func(t *testing.T) {
+			testStandardACPConfigOptions(t, settings.preferred, settings.model, settings.reasoning, settings.wantModel, settings.wantReasoning, settings.wantCalls)
+		})
+	}
+}
+
+func testStandardACPConfigOptions(t *testing.T, preferred bool, model, reasoning, wantModel, wantReasoning string, wantCalls int) {
+	t.Helper()
 	transport := newStandardACPTransport("Example Agent", "example-session-1")
 	transport.conn.configOptions = []map[string]any{
 		{
@@ -101,17 +118,25 @@ func TestStandardACPUsesSignedConfigOptionIDsForReadAndWrite(t *testing.T) {
 	}
 	adapter := adapterRaw.(*standardACPAdapter)
 	session := standardTestSession("acp:example")
-	session.Settings = &SessionSettings{Model: "example-pro", ReasoningEffort: "deep"}
-	if _, err := adapter.Start(context.Background(), session); err != nil {
+	ctx := context.Background()
+	if preferred {
+		ctx = WithACPStartupPreferences(ctx, session.AgentSessionID, model, reasoning)
+	} else {
+		session.Settings = &SessionSettings{Model: model, ReasoningEffort: reasoning}
+	}
+	if _, err := adapter.Start(ctx, session); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	calls := transport.conn.setConfigOptionCalls()
-	if len(calls) != 2 || asString(calls[0]["configId"]) != "model-choice" || asString(calls[1]["configId"]) != "thought-level" {
+	if len(calls) != wantCalls {
+		t.Fatalf("config option calls = %#v, want %d", calls, wantCalls)
+	}
+	if wantCalls == 2 && (asString(calls[0]["configId"]) != "model-choice" || asString(calls[1]["configId"]) != "thought-level") {
 		t.Fatalf("config option calls = %#v, want signed model/reasoning ids", calls)
 	}
 	snapshot := adapter.SessionState(session)
-	if snapshot.Settings == nil || snapshot.Settings.Model != "example-pro" || snapshot.Settings.ReasoningEffort != "deep" {
-		t.Fatalf("session settings = %#v, want signed config values", snapshot.Settings)
+	if snapshot.Settings == nil || snapshot.Settings.Model != wantModel || snapshot.Settings.ReasoningEffort != wantReasoning {
+		t.Fatalf("session settings = %#v, want model %q and reasoning %q", snapshot.Settings, wantModel, wantReasoning)
 	}
 }
 

@@ -25,6 +25,7 @@ type composerLiveModelScope struct {
 	settingsSignature   string
 	authScope           string
 	modelConfigOptionID string
+	sessionID           string
 }
 
 func newComposerLiveModelScope(provider, workspaceID, cwd, agentTargetID string) composerLiveModelScope {
@@ -38,6 +39,9 @@ func newComposerLiveModelScope(provider, workspaceID, cwd, agentTargetID string)
 }
 
 func newComposerLiveModelScopeForInput(input ComposerOptionsInput, settings ComposerSettings) composerLiveModelScope {
+	if input.extensionSessionScope != nil {
+		return *input.extensionSessionScope
+	}
 	scope := newComposerLiveModelScope(input.Provider, input.WorkspaceID, input.Cwd, input.AgentTargetID)
 	if providerTargetRefKind(input.providerTargetRef) == "agent_extension" {
 		scope.installationID = agentExtensionInstallationID(input.providerTargetRef)
@@ -45,6 +49,31 @@ func newComposerLiveModelScopeForInput(input ComposerOptionsInput, settings Comp
 		scope.modelConfigOptionID = strings.TrimSpace(input.extensionComposerProfile.ModelConfigOptionID)
 	}
 	return scope
+}
+
+func (s *Service) activeExtensionComposerScope(input ComposerOptionsInput) *composerLiveModelScope {
+	sessionID := strings.TrimSpace(input.AgentSessionID)
+	workspaceID := strings.TrimSpace(input.WorkspaceID)
+	if sessionID == "" || workspaceID == "" {
+		return nil
+	}
+	scope := newComposerLiveModelScopeForInput(input, input.Settings)
+	session, ok := s.controller().Session(workspaceID, sessionID)
+	if !ok || !session.Visible || session.Provisional ||
+		session.AgentTargetID != scope.agentTargetID || agentprovider.NormalizeOpen(session.Provider) != scope.provider ||
+		isHiddenLiveModelDiscoveryRuntimeContext(session.RuntimeContext) ||
+		scope.installationID == "" || stringFromAny(session.RuntimeContext[agentExtensionInstallationRuntimeContextKey]) != scope.installationID ||
+		firstNonZeroInt64(session.UpdatedAtUnixMS, session.CreatedAtUnixMS) <= s.liveModelInvalidatedAtUnixMSForProvider(scope.provider) {
+		return nil
+	}
+	// The composer can send a workspace path when the active Chats session
+	// actually runs in its own directory. Bind the lookup to the active
+	// session's scope so the request neither launches a probe for that path
+	// nor caches this session's catalog under the workspace path.
+	scope.cwd = normalizeComposerProjectScope(stringFromAny(session.RuntimeContext[agentExtensionProjectRuntimeContextKey]))
+	scope.settingsSignature = stringFromAny(session.RuntimeContext[agentExtensionSettingsRuntimeContextKey])
+	scope.sessionID = sessionID
+	return &scope
 }
 
 func (s composerLiveModelScope) key() string {

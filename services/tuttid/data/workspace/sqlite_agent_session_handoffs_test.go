@@ -108,6 +108,20 @@ func TestSQLiteStoreReserveAgentSessionHandoff(t *testing.T) {
 			t.Fatalf("concurrent reservations = %v", ids)
 		}
 	}
+	for _, entry := range []struct {
+		workspace, session, target string
+		want                       bool
+	}{
+		{workspaceID, ids[0], targetID, true},
+		{workspaceID, sourceID, targetID, false},
+		{workspaceID, ids[0], "local:claude-code", false},
+		{"other-workspace", ids[0], targetID, false},
+	} {
+		found, err := store.HasAgentSessionHandoffReservation(ctx, entry.workspace, entry.session, entry.target)
+		if err != nil || found != entry.want {
+			t.Fatalf("reservation lookup for %v = (%t, %v), want %t", entry, found, err, entry.want)
+		}
+	}
 
 	different, err := store.ReserveAgentSessionHandoff(ctx, workspaceID, sourceID, "local:claude-code")
 	if err != nil || different == "" || different == ids[0] {

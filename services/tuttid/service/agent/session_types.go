@@ -621,6 +621,10 @@ type HandoffSessionReader interface {
 	ListPairedAgentSessionHandoffIDs(ctx context.Context, workspaceID string, agentSessionID string) ([]string, error)
 }
 
+type handoffReservationReader interface {
+	HasAgentSessionHandoffReservation(ctx context.Context, workspaceID, agentSessionID, agentTargetID string) (bool, error)
+}
+
 type HandoffGroupReader interface {
 	ListAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string, sessionIDs []string) (map[string]string, error)
 }

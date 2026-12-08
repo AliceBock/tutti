@@ -148,6 +148,7 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 	modelExplicit bool,
 	permissionModeExplicit bool,
 	reasoningEffortExplicit bool,
+	useACPStartupPreferences bool,
 ) error {
 	if input == nil || providerTargetRefKind(input.ProviderTargetRef) != "agent_extension" {
 		return nil
@@ -170,8 +171,8 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 		// state instead of treating old data as an explicit invalid request.
 		settings.PermissionModeID = ""
 	}
-	skipHiddenDiscovery := !modelExplicit && !reasoningEffortExplicit && settings.Speed == "" && settings.ReasoningEffort == ""
-	if skipHiddenDiscovery && s.AgentComposerDefaultsReader != nil && strings.TrimSpace(input.AgentTargetID) != "" {
+	skipHiddenDiscovery := useACPStartupPreferences || (!modelExplicit && !reasoningEffortExplicit && settings.Speed == "" && settings.ReasoningEffort == "")
+	if skipHiddenDiscovery && !useACPStartupPreferences && s.AgentComposerDefaultsReader != nil && strings.TrimSpace(input.AgentTargetID) != "" {
 		defaults, err := s.AgentComposerDefaultsReader.GetAgentComposerDefaultsForTarget(ctx, strings.TrimSpace(input.AgentTargetID))
 		if err != nil {
 			return fmt.Errorf("get agent composer defaults for validation: %w", err)
@@ -194,6 +195,12 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 	})
 	if err != nil {
 		return err
+	}
+	if useACPStartupPreferences {
+		// The reserved destination negotiates these preferences against its own
+		// catalog. Avoid turning pre-start picker values into explicit settings.
+		options.EffectiveSettings.Model = ""
+		options.EffectiveSettings.ReasoningEffort = ""
 	}
 	if !modelExplicit {
 		resolved := strings.TrimSpace(options.EffectiveSettings.Model)

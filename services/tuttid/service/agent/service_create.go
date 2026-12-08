@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
+	agentruntime "github.com/tutti-os/tutti/packages/agent/daemon/runtime"
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	runtimeprep "github.com/tutti-os/tutti/packages/agent/runtimeprep"
 	"github.com/tutti-os/tutti/services/tuttid/biz/agentprovider"
@@ -75,6 +76,8 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 	if err := s.applyCreateSessionComposerDefaults(ctx, &input); err != nil {
 		return createSessionFailureResult(input, err)
 	}
+	rememberedModel := strings.TrimSpace(value(input.Model))
+	rememberedReasoning := strings.TrimSpace(value(input.ReasoningEffort))
 	if providerTargetRefKind(input.ProviderTargetRef) == "agent_extension" && !modelExplicit {
 		// Extension defaults are fallback preferences, not caller selections.
 		// Their model catalog is runtime-owned and can change independently of
@@ -234,8 +237,20 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 			}()
 		}
 	}
+	var useACPStartupPreferences bool
 	if providerTargetRefKind(input.ProviderTargetRef) == "agent_extension" {
 		nodeStartedAt = time.Now()
+		if len(normalizedContent) == 0 && input.InitialGoalControl == nil && planResolution.Endpoint == nil &&
+			!modelExplicit && !reasoningEffortExplicit && !permissionModeExplicit && strings.TrimSpace(value(input.Speed)) == "" &&
+			(rememberedModel != "" || rememberedReasoning != "") {
+			if reader, ok := s.HandoffSessionReader.(handoffReservationReader); ok {
+				reserved, lookupErr := reader.HasAgentSessionHandoffReservation(ctx, workspaceID, input.AgentSessionID, input.AgentTargetID)
+				if lookupErr != nil {
+					slog.WarnContext(ctx, "could not verify handoff reservation for startup preferences", "error", lookupErr)
+				}
+				useACPStartupPreferences = lookupErr == nil && reserved
+			}
+		}
 		if err := s.validateExtensionComposerSettingsForCreate(
 			ctx,
 			workspaceID,
@@ -244,9 +259,13 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 			modelExplicit,
 			permissionModeExplicit,
 			reasoningEffortExplicit,
+			useACPStartupPreferences,
 		); err != nil {
 			s.reportAgentServiceNodeFailure(ctx, input.AgentSessionID, "session_create", "settings_validated", provider, nodeStartedAt, err)
 			return createSessionFailureResult(input, err)
+		}
+		if useACPStartupPreferences {
+			ctx = agentruntime.WithACPStartupPreferences(ctx, input.AgentSessionID, rememberedModel, rememberedReasoning)
 		}
 		input.RuntimeContext = runtimeContextWithSessionRuntimeSnapshot(input.RuntimeContext, input, provider, planResolution)
 		s.reportAgentServiceNodeSuccess(ctx, input.AgentSessionID, "session_create", "settings_validated", provider, nodeStartedAt)
@@ -284,6 +303,10 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 		ReasoningEffort:  normalizeReasoningEffortForLaunch(provider, input.ProviderTargetRef, value(input.ReasoningEffort)),
 		Speed:            normalizeSpeedForLaunch(provider, input.ProviderTargetRef, value(input.Speed)),
 	}
+	composerScopeSettings := runtimeSettings
+	if useACPStartupPreferences {
+		composerScopeSettings.ReasoningEffort = rememberedReasoning
+	}
 	hostInput := agenthost.CreateSessionInput{
 		AgentSessionID: input.AgentSessionID, AgentTargetID: input.AgentTargetID, Provider: input.Provider,
 		InitialContent: normalizedContent, InitialGoalControl: input.InitialGoalControl, InitialDisplayPrompt: input.InitialDisplayPrompt,
@@ -295,7 +318,7 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 		BrowserUse:       input.BrowserUse, ComputerUse: input.ComputerUse, CodexSaverMode: input.CodexSaverMode, RTKSaverMode: input.RTKSaverMode,
 		ProviderTargetRef:      input.ProviderTargetRef,
 		ReasoningEffort:        stringPointer(runtimeSettings.ReasoningEffort),
-		RuntimeContext:         stampAgentExtensionComposerScope(input.RuntimeContext, input.ProviderTargetRef, cwd, runtimeSettings),
+		RuntimeContext:         stampAgentExtensionComposerScope(input.RuntimeContext, input.ProviderTargetRef, cwd, composerScopeSettings),
 		Speed:                  stringPointer(runtimeSettings.Speed),
 		ConversationDetailMode: input.ConversationDetailMode, Visible: input.Visible,
 		RailPlacement:              input.RailPlacement,

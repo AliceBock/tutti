@@ -96,6 +96,17 @@ RETURNING target_agent_session_id
 	return destinationID, nil
 }
 
+func (s *SQLiteStore) HasAgentSessionHandoffReservation(ctx context.Context, workspaceID, agentSessionID, agentTargetID string) (bool, error) {
+	var reserved bool
+	err := s.writeDB.QueryRowContext(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM agent_session_handoffs
+  WHERE workspace_id = ? AND target_agent_session_id = ? AND target_agent_target_id = ?
+)
+`, workspaceID, agentSessionID, agentTargetID).Scan(&reserved)
+	return reserved, err
+}
+
 // ListPairedAgentSessionHandoffIDs returns every other non-deleted session ID
 // in the same workspace transitively linked to agentSessionID through
 // agent_session_handoffs.
