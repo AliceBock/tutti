@@ -55,6 +55,16 @@ var generatedDefaults = generatedDefaultsSpec{
 				LocalPackageOnly:         true,
 			},
 			{
+				Key:                      "qoder",
+				PinnedVersion:            "",
+				ReleaseIndexURL:          "",
+				FallbackReleaseIndexURLs: []string{},
+				SigningKeyID:             "",
+				SigningPublicKey:         "",
+				Enabled:                  false,
+				LocalPackageOnly:         true,
+			},
+			{
 				Key:                      "gemini",
 				PinnedVersion:            "2.0.4",
 				ReleaseIndexURL:          "https://d1x7gb6wqsqmnm.cloudfront.net/tutti-agent-releases/agents/gemini/versions.json",

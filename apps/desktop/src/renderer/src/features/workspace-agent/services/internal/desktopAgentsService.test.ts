@@ -389,6 +389,24 @@ test("desktop agents service keeps stable and explicitly configured local extens
       sortOrder: 700,
       source: "system",
       updatedAtUnixMs: 1780272000000
+    },
+    {
+      createdAtUnixMs: 1780272000000,
+      enabled: true,
+      heroImageUrl: null,
+      iconKey: "extension:qoder",
+      iconUrl: "data:image/svg+xml;base64,qoder",
+      maskIconUrl: null,
+      id: "extension:qoder",
+      launchRef: {
+        extensionInstallationId: "qoder@0.1.0+local.test",
+        type: "agent_extension"
+      },
+      name: "Qoder",
+      provider: "acp:qoder",
+      sortOrder: 700,
+      source: "system",
+      updatedAtUnixMs: 1780272000000
     }
   ]);
 
@@ -398,13 +416,23 @@ test("desktop agents service keeps stable and explicitly configured local extens
     mapAgentTargetPresentationsToAgents(presentations).map(
       (agent) => agent.agentTargetId
     ),
-    ["extension:dsh", "extension:hermes", "extension:kimi-code"]
+    [
+      "extension:dsh",
+      "extension:hermes",
+      "extension:kimi-code",
+      "extension:qoder"
+    ]
   );
   assert.deepEqual(
     mapAgentTargetPresentationsToAgents(presentations, {
       earlyAccessEnabled: false
     }).map((agent) => agent.agentTargetId),
-    ["extension:dsh", "extension:hermes", "extension:kimi-code"]
+    [
+      "extension:dsh",
+      "extension:hermes",
+      "extension:kimi-code",
+      "extension:qoder"
+    ]
   );
   // Early Access on: the remaining extension also becomes launchable.
   assert.deepEqual(
@@ -415,7 +443,8 @@ test("desktop agents service keeps stable and explicitly configured local extens
       "extension:dsh",
       "extension:gemini",
       "extension:hermes",
-      "extension:kimi-code"
+      "extension:kimi-code",
+      "extension:qoder"
     ]
   );
 });

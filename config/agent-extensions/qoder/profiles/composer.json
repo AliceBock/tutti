@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "tutti.agent.composer.v1",
+  "configOptions": {
+    "model": {
+      "acpOptionId": "model"
+    },
+    "permission": {
+      "acpOptionId": "mode"
+    }
+  },
+  "defaultPermissionModeId": "default",
+  "permissionModes": [
+    {
+      "runtimeId": "default",
+      "semantic": "ask-before-write"
+    },
+    {
+      "runtimeId": "acceptEdits",
+      "semantic": "accept-edits"
+    },
+    {
+      "runtimeId": "auto",
+      "semantic": "auto"
+    },
+    {
+      "runtimeId": "dontAsk",
+      "semantic": "locked-down"
+    },
+    {
+      "runtimeId": "yolo",
+      "semantic": "full-access",
+      "automaticDecision": "approved"
+    }
+  ]
+}

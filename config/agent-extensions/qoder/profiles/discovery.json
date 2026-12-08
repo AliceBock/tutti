@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "tutti.agent.discovery.v1",
+  "candidates": [
+    {
+      "binaryNames": ["qodercli", "qoder"],
+      "searchPaths": [
+        {
+          "scope": "user",
+          "path": ".qoder/bin/qodercli"
+        },
+        {
+          "scope": "user",
+          "path": ".qoder/entry"
+        },
+        {
+          "scope": "user",
+          "path": ".local/bin"
+        }
+      ],
+      "version": {
+        "args": ["--version"],
+        "constraint": ">=1.1.100 <2.0.0"
+      },
+      "launchArgs": ["--acp"],
+      "probe": {
+        "kind": "acp-initialize",
+        "timeoutMs": 20000
+      }
+    }
+  ]
+}

@@ -253,11 +253,12 @@ export function isStableAgentExtensionTarget(agentTargetId: string): boolean {
 export function isAgentExtensionTargetVisibleWithoutEarlyAccess(
   agentTargetId: string
 ): boolean {
-  // The daemon registers this Target only for an explicitly configured local package.
+  // The daemon registers local-only Targets for explicitly configured packages.
   return (
     isStableAgentExtensionTarget(agentTargetId) ||
     agentTargetId === "extension:dsh" ||
-    agentTargetId === "extension:antigravity"
+    agentTargetId === "extension:antigravity" ||
+    agentTargetId === "extension:qoder"
   );
 }
 

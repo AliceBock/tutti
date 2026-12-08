@@ -193,6 +193,23 @@ The package also pins the official Windows x64 executable for the explicit
 managed-install action. Reuse the same Tutti state and Antigravity sign-in
 when restarting to continue a chat.
 
+The Qoder development package is in `config/agent-extensions/qoder`. Set its
+package override for the development launcher:
+
+```powershell
+$env:TUTTI_AGENT_EXTENSION_QODER_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/qoder').Path
+corepack.cmd pnpm@10.11.0 dev:windows:e2e
+```
+
+Select **Qoder** in the Agent list. Tutti discovers Qoder CLI 1.1.100 or later
+in the 1.x series and uses its existing sign-in. Run `qoder login` first if
+needed. The model menu reads the CLI's live catalog, including custom models
+such as `Qwen4-35B-A3B` when configured in Qoder. The permission menu defaults
+to asking for approval and exposes Qoder's edit approval, automatic,
+no-prompt denial, and bypass modes. **Detect & configure** and `/status`
+display combined remaining Qoder Credits when the CLI returns the complete
+account balance.
+
 An Extension account-usage profile normally runs the exact companion package
 pinned by the signed profile. For a local package snapshot only,
 `TUTTI_AGENT_EXTENSION_<KEY>_ACCOUNT_USAGE_EXECUTABLE` may select one explicit

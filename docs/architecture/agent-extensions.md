@@ -155,6 +155,15 @@ The Antigravity integration uses the extension's resolved CLI
 declared. Tutti reports the remaining percentage and reset time for active
 five-hour and weekly windows, with a label for each model group.
 
+The Qoder development package uses the standard ACP model and permission
+options. It also uses the resolved CLI's SDK account-usage query when no
+companion is declared. The daemon starts a bounded SDK process that reuses
+the CLI login and queries usage without starting an Agent session or turn.
+Tutti sums the complete plan, add-on, and available organization credit
+balances. If Qoder omits the account balance, Tutti reports usage as
+unavailable. Session Credits and account identifiers stay outside the
+normalized result.
+
 An Extension may declare the optional `accountUsage` profile with schema
 `tutti.agent.account-usage-probe.v1`. The profile pins one exact npm or pnpm
 companion package, `node-script` entry below `${installRoot}`, fixed argv, and a
@@ -715,11 +724,10 @@ true` is a stable integration and is always reconciled; historical
 `enabled: false` remain Early Access integrations that Desktop settings can
 activate through the generic `agent.extension.<key>` feature flag. A preference
 write reconciles only when one of those opt-in sources changes effective
-activation, then the desktop refreshes its Agent Target catalog. An active
-local-only DeepSeek Harness and Google Antigravity Targets are visible without
-enabling Early Access when their development package overrides are present.
-The daemon
-keeps this source-key driven rather than branching on individual providers.
+activation, then the desktop refreshes its Agent Target catalog. DeepSeek
+Harness, Google Antigravity, and Qoder Targets are visible without Early Access
+when enabled by their development package overrides. The daemon uses the
+configured source key to reconcile each package.
 
 Disabled Early Access sources do not perform network requests and their system
 Target is removed. When an active source cannot reach its index, a previously

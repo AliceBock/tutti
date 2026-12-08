@@ -46,6 +46,11 @@
         "localPackageOnly": true
       },
       {
+        "key": "qoder",
+        "enabled": false,
+        "localPackageOnly": true
+      },
+      {
         "key": "gemini",
         "pinnedVersion": "2.0.4",
         "releaseIndexUrl": "https://d1x7gb6wqsqmnm.cloudfront.net/tutti-agent-releases/agents/gemini/versions.json",

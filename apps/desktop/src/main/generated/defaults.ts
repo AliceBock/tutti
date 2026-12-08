@@ -46,6 +46,11 @@ export const generatedDefaults = {
         localPackageOnly: true
       },
       {
+        key: "qoder",
+        enabled: false,
+        localPackageOnly: true
+      },
+      {
         key: "gemini",
         pinnedVersion: "2.0.4",
         releaseIndexUrl:
