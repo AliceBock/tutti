@@ -345,6 +345,7 @@ export function conversationSummaryFromAgentSession(
     ...(session.handoffGroupId?.trim()
       ? { handoffGroupId: session.handoffGroupId.trim() }
       : {}),
+    latestHandoffMessageAtUnixMs: session.latestHandoffMessageAtUnixMs,
     project: resolveConversationProject(session, projectResolver),
     pinnedAtUnixMs: session.pinnedAtUnixMs ?? null,
     needsUserAction: options.needsUserAction ?? false,

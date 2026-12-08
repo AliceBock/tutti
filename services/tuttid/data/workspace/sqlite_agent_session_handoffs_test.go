@@ -70,6 +70,40 @@ func TestSQLiteStoreRailPagesIncludeOffPageHandoffMembers(t *testing.T) {
 	}
 }
 
+func TestSQLiteStoreHandoffMessageTimesUseChatMessages(t *testing.T) {
+	ctx := context.Background()
+	store := openTestSQLiteStore(t)
+	const workspaceID = "ws-handoff-messages"
+	seedTerminalAnalyticsWorkspace(t, store, workspaceID)
+	for _, id := range []string{"source", "target", "empty"} {
+		seedTerminalAnalyticsSession(t, store, workspaceID, id, "root", "", "")
+	}
+	for index, input := range []struct {
+		session, role, kind        string
+		occurred, created, deleted int64
+	}{
+		{"source", "user", "text", 100, 100, 0},
+		{"source", "assistant", "tool_call", 900, 900, 0},
+		{"source", "assistant", "text", 800, 800, 1},
+		{"target", "assistant", "text", 200, 150, 0},
+		{"target", "user", "text", 0, 300, 0},
+	} {
+		if _, err := store.writeDB.ExecContext(ctx, `
+INSERT INTO workspace_agent_messages (
+  workspace_id, agent_session_id, message_id, version, role, kind,
+  occurred_at_unix_ms, created_at_unix_ms, updated_at_unix_ms, deleted_at_unix_ms
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`, workspaceID, input.session, index+1, index+1, input.role, input.kind,
+			input.occurred, input.created, 1000, input.deleted); err != nil {
+			t.Fatal(err)
+		}
+	}
+	times, err := store.ListAgentSessionHandoffMessageTimes(ctx, workspaceID, []string{"source", "target", "empty"})
+	if err != nil || len(times) != 2 || times["source"] != 100 || times["target"] != 300 {
+		t.Fatalf("handoff message times = %v, err = %v", times, err)
+	}
+}
+
 func TestSQLiteStoreReserveAgentSessionHandoff(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "handoff.db")

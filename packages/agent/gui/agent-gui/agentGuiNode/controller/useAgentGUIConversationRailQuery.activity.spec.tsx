@@ -287,6 +287,84 @@ describe("useAgentGUIConversationRailQuery Activity facts", () => {
     engine.dispose();
   });
 
+  it("projects accepted off-screen handoff messages into the sidebar", async () => {
+    const engine = createTestAgentSessionEngine("workspace-1");
+    engine.dispatch({
+      type: "session/snapshotReceived",
+      sessions: ["source", "target"].map((id, index) =>
+        normalizeAgentActivitySession({
+          activeTurnId: null,
+          agentSessionId: id,
+          cwd: "/workspace",
+          handoffGroupId: "pair",
+          latestHandoffMessageAtUnixMs: 100 + index * 100,
+          latestTurnInteractions: [],
+          pendingInteractions: [],
+          provider: "codex",
+          title: id,
+          workspaceId: "workspace-1"
+        })
+      )
+    });
+    const runtime = {
+      getSessionEngine: () => engine
+    } as unknown as AgentGUIRuntime;
+    const { result, unmount } = renderHook(
+      () =>
+        useAgentGUIConversationRailQuery({
+          activeConversationId: "target",
+          conversationFilter: { kind: "all" },
+          conversationQuery: "",
+          userProjects: [],
+          workspaceId: "workspace-1"
+        }),
+      {
+        wrapper: ({ children }) => (
+          <AgentGUIRuntimeProvider runtime={runtime}>
+            {children}
+          </AgentGUIRuntimeProvider>
+        )
+      }
+    );
+    const messageTime = () =>
+      result.current.runtimeRailConversations.find(
+        (item) => item.id === "source"
+      )?.latestHandoffMessageAtUnixMs;
+    await waitFor(() => expect(messageTime()).toBe(100));
+    act(() => {
+      engine.dispatch({
+        type: "message/snapshotReceived",
+        messages: [
+          {
+            agentSessionId: "source",
+            kind: "text",
+            messageId: "reply",
+            occurredAtUnixMs: 300,
+            payload: { text: "A newer assistant reply" },
+            role: "assistant",
+            turnId: "turn-a",
+            version: 1,
+            workspaceId: "workspace-1"
+          },
+          {
+            agentSessionId: "source",
+            kind: "tool_call",
+            messageId: "tool",
+            occurredAtUnixMs: 400,
+            payload: {},
+            role: "assistant",
+            turnId: "turn-a",
+            version: 2,
+            workspaceId: "workspace-1"
+          }
+        ]
+      });
+    });
+    expect(messageTime()).toBe(300);
+    unmount();
+    engine.dispose();
+  });
+
   it("keeps plan-implementation waiting on non-active conversations", async () => {
     const engine = createTestAgentSessionEngine("workspace-1");
     engine.dispatch({

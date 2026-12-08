@@ -682,6 +682,7 @@ export function conversationSummariesRenderEqual(
     left.isolation?.mode === right.isolation?.mode &&
     left.railSectionKey === right.railSectionKey &&
     (left.handoffGroupId ?? null) === (right.handoffGroupId ?? null) &&
+    left.latestHandoffMessageAtUnixMs === right.latestHandoffMessageAtUnixMs &&
     left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
     left.sortTimeUnixMs === right.sortTimeUnixMs &&
     left.updatedAtUnixMs === right.updatedAtUnixMs &&

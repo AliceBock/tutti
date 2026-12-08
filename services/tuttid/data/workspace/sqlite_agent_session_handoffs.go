@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -177,6 +178,45 @@ func (s *SQLiteStore) ListAgentSessionHandoffGroupIDs(
 		}
 	}
 	return result, nil
+}
+
+// ListAgentSessionHandoffMessageTimes reads the latest conversation message in
+// each requested session. Opening, renaming or running tools cannot move it.
+func (s *SQLiteStore) ListAgentSessionHandoffMessageTimes(ctx context.Context, workspaceID string, sessionIDs []string) (map[string]int64, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	ids, err := json.Marshal(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.writeDB.QueryContext(ctx, `
+SELECT agent_session_id, MAX(COALESCE(NULLIF(occurred_at_unix_ms, 0), created_at_unix_ms))
+FROM workspace_agent_messages
+WHERE workspace_id = ?
+  AND agent_session_id IN (SELECT CAST(value AS TEXT) FROM json_each(?))
+  AND deleted_at_unix_ms = 0
+  AND kind = 'text'
+  AND role IN ('user', 'assistant', 'agent')
+GROUP BY agent_session_id
+`, workspaceID, string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("list handoff session message times: %w", err)
+	}
+	defer rows.Close()
+	times := make(map[string]int64, len(sessionIDs))
+	for rows.Next() {
+		var id string
+		var timestamp int64
+		if err := rows.Scan(&id, &timestamp); err != nil {
+			return nil, fmt.Errorf("scan handoff session message time: %w", err)
+		}
+		times[id] = timestamp
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate handoff session message times: %w", err)
+	}
+	return times, nil
 }
 
 func (s *SQLiteStore) liveAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string) (map[string]string, error) {

@@ -56,6 +56,9 @@ export function agentActivitySessionFromTuttidSession(
     ...(session.handoffGroupId?.trim()
       ? { handoffGroupId: session.handoffGroupId.trim() }
       : {}),
+    ...(session.latestHandoffMessageAtUnixMs
+      ? { latestHandoffMessageAtUnixMs: session.latestHandoffMessageAtUnixMs }
+      : {}),
     title: session.title ?? "",
     activeTurnId: session.activeTurnId,
     activeTurn: session.activeTurn ?? null,

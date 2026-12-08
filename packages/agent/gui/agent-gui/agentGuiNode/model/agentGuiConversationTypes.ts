@@ -44,6 +44,7 @@ export interface AgentGUIConversationSummary {
   isolation?: AgentActivitySession["isolation"];
   railSectionKey?: string;
   handoffGroupId?: string | null;
+  latestHandoffMessageAtUnixMs?: number;
   project?: AgentGUIConversationProjectSummary | null;
   pinnedAtUnixMs?: number | null;
   sortTimeUnixMs?: number;

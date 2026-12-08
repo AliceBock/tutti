@@ -267,9 +267,21 @@ func (s *Service) withHandoffGroupIDs(ctx context.Context, workspaceID string, s
 	if err != nil || len(groups) == 0 {
 		return sessions
 	}
+	groupedIDs := make([]string, 0, len(groups))
+	for _, id := range ids {
+		if strings.TrimSpace(groups[id]) != "" {
+			groupedIDs = append(groupedIDs, id)
+		}
+	}
+	var messageTimes map[string]int64
+	if reader, ok := s.HandoffSessionReader.(HandoffMessageTimeReader); ok {
+		messageTimes, _ = reader.ListAgentSessionHandoffMessageTimes(ctx, workspaceID, groupedIDs)
+	}
 	for index := range sessions {
-		if groupID := strings.TrimSpace(groups[strings.TrimSpace(sessions[index].ID)]); groupID != "" {
+		id := strings.TrimSpace(sessions[index].ID)
+		if groupID := strings.TrimSpace(groups[id]); groupID != "" {
 			sessions[index].HandoffGroupID = groupID
+			sessions[index].LatestHandoffMessageAtUnixMS = messageTimes[id]
 		}
 	}
 	return sessions

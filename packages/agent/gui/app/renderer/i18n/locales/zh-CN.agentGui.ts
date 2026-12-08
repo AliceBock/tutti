@@ -450,6 +450,7 @@ export const zhCNAgentGui = {
   providerSwitchLabel: "切换 Provider",
   sharedAgentOwnerSeparator: " 的 ",
   handoffConversation: "Handoff",
+  latestHandoffConversation: "组内最新对话",
   handoffReply: "转接此回复",
   handoffConversationTooltip: "交接给其他 Agent",
   handoffConversationMenu: "选择要交接的 Agent",

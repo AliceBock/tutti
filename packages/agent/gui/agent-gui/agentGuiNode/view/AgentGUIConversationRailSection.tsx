@@ -317,7 +317,8 @@ export const AgentGUIConversationRailSection = memo(
             ) : null}
             {visibleEntries.map((entry) => {
               const renderItem = (
-                item: ConversationSection["items"][number]
+                item: ConversationSection["items"][number],
+                latestInHandoffGroup = false
               ) => (
                 <AgentGUIConversationRailItem
                   key={item.id}
@@ -329,6 +330,7 @@ export const AgentGUIConversationRailSection = memo(
                   isRailInteractionLocked={isRailInteractionLocked}
                   item={item}
                   labels={labels}
+                  latestInHandoffGroup={latestInHandoffGroup}
                   registerItemElement={registerItemElement}
                   uiLanguage={uiLanguage}
                   workspaceId={workspaceId}
@@ -343,13 +345,31 @@ export const AgentGUIConversationRailSection = memo(
                 />
               );
               if (entry.kind === "handoff-group") {
+                let latestItem:
+                  | ConversationSection["items"][number]
+                  | undefined;
+                let latestTime = 0;
+                for (const item of entry.items) {
+                  const time = item.latestHandoffMessageAtUnixMs ?? 0;
+                  if (
+                    time > latestTime ||
+                    (time === latestTime &&
+                      latestItem &&
+                      item.id < latestItem.id)
+                  ) {
+                    latestItem = item;
+                    latestTime = time;
+                  }
+                }
                 return (
                   <div
                     key={`handoff-group:${entry.groupId}`}
                     className={styles.conversationHandoffGroup}
                     data-handoff-group-id={entry.groupId}
                   >
-                    {entry.items.map(renderItem)}
+                    {entry.items.map((item) =>
+                      renderItem(item, item.id === latestItem?.id)
+                    )}
                   </div>
                 );
               }

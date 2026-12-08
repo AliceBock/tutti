@@ -754,6 +754,11 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 		}
 	}
 	goalSyncState := generatedAgentSessionGoalSyncState(session.GoalSyncState)
+	var latestHandoffMessageAtUnixMS *int64
+	if session.LatestHandoffMessageAtUnixMS > 0 {
+		latestHandoffMessageAtUnixMS = &session.LatestHandoffMessageAtUnixMS
+	}
+
 	return tuttigenerated.WorkspaceAgentSession{
 		ActiveTurn:             activeTurn,
 		ActiveTurnId:           optionalStringPointer(strings.TrimSpace(session.ActiveTurnID)),
@@ -776,25 +781,26 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 			Fork:            session.LifecycleCapabilities.Fork,
 			ForkThroughTurn: session.LifecycleCapabilities.ForkThroughTurn,
 		},
-		ParentAgentSessionId: optionalStringPointer(strings.TrimSpace(session.ParentAgentSessionID)),
-		ParentToolCallId:     optionalStringPointer(strings.TrimSpace(session.ParentToolCallID)),
-		ParentTurnId:         optionalStringPointer(strings.TrimSpace(session.ParentTurnID)),
-		PendingInteractions:  pendingInteractions,
-		PermissionConfig:     generatedPermissionConfig(session.PermissionConfig),
-		Provider:             tuttigenerated.WorkspaceAgentProvider(session.Provider),
-		ProviderSessionId:    stringPointer(strings.TrimSpace(session.ProviderSessionID)),
-		PinnedAtUnixMs:       int64Pointer(session.PinnedAtUnixMS),
-		RailSectionKey:       strings.TrimSpace(session.RailSectionKey),
-		HandoffGroupId:       optionalStringPointer(strings.TrimSpace(session.HandoffGroupID)),
-		Resumable:            session.Resumable,
-		RootAgentSessionId:   optionalStringPointer(strings.TrimSpace(session.RootAgentSessionID)),
-		RootTurnId:           optionalStringPointer(strings.TrimSpace(session.RootTurnID)),
-		Settings:             generatedSettings,
-		Title:                session.Title,
-		TuttiModeActivation:  tuttiModeActivation,
-		UpdatedAtUnixMs:      updatedAtUnixMS,
-		Usage:                generatedAgentSessionUsage(session.Metadata.Usage),
-		Visible:              session.Visible,
+		ParentAgentSessionId:         optionalStringPointer(strings.TrimSpace(session.ParentAgentSessionID)),
+		ParentToolCallId:             optionalStringPointer(strings.TrimSpace(session.ParentToolCallID)),
+		ParentTurnId:                 optionalStringPointer(strings.TrimSpace(session.ParentTurnID)),
+		PendingInteractions:          pendingInteractions,
+		PermissionConfig:             generatedPermissionConfig(session.PermissionConfig),
+		Provider:                     tuttigenerated.WorkspaceAgentProvider(session.Provider),
+		ProviderSessionId:            stringPointer(strings.TrimSpace(session.ProviderSessionID)),
+		PinnedAtUnixMs:               int64Pointer(session.PinnedAtUnixMS),
+		RailSectionKey:               strings.TrimSpace(session.RailSectionKey),
+		HandoffGroupId:               optionalStringPointer(strings.TrimSpace(session.HandoffGroupID)),
+		LatestHandoffMessageAtUnixMs: latestHandoffMessageAtUnixMS,
+		Resumable:                    session.Resumable,
+		RootAgentSessionId:           optionalStringPointer(strings.TrimSpace(session.RootAgentSessionID)),
+		RootTurnId:                   optionalStringPointer(strings.TrimSpace(session.RootTurnID)),
+		Settings:                     generatedSettings,
+		Title:                        session.Title,
+		TuttiModeActivation:          tuttiModeActivation,
+		UpdatedAtUnixMs:              updatedAtUnixMS,
+		Usage:                        generatedAgentSessionUsage(session.Metadata.Usage),
+		Visible:                      session.Visible,
 	}, nil
 }
 

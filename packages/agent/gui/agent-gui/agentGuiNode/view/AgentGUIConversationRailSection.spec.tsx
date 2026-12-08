@@ -86,6 +86,44 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
     expect(firstCard().getByText("First group B")).toBeInTheDocument();
   });
 
+  it("moves the latest handoff message indicator on new messages instead of selection", () => {
+    const a = {
+      ...conversation("handoff-a", "Handoff A", "ready", 500),
+      handoffGroupId: "handoff",
+      latestHandoffMessageAtUnixMs: 100
+    };
+    const b = {
+      ...conversation("handoff-b", "Handoff B", "ready", 400),
+      handoffGroupId: "handoff",
+      latestHandoffMessageAtUnixMs: 200
+    };
+    const input = {
+      items: [a, b, conversation("unpaired", "Unpaired", "ready", 900)],
+      pinnedAtUnixMs: 0,
+      onToggleProjectPinned: vi.fn(() => Promise.resolve())
+    };
+    const { rerender } = renderProjectSection(input);
+    const markerLabel = "Latest conversation in handoff group";
+    const expectMarkerOn = (title: string) => {
+      const marker = screen.getByLabelText(markerLabel);
+      expect(marker.parentElement).toHaveTextContent(title);
+    };
+
+    expectMarkerOn("Handoff B");
+    rerender(
+      renderProjectSectionElement({ ...input, activeConversationId: a.id })
+    );
+    expectMarkerOn("Handoff B");
+    rerender(
+      renderProjectSectionElement({
+        ...input,
+        activeConversationId: a.id,
+        items: [{ ...a, latestHandoffMessageAtUnixMs: 300 }, b, input.items[2]!]
+      })
+    );
+    expectMarkerOn("Handoff A");
+  });
+
   it("keeps every live conversation visible outside the history page", () => {
     renderProjectSection({
       items: [
@@ -273,6 +311,7 @@ function renderProjectSection(
 }
 
 function renderProjectSectionElement(input: {
+  activeConversationId?: string;
   hasMore?: boolean;
   items?: ConversationSection["items"];
   pinnedAtUnixMs: number;
@@ -302,7 +341,7 @@ function renderProjectSectionElement(input: {
         <AgentGUIConversationRailSection
           activeConversation={null}
           activeConversationCountsTowardTotal={false}
-          activeConversationId={null}
+          activeConversationId={input.activeConversationId ?? null}
           createConversationDisabled={false}
           isDeletingConversation={false}
           isLoadingMoreConversations={false}

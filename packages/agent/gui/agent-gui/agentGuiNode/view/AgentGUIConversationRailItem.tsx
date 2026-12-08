@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { translate } from "../../../i18n";
 import { FolderIcon, NewWorkspaceLinedIcon, cn } from "@tutti-os/ui-system";
 import { WorkspaceUserProjectSelect } from "@tutti-os/workspace-user-project/ui";
 import type { WorkspaceUserProjectI18nRuntime } from "@tutti-os/workspace-user-project/i18n";
@@ -71,6 +72,7 @@ function agentGUIConversationRailTitle(
 interface AgentGUIConversationRailItemProps {
   item: AgentGUINodeViewModel["rail"]["conversations"][number];
   active: boolean;
+  latestInHandoffGroup?: boolean;
   isPendingDeleteConversation: boolean;
   isDeletingConversation: boolean;
   isRailInteractionLocked: () => boolean;
@@ -103,6 +105,7 @@ export const AgentGUIConversationRailItem = memo(
   function AgentGUIConversationRailItem({
     item,
     active,
+    latestInHandoffGroup,
     isPendingDeleteConversation,
     isDeletingConversation,
     isRailInteractionLocked,
@@ -283,8 +286,19 @@ export const AgentGUIConversationRailItem = memo(
           .filter((value): value is string => Boolean(value))
           .join(", ")
       : undefined;
+    const handoffIndicatorLabel = latestInHandoffGroup
+      ? translate("agentHost.agentGui.latestHandoffConversation")
+      : undefined;
     const conversationTitleRow = (
       <span className={styles.conversationTitleRow}>
+        {latestInHandoffGroup ? (
+          <span
+            aria-label={handoffIndicatorLabel}
+            className={styles.conversationHandoffLatestDot}
+            role="img"
+            title={handoffIndicatorLabel}
+          />
+        ) : null}
         {conversationIconNode}
         <span className={styles.conversationTitle}>{conversationTitle}</span>
       </span>

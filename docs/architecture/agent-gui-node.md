@@ -1594,6 +1594,10 @@ must not replace or prune canonical Engine entities.
 Handoff cards group visible members in the same Rail section by the
 daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
+Each Handoff card marks its latest user or assistant message's session with a
+green dot before the title. It compares durable message occurrence timestamps
+from the session projection and accepted live chat messages. Selection, drafts,
+and tool activity do not move the marker.
 They reconcile the same Engine Session, so opening a member preserves its
 placement in the card while it remains in the visible group.
 After creating a Handoff destination, Desktop refreshes the source and loaded

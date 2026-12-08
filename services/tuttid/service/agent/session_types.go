@@ -286,36 +286,37 @@ type ExtensionComposerSlashCommand struct {
 }
 
 type Session struct {
-	ID                   string
-	Kind                 string
-	RootAgentSessionID   string
-	RootTurnID           string
-	ParentAgentSessionID string
-	ParentTurnID         string
-	ParentToolCallID     string
-	UserID               string
-	AgentTargetID        string
-	Provider             string
-	ProviderSessionID    string
-	Cwd                  string
-	RailSectionKind      string
-	RailProjectPath      string
-	RailSectionKey       string
-	HandoffGroupID       string
-	Visible              bool
-	Resumable            bool
-	Settings             *ComposerSettings
-	Capabilities         *canonical.CapabilitySnapshot
-	PermissionConfig     PermissionConfig
-	Title                *string
-	MessageVersion       uint64
-	PinnedAtUnixMS       int64
-	CreatedAt            time.Time
-	UpdatedAt            *time.Time
-	EndedAt              *time.Time
-	Metadata             agentactivitybiz.SessionMetadata
-	Isolation            *SessionIsolation
-	Warnings             []SessionWarning
+	ID                           string
+	Kind                         string
+	RootAgentSessionID           string
+	RootTurnID                   string
+	ParentAgentSessionID         string
+	ParentTurnID                 string
+	ParentToolCallID             string
+	UserID                       string
+	AgentTargetID                string
+	Provider                     string
+	ProviderSessionID            string
+	Cwd                          string
+	RailSectionKind              string
+	RailProjectPath              string
+	RailSectionKey               string
+	HandoffGroupID               string
+	LatestHandoffMessageAtUnixMS int64
+	Visible                      bool
+	Resumable                    bool
+	Settings                     *ComposerSettings
+	Capabilities                 *canonical.CapabilitySnapshot
+	PermissionConfig             PermissionConfig
+	Title                        *string
+	MessageVersion               uint64
+	PinnedAtUnixMS               int64
+	CreatedAt                    time.Time
+	UpdatedAt                    *time.Time
+	EndedAt                      *time.Time
+	Metadata                     agentactivitybiz.SessionMetadata
+	Isolation                    *SessionIsolation
+	Warnings                     []SessionWarning
 	// Protocol v2 turn state (agent-gui refactor plan): the session keeps an
 	// activeTurnId reference; phase/outcome/error live on the turn entity.
 	ActiveTurnID           string
@@ -628,6 +629,10 @@ type handoffReservationReader interface {
 
 type HandoffGroupReader interface {
 	ListAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string, sessionIDs []string) (map[string]string, error)
+}
+
+type HandoffMessageTimeReader interface {
+	ListAgentSessionHandoffMessageTimes(ctx context.Context, workspaceID string, sessionIDs []string) (map[string]int64, error)
 }
 
 // ProviderRuntimeSession is an adapter/controller-private snapshot. Its

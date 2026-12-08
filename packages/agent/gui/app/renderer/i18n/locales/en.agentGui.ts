@@ -416,6 +416,7 @@ export const enAgentGui = {
   providerSwitchLabel: "Switch provider",
   sharedAgentOwnerSeparator: "'s ",
   handoffConversation: "Handoff",
+  latestHandoffConversation: "Latest conversation in handoff group",
   handoffReply: "Hand off this reply",
   handoffConversationTooltip: "Hand off to another agent",
   handoffConversationMenu: "Choose an agent for handoff",

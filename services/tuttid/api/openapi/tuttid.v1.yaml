@@ -13995,6 +13995,10 @@ components:
             Canonical identifier shared by two or more live sessions linked
             through handoff in the same workspace. Omitted or null for ungrouped
             sessions.
+        latestHandoffMessageAtUnixMs:
+          type: integer
+          format: int64
+          description: Timestamp of the latest user or assistant message in this handoff session
         activeTurnId:
           type: string
           nullable: true

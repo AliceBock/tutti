@@ -9910,7 +9910,10 @@ type WorkspaceAgentSession struct {
 
 	// GoalSyncState Narrow Host-owned evidence for the durable Goal operation. Null means no Goal state exists for this Session; clients must not infer pending execution from the visible Goal alone.
 	GoalSyncState *WorkspaceAgentSessionGoalSyncState `json:"goalSyncState"`
-	Id            string                              `json:"id"`
+
+	// HandoffGroupId Canonical identifier shared by two or more live sessions linked through handoff in the same workspace. Omitted or null for ungrouped sessions.
+	HandoffGroupId *string `json:"handoffGroupId,omitempty"`
+	Id             string  `json:"id"`
 
 	// Imported Protocol v2. True when the session was imported from external provider history. Explicit field extracted from runtimeContext.
 	Imported bool `json:"imported"`
@@ -9920,6 +9923,9 @@ type WorkspaceAgentSession struct {
 
 	// Kind Root sessions are user-visible conversations. Child sessions are provider-native agents reached through their immutable parent fields.
 	Kind WorkspaceAgentSessionKind `json:"kind"`
+
+	// LatestHandoffMessageAtUnixMs Timestamp of the latest user or assistant message in this handoff session
+	LatestHandoffMessageAtUnixMs *int64 `json:"latestHandoffMessageAtUnixMs,omitempty"`
 
 	// LatestTurn Protocol v2. Read-only embedded projection of the most recently updated turn for this session, including settled turns. This is an independent turn entity projection and is not session-owned persistent state or a session reference.
 	LatestTurn *WorkspaceAgentTurn `json:"latestTurn"`
@@ -9948,9 +9954,8 @@ type WorkspaceAgentSession struct {
 	ProviderSessionId   *string                     `json:"providerSessionId"`
 
 	// RailSectionKey Persisted conversation-rail membership key. Clients must use this exact key for section placement and must not infer membership from cwd or project paths.
-	RailSectionKey string  `json:"railSectionKey"`
-	HandoffGroupId *string `json:"handoffGroupId,omitempty"`
-	Resumable      bool    `json:"resumable"`
+	RailSectionKey string `json:"railSectionKey"`
+	Resumable      bool   `json:"resumable"`
 
 	// RootAgentSessionId Root session that owns this child session. Null when kind is root.
 	RootAgentSessionId *string `json:"rootAgentSessionId"`

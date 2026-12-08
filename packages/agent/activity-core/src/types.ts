@@ -98,6 +98,7 @@ export interface AgentActivitySession {
   railSectionKey?: string;
   /** Canonical identifier shared by live sessions linked through handoff. */
   handoffGroupId?: string | null;
+  latestHandoffMessageAtUnixMs?: number;
   title: string;
   activeTurnId: string | null;
   activeTurn: AgentActivityTurn | null;

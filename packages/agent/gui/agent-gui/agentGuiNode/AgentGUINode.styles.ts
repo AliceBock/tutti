@@ -127,6 +127,8 @@ const styles = {
   conversationWorktreeGlyph: "agent-gui-node__conversation-worktree-glyph",
   conversationTitle: "agent-gui-node__conversation-title",
   conversationTitleRow: "agent-gui-node__conversation-title-row",
+  conversationHandoffLatestDot:
+    "agent-gui-node__conversation-handoff-latest-dot",
   conversationUnreadLamp: "agent-gui-node__conversation-unread-lamp",
   detail: "agent-gui-node__detail",
   detailPrimary: "agent-gui-node__detail-primary",

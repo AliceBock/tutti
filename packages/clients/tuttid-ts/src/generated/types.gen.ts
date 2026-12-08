@@ -2768,9 +2768,13 @@ export type WorkspaceAgentSession = {
    */
   railSectionKey: string;
   /**
-   * Canonical identifier shared by two or more live sessions linked through handoff in the same workspace.
+   * Canonical identifier shared by two or more live sessions linked through handoff in the same workspace. Omitted or null for ungrouped sessions.
    */
   handoffGroupId?: string | null;
+  /**
+   * Timestamp of the latest user or assistant message in this handoff session
+   */
+  latestHandoffMessageAtUnixMs?: number;
   /**
    * Protocol v2. The only turn reference kept on the session; null when no turn is in flight.
    */

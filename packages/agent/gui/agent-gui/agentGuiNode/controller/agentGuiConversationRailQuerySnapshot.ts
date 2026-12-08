@@ -1,5 +1,6 @@
 import {
   selectRootAgentSessionIdsWithPendingInteractions,
+  selectSessionMessagesById,
   selectWorkspaceAgentConsumerSessions,
   type AgentSessionEngineState
 } from "@tutti-os/agent-activity-core";
@@ -60,16 +61,35 @@ export function createConversationRailConversationsSelector(): (
       ...selectRootAgentSessionIdsWithPendingInteractions(input.engineState),
       ...selectRootAgentSessionIdsAwaitingPlanImplementation(input.engineState)
     ]);
-    return stabilizeConversationSectionItems(
-      previous,
-      projectCanonicalAgentGUIConversationSummaries(
-        workspaceSessions.filter((session) =>
-          projectionSessionIds.has(session.session.agentSessionId)
-        ),
-        selectRailTitlePrompts(input.engineState),
-        rootSessionIdsAwaitingUserAction
-      )
+    const messagesBySessionId = selectSessionMessagesById(input.engineState);
+    const summaries = projectCanonicalAgentGUIConversationSummaries(
+      workspaceSessions.filter((session) =>
+        projectionSessionIds.has(session.session.agentSessionId)
+      ),
+      selectRailTitlePrompts(input.engineState),
+      rootSessionIdsAwaitingUserAction
     );
+    for (const summary of summaries) {
+      const messages = messagesBySessionId[summary.id];
+      if (!summary.handoffGroupId || !messages) continue;
+      let latest = summary.latestHandoffMessageAtUnixMs ?? 0;
+      for (const message of messages) {
+        if (
+          message.kind === "text" &&
+          message.version > 0 &&
+          (message.role === "user" ||
+            message.role === "assistant" ||
+            message.role === "agent")
+        ) {
+          latest = Math.max(
+            latest,
+            message.occurredAtUnixMs || message.createdAtUnixMs || 0
+          );
+        }
+      }
+      if (latest > 0) summary.latestHandoffMessageAtUnixMs = latest;
+    }
+    return stabilizeConversationSectionItems(previous, summaries);
   };
 }
 
@@ -118,6 +138,7 @@ function conversationSummariesRenderEqual(
     left.isolation?.mode === right.isolation?.mode &&
     left.railSectionKey === right.railSectionKey &&
     (left.handoffGroupId ?? null) === (right.handoffGroupId ?? null) &&
+    left.latestHandoffMessageAtUnixMs === right.latestHandoffMessageAtUnixMs &&
     left.pinnedAtUnixMs === right.pinnedAtUnixMs &&
     left.sortTimeUnixMs === right.sortTimeUnixMs &&
     left.updatedAtUnixMs === right.updatedAtUnixMs &&

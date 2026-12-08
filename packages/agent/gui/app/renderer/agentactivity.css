@@ -7244,6 +7244,14 @@ button.agent-gui-node__conversation-section-toggle:hover
   opacity: 0;
 }
 
+.agent-gui-node__conversation-handoff-latest-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--state-success);
+}
+
 .agent-gui-node__conversation-title-row {
   display: inline-flex;
   align-items: center;
