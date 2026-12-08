@@ -65,16 +65,16 @@ import type {
   WorkspaceSettingsSectionID,
   WorkspaceSettingsWorkspaceInput
 } from "../workspaceSettingsService.interface";
-import type { WorkspaceSettingsAgentTab } from "../workspaceSettingsTypes";
+import type {
+  OrchestratorTargetOptionsResult,
+  WorkspaceSettingsAgentTab
+} from "../workspaceSettingsTypes";
 import type {
   AgentTarget,
   OrchestratorRoleProfile,
   OrchestratorRoleProfileUpdate
 } from "@tutti-os/client-tuttid-ts";
-import type {
-  DesktopWorkspaceSettingsClient,
-  OrchestratorTargetOptionsResult
-} from "./adapters/desktopWorkspaceSettingsClient.ts";
+import type { DesktopWorkspaceSettingsClient } from "./adapters/desktopWorkspaceSettingsClient.ts";
 import { formatWorkspaceSettingsBytes } from "../workspaceSettingsFormat.ts";
 import { createWorkspaceSettingsStore } from "./workspaceSettingsStore.ts";
 import { writeDeveloperPanelVisible } from "./developerPanelVisibility.ts";

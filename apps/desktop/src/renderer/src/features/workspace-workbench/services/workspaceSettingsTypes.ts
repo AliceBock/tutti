@@ -15,6 +15,13 @@ type WorkspaceSettingsReadonly<T> = T extends readonly (infer Item)[]
     ? { readonly [Key in keyof T]: WorkspaceSettingsReadonly<T[Key]> }
     : T;
 
+export interface OrchestratorTargetOptionsResult {
+  models: { value: string; label: string }[];
+  reasoningEfforts: { value: string; label: string }[];
+  reasoningOptionsByModel: Record<string, { value: string; label: string }[]>;
+  permissionModes: { value: string; label: string }[];
+}
+
 export type WorkspaceSettingsSectionID =
   | "about"
   | "agent"

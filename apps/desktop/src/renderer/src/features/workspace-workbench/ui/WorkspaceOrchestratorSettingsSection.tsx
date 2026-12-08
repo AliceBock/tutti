@@ -13,7 +13,7 @@ import {
   SelectValue
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
-import type { OrchestratorTargetOptionsResult } from "../services/internal/adapters/desktopWorkspaceSettingsClient";
+import type { OrchestratorTargetOptionsResult } from "../services/workspaceSettingsTypes";
 import { useWorkspaceSettingsService } from "./useWorkspaceSettingsService";
 import {
   workspaceSettingsInputClass,
@@ -28,15 +28,17 @@ const wideSelectContentClass = workspaceSettingsSelectContentClass.replace(
   "w-[var(--radix-select-trigger-width)]",
   "min-w-[var(--radix-select-trigger-width)] w-max max-w-[360px]"
 );
-const ROLE_KEYS = [
-  "planner",
-  "executor",
-  "reviewer",
-  "repair_planner",
-  "architecture_advisor"
-] as const;
+const ROLE_LABEL_KEYS = {
+  planner: "workspace.settings.agent.orchestrator.roles.planner",
+  executor: "workspace.settings.agent.orchestrator.roles.executor",
+  reviewer: "workspace.settings.agent.orchestrator.roles.reviewer",
+  repair_planner: "workspace.settings.agent.orchestrator.roles.repair_planner",
+  architecture_advisor:
+    "workspace.settings.agent.orchestrator.roles.architecture_advisor"
+} as const;
 
-type RoleKey = (typeof ROLE_KEYS)[number];
+type RoleKey = keyof typeof ROLE_LABEL_KEYS;
+const ROLE_KEYS = Object.keys(ROLE_LABEL_KEYS) as RoleKey[];
 
 interface RoleDraft {
   agentTargetId: string;
@@ -395,6 +397,7 @@ export function WorkspaceOrchestratorSettingsSection() {
       <div className="flex flex-col gap-2.5">
         {ROLE_KEYS.map((role) => {
           const assignment = draft.roles[role];
+          const roleLabel = t(ROLE_LABEL_KEYS[role]);
           const options = assignment.agentTargetId
             ? optionsByTarget[assignment.agentTargetId]
             : undefined;
@@ -419,7 +422,7 @@ export function WorkspaceOrchestratorSettingsSection() {
             >
               <div className="flex flex-col gap-1.5">
                 <span className="text-[12px] font-medium text-[var(--text-primary)]">
-                  {t(`workspace.settings.agent.orchestrator.roles.${role}`)}
+                  {roleLabel}
                 </span>
                 <Select
                   value={assignment.agentTargetId || INHERIT_VALUE}
@@ -430,17 +433,15 @@ export function WorkspaceOrchestratorSettingsSection() {
                   }
                 >
                   <SelectTrigger
-                    aria-label={t(
-                      `workspace.settings.agent.orchestrator.roles.${role}`
-                    )}
+                    aria-label={roleLabel}
                     className={workspaceSettingsSelectTriggerClass}
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent
-              className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
-            >
+                    className={workspaceSettingsSelectContentClass}
+                    style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
+                  >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>
@@ -507,13 +508,15 @@ export function WorkspaceOrchestratorSettingsSection() {
                     })
                   }
                 >
-                  <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
+                  <SelectTrigger
+                    className={workspaceSettingsSelectTriggerClass}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent
-              className={workspaceSettingsSelectContentClass}
-              style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
-            >
+                    className={workspaceSettingsSelectContentClass}
+                    style={{ zIndex: "calc(var(--z-panel-popover) + 1)" }}
+                  >
                     <SelectItem value={INHERIT_VALUE}>
                       {t("workspace.settings.agent.orchestrator.inherit")}
                     </SelectItem>
@@ -544,7 +547,9 @@ export function WorkspaceOrchestratorSettingsSection() {
                     })
                   }
                 >
-                  <SelectTrigger className={workspaceSettingsSelectTriggerClass}>
+                  <SelectTrigger
+                    className={workspaceSettingsSelectTriggerClass}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent

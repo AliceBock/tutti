@@ -27,6 +27,7 @@ import type {
   ExportDeveloperLogsResult
 } from "@shared/contracts/ipc";
 import type {
+  OrchestratorTargetOptionsResult,
   WorkspaceDeletedConversation,
   WorkspaceDeletedConversationProjectOption,
   WorkspaceAgentDefinition,
@@ -81,13 +82,6 @@ export type PutAutomationRuleInput = PutAutomationRuleRequest;
 export interface AutomationTargetCatalogResult {
   permissionModes: { id: string; label: string }[];
   tools: { id: string; label: string }[];
-}
-
-export interface OrchestratorTargetOptionsResult {
-  models: { value: string; label: string }[];
-  reasoningEfforts: { value: string; label: string }[];
-  reasoningOptionsByModel: Record<string, { value: string; label: string }[]>;
-  permissionModes: { value: string; label: string }[];
 }
 
 export interface PutModelPlanInput {
@@ -408,10 +402,12 @@ export function createDesktopWorkspaceSettingsClient(input: {
           })
         ),
         reasoningOptionsByModel,
-        permissionModes: (options.permissionConfig?.modes ?? []).map((mode) => ({
-          value: mode.id,
-          label: mode.label || mode.id
-        }))
+        permissionModes: (options.permissionConfig?.modes ?? []).map(
+          (mode) => ({
+            value: mode.id,
+            label: mode.label || mode.id
+          })
+        )
       };
     },
     async createAutomationRule(workspaceID, body) {

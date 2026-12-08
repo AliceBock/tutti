@@ -15,7 +15,6 @@ import type {
   OrchestratorRoleProfile,
   OrchestratorRoleProfileUpdate
 } from "@tutti-os/client-tuttid-ts";
-import type { OrchestratorTargetOptionsResult } from "./internal/adapters/desktopWorkspaceSettingsClient.ts";
 import type {
   DesktopDefaultAgentProvider,
   DesktopAgentConversationDetailMode,
@@ -35,6 +34,7 @@ import type {
 } from "@shared/preferences";
 import type { DesktopThemeSource } from "@shared/theme";
 import type {
+  OrchestratorTargetOptionsResult,
   WorkspaceSettingsReadableStoreState,
   WorkspaceSettingsAgentTab,
   WorkspaceSettingsGeneralFocusAnchor,

@@ -4,7 +4,7 @@ import { presentDesktopWorkspaceFileMentionEntries } from "./desktopWorkspaceFil
 
 test("file mentions put current-workspace entries first and preserve source rank within each tier", () => {
   const entries = presentDesktopWorkspaceFileMentionEntries({
-    currentWorkspacePath: "/Users/test/project/tutti/apps/desktop",
+    currentWorkspacePath: "/Users/test/project/tutti",
     entries: [
       {
         displayName: "README.md",
@@ -41,6 +41,34 @@ test("file mentions put current-workspace entries first and preserve source rank
         "project/tutti/apps/desktop · Tutti"
       ],
       ["/Users/test/project/other/docs/README.md", "project/other/docs · Other"]
+    ]
+  );
+});
+
+test("file mentions prioritize a nested Windows worktree over other results in its parent project", () => {
+  const mainCheckoutFile = "D:/code/tutti/README.md";
+  const otherProjectFile = "D:/code/other/README.md";
+  const worktreeFile = "d:/code/tutti/.worktrees/feature/README.md";
+  const entries = presentDesktopWorkspaceFileMentionEntries({
+    currentWorkspacePath: "D:\\code\\tutti\\.worktrees\\Feature",
+    entries: [mainCheckoutFile, otherProjectFile, worktreeFile].map((path) => ({
+      displayName: "README.md",
+      kind: "file",
+      path
+    })),
+    projects: [
+      project("tutti", "Tutti", "D:/code/tutti"),
+      project("other", "Other", "D:/code/other")
+    ],
+    searchRoot: "D:/code"
+  });
+
+  assert.deepEqual(
+    entries.map((entry) => [entry.path, entry.contextLabel]),
+    [
+      [worktreeFile, "tutti/.worktrees/feature · Feature"],
+      [mainCheckoutFile, "tutti · Tutti"],
+      [otherProjectFile, "other · Other"]
     ]
   );
 });
