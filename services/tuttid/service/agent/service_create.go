@@ -240,7 +240,14 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 	var useACPStartupPreferences bool
 	if providerTargetRefKind(input.ProviderTargetRef) == "agent_extension" {
 		nodeStartedAt = time.Now()
-		if len(normalizedContent) == 0 && input.InitialGoalControl == nil && planResolution.Endpoint == nil &&
+		profile, profileErr := s.extensionComposerProfileForLaunch(ctx, input.ProviderTargetRef)
+		if profileErr != nil {
+			return createSessionFailureResult(input, profileErr)
+		}
+		validateSettingsAtStartup := profile.ValidateSettingsAtStartup && planResolution.Endpoint == nil
+		if validateSettingsAtStartup {
+			useACPStartupPreferences = true
+		} else if len(normalizedContent) == 0 && input.InitialGoalControl == nil && planResolution.Endpoint == nil &&
 			!modelExplicit && !reasoningEffortExplicit && !permissionModeExplicit && strings.TrimSpace(value(input.Speed)) == "" &&
 			(rememberedModel != "" || rememberedReasoning != "") {
 			if reader, ok := s.HandoffSessionReader.(handoffReservationReader); ok {
@@ -260,12 +267,16 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 			permissionModeExplicit,
 			reasoningEffortExplicit,
 			useACPStartupPreferences,
+			validateSettingsAtStartup,
 		); err != nil {
 			s.reportAgentServiceNodeFailure(ctx, input.AgentSessionID, "session_create", "settings_validated", provider, nodeStartedAt, err)
 			return createSessionFailureResult(input, err)
 		}
 		if useACPStartupPreferences {
 			ctx = agentruntime.WithACPStartupPreferences(ctx, input.AgentSessionID, rememberedModel, rememberedReasoning)
+		}
+		if validateSettingsAtStartup {
+			ctx = agentruntime.WithACPStartupSettingsValidation(ctx, input.AgentSessionID)
 		}
 		input.RuntimeContext = runtimeContextWithSessionRuntimeSnapshot(input.RuntimeContext, input, provider, planResolution)
 		s.reportAgentServiceNodeSuccess(ctx, input.AgentSessionID, "session_create", "settings_validated", provider, nodeStartedAt)
@@ -304,7 +315,7 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 		Speed:            normalizeSpeedForLaunch(provider, input.ProviderTargetRef, value(input.Speed)),
 	}
 	composerScopeSettings := runtimeSettings
-	if useACPStartupPreferences {
+	if useACPStartupPreferences && composerScopeSettings.ReasoningEffort == "" {
 		composerScopeSettings.ReasoningEffort = rememberedReasoning
 	}
 	hostInput := agenthost.CreateSessionInput{
@@ -510,35 +521,6 @@ func decorateIsolatedSession(session Session, isolation *SessionIsolation, warni
 		session.Warnings = append([]SessionWarning(nil), warnings...)
 	}
 	return session
-}
-
-func (s *Service) applyCreateSessionComposerDefaults(ctx context.Context, input *CreateSessionInput) error {
-	if input == nil || s.AgentComposerDefaultsReader == nil {
-		return nil
-	}
-	defaults, err := s.AgentComposerDefaultsReader.GetAgentComposerDefaultsForTarget(ctx, input.AgentTargetID)
-	if err != nil {
-		return fmt.Errorf("get agent composer defaults for create: %w", err)
-	}
-	if input.Model == nil && strings.TrimSpace(defaults.Model) != "" {
-		input.Model = stringPointer(defaults.Model)
-	}
-	if input.PermissionModeID == nil && strings.TrimSpace(defaults.PermissionModeID) != "" {
-		input.PermissionModeID = stringPointer(defaults.PermissionModeID)
-	}
-	if input.ReasoningEffort == nil && strings.TrimSpace(defaults.ReasoningEffort) != "" {
-		input.ReasoningEffort = stringPointer(defaults.ReasoningEffort)
-	}
-	if input.Speed == nil && strings.TrimSpace(defaults.Speed) != "" {
-		input.Speed = stringPointer(defaults.Speed)
-	}
-	if input.CodexSaverMode == nil && input.CodexSaverModeAllowed && composerProviderSupportsSaverSubagentMode(input.Provider) {
-		input.CodexSaverMode = boolPointer(defaults.CodexSaverMode)
-	}
-	if input.RTKSaverMode == nil && input.RTKSaverModeAllowed && composerProviderSupportsRTKSaverMode(input.Provider) {
-		input.RTKSaverMode = boolPointer(defaults.RTKSaverMode)
-	}
-	return nil
 }
 
 func normalizePermissionModeIDForLaunch(provider string, providerTargetRef map[string]any, value string) string {

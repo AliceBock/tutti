@@ -20,6 +20,8 @@ interface DesktopAgentTargetSetupWatchInput {
 
 type Listener = (state: AgentHostAgentTargetSetupState) => void;
 
+const READY_REOPEN_TTL_MS = 30_000;
+
 const EMPTY_STATE: AgentHostAgentTargetSetupState = {
   snapshot: null,
   loading: false,
@@ -37,6 +39,7 @@ export function createDesktopAgentTargetSetupWatch(
 ): AgentHostAgentTargetSetupWatch {
   let state = EMPTY_STATE;
   let requestId = 0;
+  let readyAt = 0;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<Listener>();
   const pollIntervalMs = input.pollIntervalMs ?? 750;
@@ -57,12 +60,14 @@ export function createDesktopAgentTargetSetupWatch(
     pollTimer = setTimeout(() => void requestSnapshot(false), pollIntervalMs);
   };
   const commitSnapshot = (snapshot: AgentHostAgentTargetSetupSnapshot) => {
+    readyAt = snapshot.status === "ready" ? Date.now() : 0;
     publish({ snapshot, loading: false, failed: false });
     schedulePoll();
   };
   const requestSnapshot = async (showLoading: boolean) => {
     const currentRequestId = ++requestId;
     if (showLoading) {
+      readyAt = 0;
       publish({ ...state, loading: true, failed: false });
     }
     try {
@@ -81,7 +86,9 @@ export function createDesktopAgentTargetSetupWatch(
     getSnapshot: () => state,
     subscribe: (listener) => {
       listeners.add(listener);
-      if (listeners.size === 1) void refresh();
+      if (listeners.size === 1 && Date.now() - readyAt >= READY_REOPEN_TTL_MS) {
+        void refresh();
+      }
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) {
@@ -92,6 +99,7 @@ export function createDesktopAgentTargetSetupWatch(
     },
     install: async ({ planDigest, clientActionId }) => {
       const currentRequestId = ++requestId;
+      readyAt = 0;
       publish({ ...state, loading: true, failed: false });
       try {
         const snapshot = await input.install({ planDigest, clientActionId });
@@ -105,6 +113,7 @@ export function createDesktopAgentTargetSetupWatch(
     },
     authenticate: async ({ methodId, clientActionId }) => {
       const currentRequestId = ++requestId;
+      readyAt = 0;
       publish({ ...state, loading: true, failed: false });
       try {
         const snapshot = await input.authenticate({ methodId, clientActionId });

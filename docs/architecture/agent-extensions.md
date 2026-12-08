@@ -155,12 +155,20 @@ The Antigravity integration uses the extension's resolved CLI
 declared. Tutti reports the remaining percentage and reset time for active
 five-hour and weekly windows, with a label for each model group.
 
-The bundled Qoder package uses the standard ACP model and permission options.
+The bundled Qoder package uses the standard ACP model, permission, and
+`reasoning_effort` options. The runtime reports the reasoning levels for its
+selected model. The composer profile's `validateSettingsAtStartup` policy lets
+the destination's `session/new` negotiation validate explicit model and reasoning
+selections before the first prompt without starting a second discovery session.
+Existing sessions can continue using their pinned installation and receive the
+same reasoning mapping.
 It also uses the resolved CLI's SDK account-usage query when no
 companion is declared. The daemon starts a bounded SDK process that reuses
 the CLI login and queries usage without starting an Agent session or turn.
 Tutti sums the complete plan, add-on, and available organization credit
-balances. If Qoder omits the account balance, Tutti reports usage as
+balances. The conversation composer shows the Qoder account balance,
+including zero, alongside the existing account status views. If Qoder
+omits the account balance, Tutti reports usage as
 unavailable. Session Credits and account identifiers stay outside the
 normalized result.
 

@@ -12,8 +12,13 @@ func (c *Controller) ForkCapabilities(
 	ctx context.Context,
 	source Session,
 ) (SessionForkCapabilities, error) {
-	if _, live := c.get(source.RoomID, source.AgentSessionID); !live && persistedACPMessageFork(source) {
-		return acpMessageForkCapabilities(), nil
+	if _, live := c.get(source.RoomID, source.AgentSessionID); !live {
+		if persistedACPMessageFork(source) {
+			return acpMessageForkCapabilities(), nil
+		}
+		if persistedACPTerminalRewind(source) {
+			return acpTerminalRewindCapabilities(), nil
+		}
 	}
 	source, adapter, err := c.sessionForkSource(ctx, source)
 	if err != nil {
@@ -34,9 +39,14 @@ func (c *Controller) CanForkProviderTurn(
 	ctx context.Context,
 	input ProviderTurnForkabilityInput,
 ) (bool, error) {
-	if _, live := c.get(input.Source.RoomID, input.Source.AgentSessionID); !live && persistedACPMessageFork(input.Source) {
-		_, bound := readACPMessageForkBinding(input.ProviderTurnBindingJSON)
-		return bound && strings.TrimSpace(input.ProviderTurnID) != "", nil
+	if _, live := c.get(input.Source.RoomID, input.Source.AgentSessionID); !live {
+		if persistedACPMessageFork(input.Source) {
+			_, bound := readACPMessageForkBinding(input.ProviderTurnBindingJSON)
+			return bound && strings.TrimSpace(input.ProviderTurnID) != "", nil
+		}
+		if persistedACPTerminalRewind(input.Source) {
+			return readACPRewindTurnBinding(input.ProviderTurnBindingJSON) != "" && strings.TrimSpace(input.ProviderTurnID) != "", nil
+		}
 	}
 	source, adapter, err := c.sessionForkSource(ctx, input.Source)
 	if err != nil {

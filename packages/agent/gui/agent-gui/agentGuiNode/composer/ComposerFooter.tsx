@@ -489,26 +489,6 @@ export function ComposerFooter({
               }}
             />
           ) : null}
-          {!composerSettings.composerOptionsError &&
-          (showSettingsLoadingPlaceholders ||
-            composerSettings.supportsPermissionMode) ? (
-            <AgentPermissionModeDropdown
-              composerSettings={composerSettings}
-              disabled={permissionModeControlsDisabled}
-              disabledTooltip={
-                permissionModeControlsDisabled
-                  ? labels.permissionModeChangeUnavailableDuringTurn
-                  : undefined
-              }
-              onLinkAction={onLinkAction}
-              provider={provider}
-              labels={{
-                permissionLabel: labels.permissionLabel,
-                loadingOptions: labels.loadingOptions
-              }}
-              onSettingsChange={(patch) => onSettingsChange(patch)}
-            />
-          ) : null}
           {showSettingsLoadingPlaceholders ||
           composerSettings.supportsModel ||
           composerSettings.supportsReasoningEffort ||
@@ -550,6 +530,26 @@ export function ComposerFooter({
                 inheritedUnavailable: labels.inheritedUnavailable
               }}
               onSettingsChange={onSettingsChange}
+            />
+          ) : null}
+          {!composerSettings.composerOptionsError &&
+          (showSettingsLoadingPlaceholders ||
+            composerSettings.supportsPermissionMode) ? (
+            <AgentPermissionModeDropdown
+              composerSettings={composerSettings}
+              disabled={permissionModeControlsDisabled}
+              disabledTooltip={
+                permissionModeControlsDisabled
+                  ? labels.permissionModeChangeUnavailableDuringTurn
+                  : undefined
+              }
+              onLinkAction={onLinkAction}
+              provider={provider}
+              labels={{
+                permissionLabel: labels.permissionLabel,
+                loadingOptions: labels.loadingOptions
+              }}
+              onSettingsChange={(patch) => onSettingsChange(patch)}
             />
           ) : null}
           {showComposerAction ? composerAction : null}

@@ -17,17 +17,18 @@ import (
 )
 
 type ComposerProfile struct {
-	SchemaVersion string          `json:"schemaVersion"`
-	Model         json.RawMessage `json:"model"`
-	Permission    json.RawMessage `json:"permission"`
-	ConfigOptions *struct {
+	ValidateSettingsAtStartup bool            `json:"validateSettingsAtStartup,omitempty"`
+	SchemaVersion             string          `json:"schemaVersion"`
+	Model                     json.RawMessage `json:"model"`
+	Permission                json.RawMessage `json:"permission"`
+	ConfigOptions             *struct {
 		Model      ComposerModelConfigOptionReference `json:"model"`
 		Permission ComposerConfigOptionReference      `json:"permission"`
 		Reasoning  ComposerConfigOptionReference      `json:"reasoning"`
 	} `json:"configOptions,omitempty"`
 	PermissionModes         []ComposerPermissionMode `json:"permissionModes"`
 	DefaultPermissionModeID string                   `json:"defaultPermissionModeId,omitempty"`
-	LaunchSettings  *struct {
+	LaunchSettings          *struct {
 		Permission *struct {
 			Placeholder     string `json:"placeholder"`
 			DefaultSemantic string `json:"defaultSemantic"`
@@ -200,6 +201,13 @@ func (m *Manager) LoadComposerProfile(installationID string) (ComposerProfile, e
 	}
 	if err := validateComposerProfile(profile); err != nil {
 		return ComposerProfile{}, err
+	}
+	// Qoder sessions created by the first bundled profile retain their
+	// installation ID. Its CLI already negotiated this reasoning option.
+	if installation.AgentKey == "qoder" &&
+		strings.HasPrefix(installation.Version, "0.1.0"+localPackageVersionMarker) &&
+		profile.ConfigOptions != nil && profile.ConfigOptions.Reasoning.ACPOptionID == "" {
+		profile.ConfigOptions.Reasoning.ACPOptionID = "reasoning_effort"
 	}
 	return profile, nil
 }
@@ -410,6 +418,12 @@ func validateComposerProfile(profile ComposerProfile) error {
 			continue
 		}
 		return errors.New("composer automatic permission decision is unsafe")
+	}
+	if profile.ValidateSettingsAtStartup {
+		model, _, reasoning := profile.ACPConfigOptionIDs()
+		if profile.ConfigOptions == nil || model == "" || reasoning == "" || profile.SetModelReasoningEffortMeta() {
+			return errors.New("startup settings validation requires separate model and reasoning ACP options")
+		}
 	}
 	if err := validateComposerLaunchSettings(profile); err != nil {
 		return err

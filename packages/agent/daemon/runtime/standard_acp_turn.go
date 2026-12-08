@@ -2,6 +2,7 @@ package agentruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -36,6 +37,8 @@ func (a *standardACPAdapter) Exec(
 	a.rememberSessionTurn(session.AgentSessionID, turnID)
 	normalizer := newACPTurnNormalizer()
 	messageFork := acpSession.agentInfo[acpMessageForkContextKey] == true
+	terminalRewind := acpSession.agentInfo[acpTerminalRewindContextKey] == true
+	var rewindReply strings.Builder
 	var lastForkMessageID string
 	var events []activityshared.Event
 	var eventsMu sync.Mutex
@@ -45,7 +48,7 @@ func (a *standardACPAdapter) Exec(
 		}
 		eventsMu.Lock()
 		defer eventsMu.Unlock()
-		if messageFork {
+		if messageFork || terminalRewind {
 			for i := range next {
 				switch next[i].Type {
 				case activityshared.EventRootProviderTurnStarted, activityshared.EventRootProviderTurnCompleted:
@@ -177,6 +180,12 @@ execLoop:
 					case "tool_call", "tool_call_update":
 						lastForkMessageID = ""
 					}
+				}
+			}
+			if terminalRewind {
+				if update, ok := acpForkUpdateForSession(message, acpSession.providerSessionID); ok &&
+					update.Update.Kind == "agent_message_chunk" && update.Update.Content.Type == "text" {
+					rewindReply.WriteString(update.Update.Content.Text)
 				}
 			}
 			next, err := a.handleACPMessage(ctx, acpSession.client, session, turnID, message, normalizer, emitEvents, emitCommands)
@@ -375,6 +384,11 @@ execLoop:
 				"stopReason": firstNonEmpty(stopReason, "end_turn"),
 			})
 			completed.Payload.ProviderTurnBindingJSON = writeACPMessageForkBinding(lastForkMessageID)
+			if terminalRewind {
+				if digest := acpRewindTurnDigest(acpRewindPromptText(acpPromptContent), rewindReply.String()); digest != "" {
+					completed.Payload.ProviderTurnBindingJSON, _ = json.Marshal(acpRewindTurnBinding{TurnDigest: digest})
+				}
+			}
 			terminalEvents = append(terminalEvents, completed)
 			emitEvents(terminalEvents)
 		}

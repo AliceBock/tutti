@@ -10118,6 +10118,7 @@ html[data-theme="light"] [data-message-center-item-id].agent-gui-edge-glow {
 }
 
 .agent-gui-node__composer-footer-left {
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -10135,11 +10136,15 @@ html[data-theme="light"] [data-message-center-item-id].agent-gui-edge-glow {
 }
 
 .agent-gui-node__composer-footer-right {
-  flex: 1 1 auto;
-  gap: 2px;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-left: auto;
   justify-content: flex-end;
-  overflow: hidden;
+}
+
+.agent-gui-node__composer-footer-right > * {
+  max-width: 100%;
 }
 
 .agent-gui-node__composer-footer-right

@@ -232,6 +232,28 @@ func TestServiceCreateSkipsHiddenDiscoveryForColdDefaultExtensionLaunch(t *testi
 	}
 }
 
+func TestExtensionCreateNegotiatesExplicitSettingsOnItsOnlyProcess(t *testing.T) {
+	runtime, service := newExtensionComposerValidationService(t)
+	service.ExtensionComposerProfiles = extensionComposerProfileResolverStub{
+		profile: ExtensionComposerProfile{
+			ModelConfigOptionID: "model", ReasoningConfigOptionID: "thought_level",
+			ValidateSettingsAtStartup: true,
+		},
+	}
+	model, reasoning := "model-from-destination", "high"
+	_, err := service.Create(context.Background(), "workspace-direct-start", CreateSessionInput{
+		AgentTargetID: extensionComposerValidationTargetID,
+		Cwd:           stringPointer(t.TempDir()), Model: &model, ReasoningEffort: &reasoning,
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	starts := runtime.startCalls
+	if len(starts) != 1 || starts[0].Model != model || starts[0].ReasoningEffort != reasoning {
+		t.Fatalf("runtime starts = %#v, want one destination with the explicitly chosen model and reasoning", starts)
+	}
+}
+
 func TestServiceCreateReservedHandoffWithRememberedModelStartsOnlyDestination(t *testing.T) {
 	ctx := context.Background()
 	runtime, service := newExtensionComposerValidationService(t)

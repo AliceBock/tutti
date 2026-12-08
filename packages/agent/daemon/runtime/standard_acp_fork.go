@@ -49,11 +49,16 @@ func (a *standardACPAdapter) ForkCapabilities(_ context.Context, source Session)
 		return SessionForkCapabilities{}, nil
 	}
 	supported := persistedACPMessageFork(source)
+	terminal := persistedACPTerminalRewind(source)
 	a.mu.Lock()
 	if live := a.sessions[source.AgentSessionID]; live != nil && live.providerSessionID == source.ProviderSessionID {
 		supported = live.agentInfo[acpMessageForkContextKey] == true
+		terminal = live.agentInfo[acpTerminalRewindContextKey] == true
 	}
 	a.mu.Unlock()
+	if terminal && a.config.branchRewind != nil && source.ProviderSessionID != "" {
+		return acpTerminalRewindCapabilities(), nil
+	}
 	if !supported {
 		return SessionForkCapabilities{}, nil
 	}
@@ -75,7 +80,10 @@ func acpMessageForkCapabilities() SessionForkCapabilities {
 	}
 }
 
-func (*standardACPAdapter) CanForkProviderTurn(_ context.Context, input ProviderTurnForkabilityInput) (bool, error) {
+func (a *standardACPAdapter) CanForkProviderTurn(_ context.Context, input ProviderTurnForkabilityInput) (bool, error) {
+	if a.config.branchRewind != nil {
+		return strings.TrimSpace(input.ProviderTurnID) != "" && readACPRewindTurnBinding(input.ProviderTurnBindingJSON) != "", nil
+	}
 	_, ok := readACPMessageForkBinding(input.ProviderTurnBindingJSON)
 	return strings.TrimSpace(input.ProviderTurnID) != "" && ok, nil
 }
@@ -130,6 +138,9 @@ func acpForkUpdateForSession(message acpMessage, sessionID string) (acpMessageFo
 }
 
 func (a *standardACPAdapter) Fork(ctx context.Context, input SessionForkInput) (SessionForkResult, error) {
+	if a.config.branchRewind != nil {
+		return a.forkThroughTerminal(ctx, input)
+	}
 	notStarted := sessionForkNotStarted()
 	source := input.Source
 	expected := make([]string, 0, len(input.SourceProviderTurnBindings))

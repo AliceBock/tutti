@@ -5,11 +5,12 @@ import {
   type HTMLAttributes,
   type ReactElement
 } from "react";
-import { ChevronDown, Star, ZapIcon } from "lucide-react";
+import { Brain, ChevronDown, Star, ZapIcon } from "lucide-react";
 import {
   CheckIcon,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -29,7 +30,8 @@ import type { AgentGUIComposerSettingsVM } from "./model/agentGuiNodeTypes";
 import {
   buildComposerModelMenuModel,
   type AgentComposerSettingsMenuLabels,
-  type ComposerMenuOption
+  type ComposerMenuOption,
+  type ComposerMenuSection
 } from "./model/composerSettingsMenuModel";
 import { useComposerModelChoiceHistory } from "./controller/useComposerModelChoiceHistory";
 import { translate } from "../../i18n/index";
@@ -132,7 +134,10 @@ export function AgentModelReasoningDropdown({
     recentModelIds,
     searchQuery: modelSearchQuery
   });
-  const menuDisabled = disabled || menu.disabled;
+  const menuDisabled =
+    disabled ||
+    composerSettings.isSettingsLoading ||
+    (!menu.model.show && !menu.speed.show);
   // While the model list is still loading the trigger shows a placeholder
   // ("Default") that reads like a real selection. Surface a hover hint so the
   // user knows the list is still loading rather than already resolved.
@@ -150,7 +155,6 @@ export function AgentModelReasoningDropdown({
   const triggerDisabled = composerOptionsError ? retryDisabled : menuDisabled;
   const applySettingsChange = (patch: {
     model?: string;
-    reasoningEffort?: string;
     speed?: string;
   }): void => {
     onSettingsChange(patch);
@@ -190,11 +194,7 @@ export function AgentModelReasoningDropdown({
             composerSettings.isModelOptionsLoading) &&
           "animate-pulse"
       )}
-      aria-label={
-        composerOptionsError
-          ? retryLabel
-          : `${labels.modelLabel} / ${labels.reasoningLabel}`
-      }
+      aria-label={composerOptionsError ? retryLabel : labels.modelLabel}
       disabled={triggerDisabled}
       onClick={
         composerOptionsError && !retryDisabled
@@ -238,18 +238,7 @@ export function AgentModelReasoningDropdown({
                 strokeWidth={2.5}
               />
             ) : null}
-            {menu.trigger.showCombined ? (
-              <span className="min-w-0 truncate">
-                {menu.trigger.combinedLabel}
-              </span>
-            ) : (
-              <>
-                <span className="min-w-0 truncate">
-                  {menu.trigger.modelLabel}
-                </span>
-                <span className="shrink-0">{menu.trigger.reasoningLabel}</span>
-              </>
-            )}
+            <span className="min-w-0 truncate">{menu.trigger.modelLabel}</span>
           </>
         )}
       </span>
@@ -277,7 +266,7 @@ export function AgentModelReasoningDropdown({
     );
   }
 
-  return (
+  const modelPicker = (
     <DropdownMenu open={menuOpen} onOpenChange={handleMenuOpenChange}>
       {isModelLoading ? (
         // The trigger is disabled while loading, so pointer events never reach
@@ -430,37 +419,7 @@ export function AgentModelReasoningDropdown({
             ) : null}
           </>
         ) : null}
-        {menu.model.show && (menu.reasoning.show || menu.speed.show) ? (
-          <DropdownMenuSeparator />
-        ) : null}
-        {menu.reasoning.show ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              className={cn(styles.composerMenuItem, "[&>svg]:!ml-0.5")}
-              data-agent-reasoning-submenu-trigger="true"
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {labels.reasoningLabel}
-              </span>
-              <span className="text-[var(--text-tertiary)]">
-                {menu.reasoning.selectedLabel}
-              </span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              className={cn(styles.composerMenuContent, "min-w-[132px]")}
-              data-agent-composer-settings-layout="model-submenu"
-            >
-              <ComposerMenuOptionItems
-                options={menu.reasoning.options}
-                selectedValue={menu.reasoning.selectedValue}
-                tooltipsEnabled
-                onSelect={(value) =>
-                  applySettingsChange({ reasoningEffort: value })
-                }
-              />
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : null}
+        {menu.model.show && menu.speed.show ? <DropdownMenuSeparator /> : null}
         {menu.speed.show ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
@@ -502,6 +461,81 @@ export function AgentModelReasoningDropdown({
       </DropdownMenuContent>
     </DropdownMenu>
   );
+
+  return (
+    <>
+      {composerSettings.supportsModel || menu.speed.show || isModelLoading
+        ? modelPicker
+        : null}
+      {menu.reasoning.show ? (
+        <ComposerReasoningDropdown
+          disabled={disabled || composerSettings.isSettingsLoading}
+          label={labels.reasoningLabel}
+          menuLabel={labels.reasoningDegreeLabel}
+          reasoning={menu.reasoning}
+          onSelect={(reasoningEffort) => onSettingsChange({ reasoningEffort })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ComposerReasoningDropdown({
+  disabled,
+  label,
+  menuLabel,
+  reasoning,
+  onSelect
+}: {
+  disabled: boolean;
+  label: string;
+  menuLabel: string;
+  reasoning: ComposerMenuSection;
+  onSelect: (value: string) => void;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(styles.composerMenuTrigger, "w-auto")}
+          aria-label={label}
+          title={label}
+          disabled={disabled}
+          data-agent-reasoning-trigger="true"
+        >
+          <span className="flex shrink-0 items-center" aria-hidden="true">
+            <Brain className="size-3.5" />
+          </span>
+          <span className="min-w-0 truncate">{reasoning.selectedLabel}</span>
+          <ChevronDown aria-hidden="true" className="shrink-0" size={16} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        side="top"
+        sideOffset={4}
+        collisionPadding={16}
+        className={cn(styles.composerMenuContent, "min-w-[132px]")}
+        data-agent-composer-settings-layout="reasoning-primary"
+      >
+        <DropdownMenuLabel>{menuLabel}</DropdownMenuLabel>
+        <DropdownMenuGroup aria-label={label}>
+          <ComposerMenuOptionItems
+            options={reasoning.options}
+            selectedValue={reasoning.selectedValue}
+            radioChoices
+            descriptionPresentation="tooltip"
+            onSelect={(value) => {
+              onSelect(value);
+              setOpen(false);
+            }}
+          />
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 // Renders a list of pick-to-apply menu items. Pointer activation applies
@@ -513,6 +547,7 @@ function ComposerMenuOptionItems({
   selectedValue,
   descriptionPresentation = "none",
   tooltipsEnabled = true,
+  radioChoices = false,
   favoriteValues,
   onToggleFavorite,
   onSelect
@@ -521,6 +556,7 @@ function ComposerMenuOptionItems({
   selectedValue: string;
   descriptionPresentation?: "inline" | "model-tooltip" | "none" | "tooltip";
   tooltipsEnabled?: boolean;
+  radioChoices?: boolean;
   /** Values currently favorited; enables the per-option star toggle. */
   favoriteValues?: ReadonlySet<string>;
   onToggleFavorite?: (value: string) => void;
@@ -582,6 +618,12 @@ function ComposerMenuOptionItems({
         const item = (
           <DropdownMenuItem
             key={option.value}
+            {...(radioChoices
+              ? {
+                  role: "menuitemradio",
+                  "aria-checked": option.value === selectedValue
+                }
+              : {})}
             className={cn(
               styles.composerMenuItem,
               "group/composer-option",

@@ -382,6 +382,9 @@ export function mapAgentTargetPresentationsToAgents(
       availability: target.availability,
       ownership: "self" as const,
       provider: target.provider as AgentGUIProvider,
+      ...(target.provider === "acp:qoder"
+        ? { providerAccountUsageApplicable: true }
+        : {}),
       ...(target.launchRefType === "agent_extension"
         ? { setupKind: "target_runtime" as const }
         : {})

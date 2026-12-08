@@ -14,6 +14,7 @@ type acpStartupPreferences struct {
 	agentSessionID  string
 	model           string
 	reasoningEffort string
+	strictSettings  bool
 }
 
 // WithACPStartupPreferences supplies remembered settings for one new session.
@@ -22,6 +23,17 @@ func WithACPStartupPreferences(ctx context.Context, agentSessionID, model, reaso
 	return context.WithValue(ctx, acpStartupPreferencesKey{}, acpStartupPreferences{
 		agentSessionID: agentSessionID, model: model, reasoningEffort: reasoningEffort,
 	})
+}
+
+// WithACPStartupSettingsValidation requires the actual destination session to
+// accept explicitly requested settings before the first prompt is sent.
+func WithACPStartupSettingsValidation(ctx context.Context, agentSessionID string) context.Context {
+	preferences, _ := ctx.Value(acpStartupPreferencesKey{}).(acpStartupPreferences)
+	if preferences.agentSessionID != agentSessionID {
+		preferences = acpStartupPreferences{agentSessionID: agentSessionID}
+	}
+	preferences.strictSettings = true
+	return context.WithValue(ctx, acpStartupPreferencesKey{}, preferences)
 }
 
 func (a *standardACPAdapter) applySessionConfigOptions(
@@ -36,9 +48,18 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 			return fmt.Errorf("agent session ACP startup settings are invalid: %w", err)
 		}
 	}
+	preferences, _ := ctx.Value(acpStartupPreferencesKey{}).(acpStartupPreferences)
+	if preferences.agentSessionID != session.AgentSessionID {
+		preferences = acpStartupPreferences{}
+	}
+	explicitEffort := preferences.strictSettings && strings.TrimSpace(settings.ReasoningEffort) != ""
+	explicitModel := preferences.strictSettings && strings.TrimSpace(settings.Model) != ""
 	supported := acpConfigOptionIDs(startResult)
 	modelsAPI := acpModelsResultPresent(startResult) && !supported["model"]
 	if len(supported) == 0 && !modelsAPI {
+		if explicitModel || explicitEffort {
+			return fmt.Errorf("agent session ACP did not advertise requested startup settings")
+		}
 		a.logStandardACPStartupDiagnostics("config_options.skipped", map[string]any{
 			"room_id":             session.RoomID,
 			"agent_session_id":    session.AgentSessionID,
@@ -59,9 +80,8 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 	// it, continuing on its default would make the visible selection disagree
 	// with the provider request. Other non-identity settings remain best-effort.
 	modelConfigID := a.effectiveModelConfigOptionID()
-	preferences, _ := ctx.Value(acpStartupPreferencesKey{}).(acpStartupPreferences)
-	if preferences.agentSessionID != session.AgentSessionID {
-		preferences = acpStartupPreferences{}
+	if explicitModel && !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, settings.Model) {
+		return fmt.Errorf("agent session ACP model %q is not advertised", settings.Model)
 	}
 	if settings.Model == "" &&
 		a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, preferences.model) {
@@ -93,6 +113,9 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 	}
 	reasoning := strings.TrimSpace(settings.ReasoningEffort)
 	reasoningConfigID := a.effectiveReasoningConfigOptionID(supported)
+	if explicitEffort && !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, reasoningConfigID, reasoning) {
+		return fmt.Errorf("agent session ACP reasoning effort %q is not advertised for the selected model", reasoning)
+	}
 	if reasoning == "" && a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, reasoningConfigID, preferences.reasoningEffort) {
 		// A model change can replace the list of reasoning options.
 		reasoning = preferences.reasoningEffort
@@ -119,6 +142,9 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 		} else if a.sessionConfigOptionMatches(session.AgentSessionID, reasoningConfigID, reasoning) {
 			a.updateSessionConfigOption(session.AgentSessionID, reasoningConfigID, reasoning)
 		} else if err := a.setSessionConfigOption(ctx, client, session, reasoningConfigID, reasoning); err != nil {
+			if explicitEffort {
+				return fmt.Errorf("agent session ACP reasoning configuration failed: %w", err)
+			}
 			a.logStartupConfigOptionRejected(session, reasoningConfigID, reasoning, err)
 		} else {
 			a.updateSessionConfigOption(session.AgentSessionID, reasoningConfigID, reasoning)

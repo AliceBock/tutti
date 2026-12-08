@@ -19,7 +19,7 @@
     },
     {
       "runtimeId": "accept-edits",
-      "semantic": "auto"
+      "semantic": "accept-edits"
     },
     {
       "runtimeId": "full-access",

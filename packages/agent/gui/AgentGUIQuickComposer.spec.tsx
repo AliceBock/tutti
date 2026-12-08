@@ -148,7 +148,9 @@ describe("AgentGUIQuickComposer", () => {
       '[data-agent-model-reasoning-trigger="true"]'
     );
     expect(trigger).toHaveTextContent("GPT-5.6-Sol");
-    expect(trigger).toHaveTextContent("High");
+    expect(
+      container.querySelector('[data-agent-reasoning-trigger="true"]')
+    ).toHaveTextContent("High");
 
     fireEvent.pointerDown(trigger!, { button: 0, ctrlKey: false });
     await waitFor(() =>

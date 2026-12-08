@@ -27,6 +27,52 @@ beforeEach(() => {
 });
 
 describe("AgentModelReasoningDropdown", () => {
+  it.each(["pointer", "keyboard"])(
+    "changes only reasoning from its own menu via %s",
+    async (activation) => {
+      const onSettingsChange = vi.fn();
+      const onRetryComposerOptions = vi.fn();
+      const settings: AgentGUIComposerSettingsVM = {
+        ...composerModelSettings(),
+        supportsReasoningEffort: true,
+        reasoningUnavailable: false,
+        selectedReasoningEffortValue: "low",
+        availableReasoningEfforts: [
+          { value: "low", label: "Low" },
+          { value: "high", label: "High" }
+        ]
+      };
+      render(
+        <AgentModelReasoningDropdown
+          composerSettings={settings}
+          labels={modelSettingsLabels}
+          onRetryComposerOptions={onRetryComposerOptions}
+          onSettingsChange={onSettingsChange}
+        />
+      );
+
+      fireEvent.keyDown(screen.getByRole("button", { name: "Reasoning" }), {
+        key: "Enter"
+      });
+
+      expect(
+        await screen.findByRole("menuitemradio", { name: "Low" })
+      ).toHaveAttribute("aria-checked", "true");
+      expect(screen.queryByText("Model selection")).not.toBeInTheDocument();
+      const option = screen.getByRole("menuitemradio", { name: "High" });
+      if (activation === "pointer") {
+        fireEvent.pointerDown(option, { button: 0, pointerType: "mouse" });
+      } else {
+        fireEvent.click(option, { detail: 0 });
+      }
+
+      expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({
+        reasoningEffort: "high"
+      });
+      expect(onRetryComposerOptions).not.toHaveBeenCalled();
+    }
+  );
+
   it("favorites a model without selecting the parent menu item", async () => {
     const onSettingsChange = vi.fn();
     render(
@@ -40,10 +86,11 @@ describe("AgentModelReasoningDropdown", () => {
       />
     );
 
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Model / Reasoning" }),
-      { button: 0, ctrlKey: false, pointerType: "mouse" }
-    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Model" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse"
+    });
     const favoriteToggle = (
       await screen.findAllByRole("button", { name: "Add to favorites" })
     )[1]!;
@@ -87,10 +134,11 @@ describe("AgentModelReasoningDropdown", () => {
       />
     );
 
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Model / Reasoning" }),
-      { button: 0, ctrlKey: false, pointerType: "mouse" }
-    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Model" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse"
+    });
     const favoriteToggle = (
       await screen.findAllByRole("button", { name: "Add to favorites" })
     )[1]!;
@@ -121,10 +169,11 @@ describe("AgentModelReasoningDropdown", () => {
       />
     );
 
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Model / Reasoning" }),
-      { button: 0, ctrlKey: false, pointerType: "mouse" }
-    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Model" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse"
+    });
 
     expect(await screen.findByText("Model selection")).toBeInTheDocument();
     expect(
@@ -157,10 +206,11 @@ describe("AgentModelReasoningDropdown", () => {
       </TooltipProvider>
     );
 
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Model / Reasoning" }),
-      { button: 0, ctrlKey: false, pointerType: "mouse" }
-    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Model" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse"
+    });
     fireEvent.pointerMove(await screen.findByTestId("agent-gui-model-option"), {
       pointerType: "mouse"
     });
@@ -220,10 +270,11 @@ describe("AgentModelReasoningDropdown", () => {
       />
     );
 
-    fireEvent.pointerDown(
-      screen.getByRole("button", { name: "Model / Reasoning" }),
-      { button: 0, ctrlKey: false, pointerType: "mouse" }
-    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Model" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse"
+    });
 
     expect(await screen.findByText("Model selection")).toBeInTheDocument();
     expect(onRetryComposerOptions).toHaveBeenCalledWith({

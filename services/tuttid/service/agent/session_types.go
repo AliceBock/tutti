@@ -249,6 +249,7 @@ const (
 )
 
 type ExtensionComposerProfile struct {
+	ValidateSettingsAtStartup        bool
 	Capabilities                     []string
 	ModelConfigOptionID              string
 	PermissionConfigOptionID         string

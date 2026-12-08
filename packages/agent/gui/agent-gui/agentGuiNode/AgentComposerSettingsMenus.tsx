@@ -93,9 +93,12 @@ export function AgentPermissionModeDropdown({
     : (selectedOption?.label ??
       selectedValue?.trim() ??
       labels.permissionLabel);
+  const selectedSemantic = composerSettings.permissionConfig?.modes.find(
+    (mode) => mode.id === selectedValue
+  )?.semantic;
   const triggerTone = selectDisabled
     ? undefined
-    : resolvePermissionModeTriggerTone(selectedValue);
+    : resolvePermissionModeTriggerTone(selectedSemantic);
   const selectDisabledTooltip = disabled
     ? disabledTooltip
     : isLoading
@@ -298,29 +301,18 @@ export function AgentProjectMissingStatusProbe({
 }
 
 function resolvePermissionModeTriggerTone(
-  value: string | null | undefined
+  semantic: string | undefined
 ): string | undefined {
-  switch (normalizePermissionModeValue(value)) {
-    case "read-only":
-    case "readonly":
-    case "ask-for-approval":
+  switch (semantic) {
+    case "ask-before-write":
+    case "locked-down":
       return "success";
     case "auto":
-    case "default":
     case "accept-edits":
-    case "acceptedits":
       return "accent";
     case "full-access":
-    case "bypasspermissions":
       return "warning";
     default:
       return undefined;
   }
-}
-
-function normalizePermissionModeValue(
-  value: string | null | undefined
-): string | undefined {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, "-");
-  return normalized || undefined;
 }

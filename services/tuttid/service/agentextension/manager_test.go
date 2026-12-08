@@ -903,6 +903,45 @@ func TestDSHLocalPackageRegistersOnlyWhenConfiguredInDevelopment(t *testing.T) {
 	}
 }
 
+func TestDSHDiscoveryPrefersOpenMAAndRetainsLegacyProfile(t *testing.T) {
+	packageDir, err := filepath.Abs("../../../../config/agent-extensions/dsh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, withOpenMA := range []bool{false, true} {
+		name := "legacy profile only"
+		if withOpenMA {
+			name = "OpenMA alongside legacy profile"
+		}
+		t.Run(name, func(t *testing.T) {
+			bin := t.TempDir()
+			legacy := writeVersionExecutable(t, filepath.Join(bin, "dsh"), "0.2.2-rc.5")
+			want := []string{legacy, "--profile", "acp"}
+			if withOpenMA {
+				openMA := writeVersionExecutable(t, filepath.Join(bin, "dsh-acp"), "0.4.43")
+				want = []string{openMA}
+			}
+			manager := Manager{
+				Installations: agentextensiondata.NewFileInstallationStore(t.TempDir()),
+				RuntimeResolver: runtimecmd.Resolver{
+					Environ: func() []string { return []string{"PATH=" + bin} },
+				},
+			}
+			installation, err := manager.installLocalPackage("dsh", packageDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			binding, err := manager.ResolveRuntimeForCWD(t.Context(), installation.ID, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(binding.Command, want) {
+				t.Fatalf("ResolveRuntimeForCWD command = %q, want %q", binding.Command, want)
+			}
+		})
+	}
+}
+
 func TestQoderIsRegisteredOnStartupWithoutAPackageOverride(t *testing.T) {
 	for _, environment := range []string{"development", "production"} {
 		t.Run(environment, func(t *testing.T) {

@@ -33,6 +33,7 @@ type standardACPConfig struct {
 	provider            string
 	adapterName         string
 	command             []string
+	branchRewind        ACPBranchRewind
 	defaultTitle        string
 	defaultTitleAliases []string
 	authRequiredMessage string

@@ -148,9 +148,16 @@ $env:TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR = (Resolve-Path 'config/agent-extensi
 corepack.cmd pnpm@10.11.0 dev:windows:e2e
 ```
 
-Select **DeepSeek Harness** in the workspace Agent list. Tutti launches the
-local `dsh --profile acp` with the current user's Harness configuration. Keep
-the same Tutti state and dsh profile when restarting to continue a chat.
+Select **DeepSeek Harness** in the workspace Agent list. Tutti first looks
+for the OpenMA `dsh-acp` launcher, then for `dsh --profile acp`. The managed
+installer pins OpenMA at `0.4.43`. Keep the same Tutti state and Harness home
+when restarting to continue a chat. OpenMA's standalone launcher uses the
+Harness home for credentials and session storage and loads the shared
+`cordis.patch.yml` there. Its pinned host is downloaded on first use, or can
+be cached in advance with `dsh-acp --prefetch-runtime`. Set `DSH_PATH` in the
+environment launching Tutti to use a compatible, already installed Harness
+instead. To keep using a customized ACP profile, put only `dsh` on Tutti's
+PATH and install OpenMA into that profile as shown below.
 
 #### OpenMA ACP preview for DeepSeek Harness
 

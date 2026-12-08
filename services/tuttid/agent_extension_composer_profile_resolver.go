@@ -25,9 +25,10 @@ func (r agentExtensionComposerProfileResolver) ResolveExtensionComposerProfile(
 		return agentservice.ExtensionComposerProfile{}, err
 	}
 	result := agentservice.ExtensionComposerProfile{
-		Capabilities:           capabilities,
-		PermissionModeIDPolicy: agentservice.ExtensionPermissionModeIDPolicyRuntime,
-		RuntimePrep:            profile.RuntimePrep,
+		Capabilities:              capabilities,
+		PermissionModeIDPolicy:    agentservice.ExtensionPermissionModeIDPolicyRuntime,
+		RuntimePrep:               profile.RuntimePrep,
+		ValidateSettingsAtStartup: profile.ValidateSettingsAtStartup,
 	}
 	result.ModelConfigOptionID, result.PermissionConfigOptionID, result.ReasoningConfigOptionID = profile.ACPConfigOptionIDs()
 	if launchPermission := profile.LaunchPermissionSetting(); launchPermission != nil {

@@ -7,6 +7,7 @@ import {
 export type AgentStatusSectionState = "available" | "unavailable" | "error";
 
 export type AgentStatusRequestReason =
+  | "account-summary"
   | "slash-status"
   | "agent-info"
   | "agent-config";
@@ -75,6 +76,29 @@ export interface AgentStatusController {
   open(query: AgentStatusQuery): void;
   close(): void;
   invalidate(scopeKey?: string): void;
+}
+
+/** Load the exact target's account status while its summary is observed. */
+export function subscribeAgentAccountStatus(
+  controller: AgentStatusController,
+  scopeKey: string,
+  listener: () => void
+): () => void {
+  const unsubscribe = controller.subscribe(listener);
+  const snapshot = controller.getSnapshot();
+  if (
+    snapshot.query?.scopeKey !== scopeKey ||
+    (snapshot.phase === "loading" && !snapshot.isRefreshing)
+  ) {
+    controller.open({ scopeKey, reason: "account-summary" });
+  }
+  return () => {
+    unsubscribe();
+    const { query } = controller.getSnapshot();
+    if (query?.reason === "account-summary" && query.scopeKey === scopeKey) {
+      controller.close();
+    }
+  };
 }
 
 export interface AgentStatusControllerOptions {

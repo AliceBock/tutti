@@ -22,3 +22,19 @@ func TestACPMessageForkRequiresExplicitInclusiveBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestACPRewindPrefixMustMatchTurnsInOrder(t *testing.T) {
+	t.Parallel()
+	first := acpRewindTurnDigest("first prompt", "first reply")
+	second := acpRewindTurnDigest("second prompt", "second reply")
+	prefix := []string{first, second}
+	if !acpRewindHasPrefix(append([]string{first, second}, first), prefix) {
+		t.Fatal("later messages must not invalidate the requested source prefix")
+	}
+	if acpRewindHasPrefix([]string{second, first}, prefix) {
+		t.Fatal("reordered turns must not match the requested prefix")
+	}
+	if acpRewindHasPrefix([]string{first}, prefix) {
+		t.Fatal("an incomplete provider replay must not match the requested prefix")
+	}
+}

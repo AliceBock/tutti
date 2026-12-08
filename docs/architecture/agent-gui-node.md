@@ -943,6 +943,16 @@ loads the persisted child and checks its boundary and all frozen source
 message bindings against the provider's replay. Whole-session ACP fork
 support cannot supply the selected boundary.
 
+For the supported local Qoder and Antigravity CLIs, Tutti records a digest
+of the provider's prompt and reply at each completed text turn. Qoder uses
+the verified provider message ID to create a native fork at that boundary.
+Antigravity creates an ACP child, checks the frozen prefix in the child,
+then runs the CLI's conversation-only rewind in that child. Both paths
+verify the persisted prefix with ACP before Host publishes the branch.
+Workspace files stay shared. These paths require a local native launcher
+that can start its terminal session without first-run setup. Earlier turns
+without recorded bindings remain ineligible.
+
 Session Fork is available whenever the exact provider/runtime and selected Turn
 project the capabilities described above. Desktop exposes that capability
 directly, and tuttid verifies the same provider and Turn facts when executing a
@@ -2103,7 +2113,14 @@ Use `agentTargetId` for:
 Ordinary Session selection reads composer options through the existing
 target/cwd/settings request cache. It does not force a refresh; force is
 reserved for explicit invalidation, completed Session creation, and documented
-provider prewarm behavior.
+provider prewarm behavior. Desktop reuses a recent successful Agent Target
+setup snapshot when the same target's setup view remounts during session
+activation. An explicit refresh still probes the runtime.
+
+The permission control uses the same labels and visual treatment for shared
+semantics across providers. The Agent's supported modes and native mode IDs
+remain authoritative. At narrow widths the composer settings wrap and the
+send action retains its own hit area.
 
 For an active Session, the composer treats `agentSessionId`, `agentTargetId`,
 and `provider` as one Engine-owned identity projection. It must not combine a
@@ -2381,7 +2398,12 @@ omitting the whole capability, so Quick Composer fails closed instead of
 rendering interactive no-op controls. It projects supported values into the
 same model, reasoning, speed, permission, plan, and browser controls rendered
 by the full Composer; it does not maintain a second menu implementation or
-fetch options itself. `computerUse` and gated `codexSaverMode` remain hidden
+fetch options itself. Model, reasoning, and permission fill separate footer
+menus. The model menu reads the selected Agent Target's catalog. The reasoning
+menu opens directly with the selected model's advertised levels, and the
+permission menu uses the target's mapped modes. Opening the reasoning menu
+does not refresh or open the model catalog. `computerUse` and gated
+`codexSaverMode` remain hidden
 until an embedding activation seam preserves and authorizes them end to end. A
 settings change returns a typed patch to the host, which refreshes authority
 and forwards the settled draft through its existing activation command. Only

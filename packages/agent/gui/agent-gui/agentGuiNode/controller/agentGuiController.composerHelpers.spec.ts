@@ -179,7 +179,7 @@ describe("permissionModeOptions", () => {
     setAgentGuiI18nTestLocale("en");
   });
 
-  it("localizes codex auto permission through the zh-CN provider label", () => {
+  it("uses the same localized auto permission for Codex and Qoder", () => {
     setAgentGuiI18nTestLocale("zh-CN");
 
     const permissionConfig: AgentSessionPermissionConfig = {
@@ -195,13 +195,17 @@ describe("permissionModeOptions", () => {
       ]
     };
 
-    expect(permissionModeOptions("codex", permissionConfig)).toEqual([
+    const codexOptions = permissionModeOptions("codex", permissionConfig);
+    expect(codexOptions).toEqual([
       {
         value: "auto",
         label: "替我审批",
         description: "仅对检测到的风险操作请求批准"
       }
     ]);
+    expect(permissionModeOptions("acp:qoder", permissionConfig)).toEqual(
+      codexOptions
+    );
   });
 
   it("presents OpenCode permissions independently from Plan mode", () => {
@@ -231,8 +235,8 @@ describe("permissionModeOptions", () => {
     };
 
     expect(permissionModeOptions("opencode", permissionConfig)).toEqual([
-      expect.objectContaining({ value: "read-only", label: "Read-only" }),
-      expect.objectContaining({ value: "ask", label: "Ask" }),
+      expect.objectContaining({ value: "read-only", label: "Don't ask" }),
+      expect.objectContaining({ value: "ask", label: "Ask for approval" }),
       expect.objectContaining({
         value: "full-access",
         label: "Full access",

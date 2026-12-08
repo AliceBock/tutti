@@ -107,6 +107,7 @@ func runtimeAdapterConfig(binding RuntimeBinding, agentTargetID string) agentrun
 		AgentTargetID:                strings.TrimSpace(agentTargetID),
 		InstallationID:               binding.Installation.ID,
 		ExecutableIdentity:           binding.ExecutableIdentity,
+		BranchRewind:                 nativeBranchRewind(binding),
 		Env:                          append([]string(nil), binding.Env...),
 		StartupTimeout:               agentExtensionStartupTimeout,
 	}

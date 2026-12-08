@@ -54,8 +54,10 @@ export function normalizeAgentGUIAgents(
           : {})
       },
       provider: agent.provider,
-      ...(agent.providerAccountUsageApplicable === false
-        ? { providerAccountUsageApplicable: false }
+      ...(agent.providerAccountUsageApplicable !== undefined
+        ? {
+            providerAccountUsageApplicable: agent.providerAccountUsageApplicable
+          }
         : {}),
       ...(agent.setupKind === "target_runtime"
         ? { setupKind: "target_runtime" as const }
@@ -106,8 +108,8 @@ export function projectAgentGUIAgentsToTargets(
     },
     label: agent.name,
     availability: agent.availability,
-    ...(agent.providerAccountUsageApplicable === false
-      ? { providerAccountUsageApplicable: false }
+    ...(agent.providerAccountUsageApplicable !== undefined
+      ? { providerAccountUsageApplicable: agent.providerAccountUsageApplicable }
       : {}),
     ...(agent.description ? { description: agent.description } : {}),
     iconUrl: agent.iconUrl,

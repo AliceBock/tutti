@@ -26,7 +26,7 @@ func validateDiscoveryProfile(profile DiscoveryProfile) error {
 		return errors.New("extension discovery profile requires candidates")
 	}
 	for _, candidate := range profile.Candidates {
-		if len(candidate.BinaryNames) == 0 || len(candidate.Version.Args) == 0 || len(candidate.LaunchArgs) == 0 {
+		if len(candidate.BinaryNames) == 0 || len(candidate.Version.Args) == 0 || candidate.LaunchArgs == nil {
 			return errors.New("extension discovery candidate is incomplete")
 		}
 		for _, name := range candidate.BinaryNames {

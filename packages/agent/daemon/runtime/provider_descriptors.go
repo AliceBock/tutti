@@ -175,6 +175,7 @@ type StandardACPAdapterConfig struct {
 	AgentTargetID                string
 	InstallationID               string
 	ExecutableIdentity           *ExecutableIdentity
+	BranchRewind                 ACPBranchRewind
 	Env                          []string
 	// StartupTimeout bounds initialize/session-new calls for callers that own a
 	// provider-specific cold-start policy. Zero keeps the normal ACP timeout.
@@ -220,6 +221,7 @@ func NewStandardACPAdapter(config StandardACPAdapterConfig, transport ProcessTra
 			deferApprovalUntilToolInput:  standardACPProviderBehaviorFor(provider).deferApprovalUntilToolInput,
 			adapterName:                  strings.TrimSpace(config.Name),
 			command:                      append([]string(nil), config.Command...),
+			branchRewind:                 config.BranchRewind,
 			defaultTitle:                 strings.TrimSpace(config.DisplayName),
 			defaultTitleAliases:          []string{strings.TrimSpace(config.DisplayName), provider},
 			authRequiredMessage:          strings.TrimSpace(config.AuthMessage),

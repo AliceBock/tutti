@@ -13,6 +13,7 @@ import {
 import type { useAgentGUINodeController } from "./useAgentGUINodeController";
 import {
   selectAgentStatusControllerSnapshot,
+  subscribeAgentAccountStatus,
   type AgentStatusControllerSnapshot,
   type AgentStatusRequestReason
 } from "./AgentStatusController";
@@ -39,21 +40,18 @@ const selectStatusSnapshot = (snapshot: AgentStatusControllerSnapshot) =>
   snapshot;
 
 /**
- * Owns the three AgentGUI status entry points and their projections. Hosts
+ * Projects the status entry points for the active Agent and rail. Hosts
  * provide one controller; target resolution, transport and probing remain
  * outside the package.
  */
 export function useAgentGUIStatus(input: {
   activeProvider: string;
+  isVisible: boolean;
   agentStatusController: RuntimeRequests["agentStatusController"];
   t: TranslateFn;
   viewModel: AgentGUIViewModel;
 }) {
   const { agentStatusController, t, viewModel } = input;
-  const agentStatusSnapshot = useEngineSelector(
-    agentStatusController ?? EMPTY_STATUS_STORE,
-    selectStatusSnapshot
-  );
   const activeStatusScopeKey =
     viewModel.rail.activeConversation?.agentTargetId?.trim() ||
     viewModel.rail.selectedAgentTarget.agentTargetId?.trim() ||
@@ -72,6 +70,27 @@ export function useAgentGUIStatus(input: {
       }),
     [activeStatusScopeKey, viewModel.rail.agentTargets]
   );
+  const showAccountSummary =
+    input.isVisible &&
+    activeStatusTarget?.providerAccountUsageApplicable === true;
+  const statusStore = useMemo(() => {
+    if (!agentStatusController) return EMPTY_STATUS_STORE;
+    if (!showAccountSummary) return agentStatusController;
+    return {
+      getSnapshot: agentStatusController.getSnapshot,
+      subscribe: (listener: () => void) =>
+        subscribeAgentAccountStatus(
+          agentStatusController,
+          activeStatusScopeKey,
+          listener
+        )
+    };
+  }, [activeStatusScopeKey, agentStatusController, showAccountSummary]);
+  const agentStatusSnapshot = useEngineSelector(
+    statusStore,
+    selectStatusSnapshot
+  );
+  const statusScopeKey = agentStatusSnapshot.query?.scopeKey;
   const railStatusTarget = useMemo(
     () =>
       resolveAgentGUIRailStatusTarget({
@@ -101,6 +120,28 @@ export function useAgentGUIStatus(input: {
       reasons: ["agent-config"]
     }
   );
+
+  const accountSummary = useMemo(() => {
+    if (!showAccountSummary || statusScopeKey !== activeStatusScopeKey)
+      return null;
+    const creditQuotas = agentStatusSnapshot.value?.quotas.filter(
+      (quota) => quota.quotaType === "credits"
+    );
+    const credits = slashStatusLimitsFromQuotas(creditQuotas, null, t)[0];
+    if (credits) return credits.value;
+    return t(
+      agentStatusSnapshot.isRefreshing
+        ? "agentHost.agentGui.slashStatusUsageUpdating"
+        : "agentHost.agentGui.slashStatusLimitsUnavailable"
+    );
+  }, [
+    activeStatusScopeKey,
+    agentStatusSnapshot.isRefreshing,
+    agentStatusSnapshot.value,
+    showAccountSummary,
+    statusScopeKey,
+    t
+  ]);
 
   const agentInfoProbe = useMemo(() => {
     const value = activeAgentStatusSnapshot.value;
@@ -168,11 +209,17 @@ export function useAgentGUIStatus(input: {
   );
   const closeStatus = useCallback(
     (reason: AgentStatusRequestReason): void => {
-      if (agentStatusSnapshot.query?.reason === reason) {
-        agentStatusController?.close();
+      const query = agentStatusController?.getSnapshot().query;
+      if (query?.reason !== reason || !agentStatusController) return;
+      agentStatusController.close();
+      if (showAccountSummary && query.scopeKey !== activeStatusScopeKey) {
+        agentStatusController.open({
+          scopeKey: activeStatusScopeKey,
+          reason: "account-summary"
+        });
       }
     },
-    [agentStatusController, agentStatusSnapshot.query?.reason]
+    [activeStatusScopeKey, agentStatusController, showAccountSummary]
   );
   const handleAgentProbeInfoOpen = useCallback(() => {
     requestStatus({
@@ -310,6 +357,7 @@ export function useAgentGUIStatus(input: {
     : null;
 
   return {
+    accountSummary,
     agentProbeLines,
     controllerRailStatus,
     handleAgentConfigMenuClose,

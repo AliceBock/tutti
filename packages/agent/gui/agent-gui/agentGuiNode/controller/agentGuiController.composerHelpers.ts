@@ -559,15 +559,15 @@ export function permissionModeLabel(
   provider: AgentGUINodeData["provider"],
   option: AgentSessionPermissionModeOption
 ): string {
-  const providerKey = `agentHost.agentGui.permissionModes.${provider}.${option.id}.label`;
-  const providerLabel = translate(providerKey);
-  if (providerLabel !== providerKey) {
-    return providerLabel;
-  }
   const semanticKey = `agentHost.agentGui.permissionSemantics.${option.semantic}.label`;
   const semanticLabel = translate(semanticKey);
   if (semanticLabel !== semanticKey) {
     return semanticLabel;
+  }
+  const providerKey = `agentHost.agentGui.permissionModes.${provider}.${option.id}.label`;
+  const providerLabel = translate(providerKey);
+  if (providerLabel !== providerKey) {
+    return providerLabel;
   }
   const contractLabel = normalizeOptionalText(option.label);
   if (contractLabel) {

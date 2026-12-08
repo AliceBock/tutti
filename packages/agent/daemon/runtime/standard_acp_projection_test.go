@@ -73,18 +73,21 @@ func TestStandardACPUsesSignedConfigOptionIDsForReadAndWrite(t *testing.T) {
 		name, model, reasoning, wantModel, wantReasoning string
 		preferred                                        bool
 		wantCalls                                        int
+		wantError                                        string
 	}{
-		{"explicit", "example-pro", "deep", "example-pro", "deep", false, 2},
-		{"remembered", "example-pro", "deep", "example-pro", "deep", true, 2},
-		{"retired preferences", "retired", "retired", "example-basic", "medium", true, 0},
+		{"explicit", "example-pro", "deep", "example-pro", "deep", false, 2, ""},
+		{"remembered", "example-pro", "deep", "example-pro", "deep", true, 2, ""},
+		{"retired preferences", "retired", "retired", "example-basic", "medium", true, 0, ""},
+		{"unadvertised model", "retired", "deep", "", "", false, 0, "model"},
+		{"unadvertised effort", "example-pro", "retired", "", "", false, 1, "reasoning effort"},
 	} {
 		t.Run(settings.name, func(t *testing.T) {
-			testStandardACPConfigOptions(t, settings.preferred, settings.model, settings.reasoning, settings.wantModel, settings.wantReasoning, settings.wantCalls)
+			testStandardACPConfigOptions(t, settings.preferred, settings.model, settings.reasoning, settings.wantModel, settings.wantReasoning, settings.wantCalls, settings.wantError)
 		})
 	}
 }
 
-func testStandardACPConfigOptions(t *testing.T, preferred bool, model, reasoning, wantModel, wantReasoning string, wantCalls int) {
+func testStandardACPConfigOptions(t *testing.T, preferred bool, model, reasoning, wantModel, wantReasoning string, wantCalls int, wantError string) {
 	t.Helper()
 	transport := newStandardACPTransport("Example Agent", "example-session-1")
 	transport.conn.configOptions = []map[string]any{
@@ -123,11 +126,19 @@ func testStandardACPConfigOptions(t *testing.T, preferred bool, model, reasoning
 		ctx = WithACPStartupPreferences(ctx, session.AgentSessionID, model, reasoning)
 	} else {
 		session.Settings = &SessionSettings{Model: model, ReasoningEffort: reasoning}
+		ctx = WithACPStartupSettingsValidation(ctx, session.AgentSessionID)
 	}
-	if _, err := adapter.Start(ctx, session); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
+	_, startErr := adapter.Start(ctx, session)
 	calls := transport.conn.setConfigOptionCalls()
+	if wantError != "" {
+		if startErr == nil || !strings.Contains(startErr.Error(), wantError) || len(calls) != wantCalls {
+			t.Fatalf("Start error = %v, config option calls = %#v, want %q with %d writes", startErr, calls, wantError, wantCalls)
+		}
+		return
+	}
+	if startErr != nil {
+		t.Fatalf("Start: %v", startErr)
+	}
 	if len(calls) != wantCalls {
 		t.Fatalf("config option calls = %#v, want %d", calls, wantCalls)
 	}

@@ -367,6 +367,7 @@ export const AgentGUINode = memo(function AgentGUINode({
   const workspaceFileReferenceCopy = useAgentGUIWorkspaceFileReferenceCopy(t);
   const windowTitle = title;
   const {
+    accountSummary,
     agentProbeLines,
     controllerRailStatus,
     handleAgentConfigMenuClose,
@@ -384,6 +385,7 @@ export const AgentGUINode = memo(function AgentGUINode({
   } = useAgentGUIStatus({
     activeProvider,
     agentStatusController,
+    isVisible,
     t,
     viewModel
   });
@@ -610,7 +612,22 @@ export const AgentGUINode = memo(function AgentGUINode({
               renderReferencePickerSidebarActions={
                 renderReferencePickerSidebarActions
               }
-              renderComposerFooterAccessory={renderComposerFooterAccessory}
+              renderComposerFooterAccessory={
+                accountSummary
+                  ? (context) => (
+                      <>
+                        <span
+                          className="min-w-0 text-xs text-[var(--text-secondary)]"
+                          data-testid="agent-gui-composer-account-credits"
+                          role="status"
+                        >
+                          {accountSummary}
+                        </span>
+                        {renderComposerFooterAccessory?.(context)}
+                      </>
+                    )
+                  : renderComposerFooterAccessory
+              }
             />
           );
         }}

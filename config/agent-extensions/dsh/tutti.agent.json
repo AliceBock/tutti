@@ -1,7 +1,7 @@
 {
   "schemaVersion": "tutti.agent.manifest.v2",
   "agentKey": "dsh",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "DeepSeek Harness",
   "icon": {
     "type": "asset",
@@ -15,12 +15,12 @@
         "install",
         "--prefix",
         "${installRoot}",
-        "@deepseek-ai/dsh@0.2.2-rc.5"
+        "@openma/deepseek-harness-acp@0.4.43"
       ]
     },
     "launch": {
-      "executable": "${installRoot}/node_modules/.bin/dsh",
-      "args": ["--profile", "acp"]
+      "executable": "${installRoot}/node_modules/.bin/dsh-acp",
+      "args": []
     }
   },
   "profiles": {

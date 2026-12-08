@@ -178,6 +178,35 @@ test("target setup watch keeps polling pending setup after a transient refresh f
   unsubscribe();
 });
 
+test("remounting a ready target does not start a new runtime probe, but refresh does", async () => {
+  let getCalls = 0;
+  let ready: () => void = () => undefined;
+  const loaded = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const watch = createDesktopAgentTargetSetupWatch({
+    agentTargetId: "extension:gemini",
+    get: async () => {
+      getCalls += 1;
+      return snapshot("ready");
+    },
+    install: async () => snapshot("installing"),
+    authenticate: async () => snapshot("authenticating")
+  });
+  const unsubscribeBeforeCreate = watch.subscribe((state) => {
+    if (state.snapshot?.status === "ready") ready();
+  });
+  await loaded;
+  unsubscribeBeforeCreate();
+
+  const unsubscribeAfterCreate = watch.subscribe(() => {});
+  assert.equal(watch.getSnapshot().loading, false);
+  assert.equal(getCalls, 1);
+  await watch.refresh();
+  assert.equal(getCalls, 2);
+  unsubscribeAfterCreate();
+});
+
 function snapshot(
   status: AgentHostAgentTargetSetupSnapshot["status"]
 ): AgentHostAgentTargetSetupSnapshot {

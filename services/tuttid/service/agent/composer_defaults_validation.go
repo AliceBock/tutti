@@ -140,6 +140,35 @@ func validateComposerDefaultOption(
 	return fmt.Errorf("%w: %s value is not supported by agent target", ErrInvalidArgument, field)
 }
 
+func (s *Service) applyCreateSessionComposerDefaults(ctx context.Context, input *CreateSessionInput) error {
+	if input == nil || s.AgentComposerDefaultsReader == nil {
+		return nil
+	}
+	defaults, err := s.AgentComposerDefaultsReader.GetAgentComposerDefaultsForTarget(ctx, input.AgentTargetID)
+	if err != nil {
+		return fmt.Errorf("get agent composer defaults for create: %w", err)
+	}
+	if input.Model == nil && strings.TrimSpace(defaults.Model) != "" {
+		input.Model = stringPointer(defaults.Model)
+	}
+	if input.PermissionModeID == nil && strings.TrimSpace(defaults.PermissionModeID) != "" {
+		input.PermissionModeID = stringPointer(defaults.PermissionModeID)
+	}
+	if input.ReasoningEffort == nil && strings.TrimSpace(defaults.ReasoningEffort) != "" {
+		input.ReasoningEffort = stringPointer(defaults.ReasoningEffort)
+	}
+	if input.Speed == nil && strings.TrimSpace(defaults.Speed) != "" {
+		input.Speed = stringPointer(defaults.Speed)
+	}
+	if input.CodexSaverMode == nil && input.CodexSaverModeAllowed && composerProviderSupportsSaverSubagentMode(input.Provider) {
+		input.CodexSaverMode = boolPointer(defaults.CodexSaverMode)
+	}
+	if input.RTKSaverMode == nil && input.RTKSaverModeAllowed && composerProviderSupportsRTKSaverMode(input.Provider) {
+		input.RTKSaverMode = boolPointer(defaults.RTKSaverMode)
+	}
+	return nil
+}
+
 func (s *Service) validateExtensionComposerSettingsForCreate(
 	ctx context.Context,
 	workspaceID string,
@@ -149,6 +178,7 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 	permissionModeExplicit bool,
 	reasoningEffortExplicit bool,
 	useACPStartupPreferences bool,
+	validateSettingsAtStartup bool,
 ) error {
 	if input == nil || providerTargetRefKind(input.ProviderTargetRef) != "agent_extension" {
 		return nil
@@ -227,8 +257,10 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 			input.ReasoningEffort = stringPointer(resolved)
 		}
 	}
-	if err := validateExtensionComposerModelForCreate(settings.Model, options); err != nil {
-		return err
+	if !validateSettingsAtStartup {
+		if err := validateExtensionComposerModelForCreate(settings.Model, options); err != nil {
+			return err
+		}
 	}
 	if permissionModeExplicit && settings.PermissionModeID != "" &&
 		(!options.PermissionConfig.Configurable ||
@@ -243,13 +275,14 @@ func (s *Service) validateExtensionComposerSettingsForCreate(
 			AvailablePermissionModeIDs: available,
 		}
 	}
-	reasoningConfig := composerReasoningConfigForSelectedModel(options)
-	if err := validateExtensionComposerOption(
-		preferencesbiz.AgentComposerDefaultsFieldReasoningEffort,
-		settings.ReasoningEffort,
-		reasoningConfig,
-	); err != nil {
-		return err
+	if !validateSettingsAtStartup {
+		if err := validateExtensionComposerOption(
+			preferencesbiz.AgentComposerDefaultsFieldReasoningEffort,
+			settings.ReasoningEffort,
+			composerReasoningConfigForSelectedModel(options),
+		); err != nil {
+			return err
+		}
 	}
 	return validateExtensionComposerOption(
 		preferencesbiz.AgentComposerDefaultsFieldSpeed,

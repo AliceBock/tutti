@@ -1166,6 +1166,12 @@
 - References:
   [AgentGUIRenameConversationDialog.tsx](../../../packages/agent/gui/agent-gui/agentGuiNode/view/AgentGUIRenameConversationDialog.tsx)
 
+The same symptom can appear in embedded Composer menus when the menu opens but
+a pointer selection leaves the setting unchanged. Reuse the shared Composer
+option rows, which apply pointer selections on `pointerdown` and retain
+keyboard selection through `onSelect`. Verify the selection through the
+running Electron app and check the saved per-Agent defaults.
+
 ### Daemon validation error appears as untranslated developer text
 
 - Symptom:

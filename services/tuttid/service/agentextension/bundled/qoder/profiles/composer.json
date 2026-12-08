@@ -1,11 +1,15 @@
 {
   "schemaVersion": "tutti.agent.composer.v1",
+  "validateSettingsAtStartup": true,
   "configOptions": {
     "model": {
       "acpOptionId": "model"
     },
     "permission": {
       "acpOptionId": "mode"
+    },
+    "reasoning": {
+      "acpOptionId": "reasoning_effort"
     }
   },
   "defaultPermissionModeId": "default",
