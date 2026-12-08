@@ -910,8 +910,8 @@ runtime registry; shared UI and Host code never branch on provider names.
 The projected Session capability is provider/runtime-level:
 
 ```text
-provider registry declares native Session Fork
-  AND the exact adapter/version attests throughTurn support
+runtime strategy declares native Session Fork, or ACP negotiates an exact message boundary
+  AND the exact adapter attests throughTurn support
   AND provider state has an explicit host-copy or provider-owned binding mode
 ```
 
@@ -928,6 +928,20 @@ rule is shared by every Agent provider. Source activity, pending Interactions,
 descendants, and historical prefix provenance do not hide Fork actions for
 earlier settled Turns. Only an in-flight Fork for that exact canonical Turn
 disables its button.
+
+The first user message of a Turn offers **Rewind** when its immediate
+predecessor in the canonical Session history is forkable. The action passes
+the predecessor's exact id to the same inclusive Fork command and opens the
+resulting branch for further prompts. The original Session stays available,
+and workspace files are shared with the branch. The first Turn has no
+predecessor and therefore has no Rewind action.
+
+The OpenMA DSH ACP bridge advertises the versioned inclusive message-fork
+extension. Tutti records the final assistant message ID on settled Turns and
+uses that exact provider boundary. Before publishing the branch, the daemon
+loads the persisted child and checks its boundary and all frozen source
+message bindings against the provider's replay. Whole-session ACP fork
+support cannot supply the selected boundary.
 
 Session Fork is available whenever the exact provider/runtime and selected Turn
 project the capabilities described above. Desktop exposes that capability

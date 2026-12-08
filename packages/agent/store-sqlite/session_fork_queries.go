@@ -167,3 +167,30 @@ func hashSessionForkBytes(value []byte) string {
 	sum := sha256.Sum256(value)
 	return hex.EncodeToString(sum[:])
 }
+
+// Load the ordered provider identities from the frozen copy without decoding
+// the transcript into memory while the operation takes its dispatch marker.
+func frozenSessionForkProviderBindings(ctx context.Context, tx *sql.Tx, op SessionForkOperation) ([]SessionForkProviderTurnBinding, error) {
+	var raw string
+	err := tx.QueryRowContext(ctx, `
+SELECT json_extract(snapshot_json, '$.turns')
+FROM workspace_agent_session_fork_operations
+WHERE workspace_id = ? AND operation_id = ?`, op.WorkspaceID, op.OperationID).Scan(&raw)
+	if err != nil {
+		return nil, fmt.Errorf("read frozen session fork turn bindings: %w", err)
+	}
+	var turns []sessionForkTurnSnapshot
+	if err := json.Unmarshal([]byte(raw), &turns); err != nil {
+		return nil, fmt.Errorf("decode frozen session fork turn bindings: %w", err)
+	}
+	bindings := make([]SessionForkProviderTurnBinding, 0, len(turns))
+	for _, item := range turns {
+		if HasPersistedProviderTurnBinding(item.Turn) {
+			bindings = append(bindings, SessionForkProviderTurnBinding{
+				ProviderTurnID:          item.Turn.RootProviderTurnID,
+				ProviderTurnBindingJSON: item.Turn.ProviderTurnBindingJSON,
+			})
+		}
+	}
+	return bindings, nil
+}

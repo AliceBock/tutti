@@ -46,8 +46,9 @@ func TestStandardACPAdaptersDoNotAdvertiseSessionFork(t *testing.T) {
 		"openclaw": NewOpenClawAdapter(nil),
 	}
 	for name, adapter := range adapters {
-		if _, ok := adapter.(SessionForkAdapter); ok {
-			t.Fatalf("%s standard ACP adapter advertises Session Fork", name)
+		capabilities, err := adapter.(SessionForkAdapter).ForkCapabilities(t.Context(), testSession())
+		if err != nil || capabilities.ThroughTurn || capabilities.FullSession {
+			t.Fatalf("%s without a negotiated message boundary advertises Session Fork: %+v, %v", name, capabilities, err)
 		}
 	}
 }

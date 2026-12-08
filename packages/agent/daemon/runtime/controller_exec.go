@@ -81,7 +81,10 @@ func (c *Controller) Exec(ctx context.Context, input ExecInput) (result ExecResu
 		if _, forkCapable := adapter.(SessionForkAdapter); forkCapable {
 			var ok bool
 			acceptanceAdapter, ok = adapter.(ProviderAcceptanceExecAdapter)
-			if !ok {
+			// ACP message forks bind at completion, so completing a turn
+			// is the first point at which the provider can attest a boundary.
+			_, bindsAtCompletion := adapter.(interface{ forkBindsAtCompletion() })
+			if !ok && !bindsAtCompletion {
 				return ExecResult{
 					ProviderDispatch: &ProviderDispatchResult{
 						Disposition: DispatchDispositionNotDispatched,

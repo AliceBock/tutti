@@ -136,10 +136,11 @@ type SessionForkCapabilities struct {
 // provider-turn boundary. ProviderTurnID is deliberately distinct from the
 // canonical WorkspaceAgentTurn id.
 type SessionForkInput struct {
-	Source                  Session         `json:"-"`
-	ProviderTurnID          string          `json:"providerTurnId,omitempty"`
-	ProviderTurnBindingJSON json.RawMessage `json:"providerTurnBindingJson,omitempty"`
-	TargetTitle             string          `json:"targetTitle,omitempty"`
+	Source                     Session                          `json:"-"`
+	ProviderTurnID             string                           `json:"providerTurnId,omitempty"`
+	ProviderTurnBindingJSON    json.RawMessage                  `json:"providerTurnBindingJson,omitempty"`
+	SourceProviderTurnBindings []SessionForkProviderTurnBinding `json:"-"`
+	TargetTitle                string                           `json:"targetTitle,omitempty"`
 }
 
 type SessionForkDeliveryDisposition string

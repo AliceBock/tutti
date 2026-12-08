@@ -1,0 +1,24 @@
+package agentruntime
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestACPMessageForkRequiresExplicitInclusiveBoundary(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		wire string
+		want bool
+	}{
+		"OpenMA":             {`{"agentInfo":{"name":"dsh-acp"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"fork":{},"close":{}},"_meta":{"jetbrains":{"air":{"fork":{"version":1,"inclusive":true}}}}}}`, true},
+		"whole session only": {`{"agentInfo":{"name":"dsh-acp"},"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"fork":{},"close":{}}}}`, false},
+		"Antigravity":        {`{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"resume":{},"load":{},"close":{}}}}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := supportsACPMessageFork(json.RawMessage(tc.wire)); got != tc.want {
+				t.Fatalf("fork negotiated = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

@@ -482,11 +482,16 @@ func (a *RuntimeController) ForkSession(
 			DeliveryDisposition: host.SessionForkDeliveryNotStarted,
 		}, host.ErrSessionForkUnsupported
 	}
+	sourceBindings := make([]agentruntime.SessionForkProviderTurnBinding, 0, len(input.SourceProviderTurnBindings))
+	for _, binding := range input.SourceProviderTurnBindings {
+		sourceBindings = append(sourceBindings, agentruntime.SessionForkProviderTurnBinding(binding))
+	}
 	result, err := backend.Fork(ctx, agentruntime.SessionForkInput{
-		Source:                  runtimeSession(input.Source),
-		ProviderTurnID:          input.SourceProviderTurnID,
-		ProviderTurnBindingJSON: append([]byte(nil), input.SourceProviderTurnBindingJSON...),
-		TargetTitle:             input.TargetTitle,
+		Source:                     runtimeSession(input.Source),
+		ProviderTurnID:             input.SourceProviderTurnID,
+		ProviderTurnBindingJSON:    append([]byte(nil), input.SourceProviderTurnBindingJSON...),
+		SourceProviderTurnBindings: sourceBindings,
+		TargetTitle:                input.TargetTitle,
 	})
 	mapped := host.RuntimeSessionForkResult{
 		ProviderSessionID: strings.TrimSpace(result.ProviderSessionID),

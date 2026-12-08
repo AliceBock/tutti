@@ -635,6 +635,12 @@ WHERE workspace_id = ? AND operation_id = ? AND status = ?
 	if !changed && op.Status != toStatus {
 		return op, false, ErrSessionForkTransition
 	}
+	if changed && toStatus == SessionForkStatusDispatching {
+		op.SourceProviderTurnBindings, err = frozenSessionForkProviderBindings(ctx, tx, op)
+		if err != nil {
+			return SessionForkOperation{}, false, err
+		}
+	}
 	if changed && toStatus == SessionForkStatusFailed {
 		if _, err := tx.ExecContext(ctx, `
 DELETE FROM workspace_agent_session_fork_target_reservations

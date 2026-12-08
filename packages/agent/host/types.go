@@ -220,6 +220,7 @@ type RuntimeSessionForkInput struct {
 	Source                        ProviderRuntimeSession
 	SourceProviderTurnID          string
 	SourceProviderTurnBindingJSON json.RawMessage
+	SourceProviderTurnBindings    []SessionForkProviderTurnBinding
 	TargetTitle                   string
 	RequestID                     string
 	Driver                        SessionForkDriverDescriptor

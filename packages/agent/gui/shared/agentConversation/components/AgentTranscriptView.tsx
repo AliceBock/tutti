@@ -9,7 +9,6 @@ import {
   type ReactNode,
   type Ref
 } from "react";
-import { providerForkBindingAllowsAttempt } from "@tutti-os/agent-activity-core";
 import type { WorkspaceLinkAction } from "../../../contexts/workspace/presentation/renderer/actions/workspaceLinkActions";
 import type { AgentMessageMarkdownWorkspaceAppIcon } from "../../AgentMessageMarkdown";
 import type { AgentGUIProviderSkillOption } from "../../../agent-gui/agentGuiNode/model/agentGuiNodeTypes";
@@ -17,10 +16,7 @@ import type { AgentConversationVM } from "../contracts/agentConversationVM";
 import type { AgentConversationParticipantPresentation } from "../contracts/agentConversationParticipantPresentation";
 import type { AgentConversationFollowEndMode } from "../agentConversationFollowEndController";
 import { AgentTranscriptItemView } from "./AgentTranscriptItemView";
-import {
-  AgentForkThroughTurnButton,
-  AgentForkThroughTurnFooter
-} from "./AgentForkThroughTurnButton";
+import { createAgentTranscriptForkActions } from "./AgentForkThroughTurnButton";
 import { useAgentTurnDisclosureStore } from "./AgentTurnDisclosureContext";
 import { AgentTurnWorkSection } from "./AgentTurnWorkSection";
 import {
@@ -353,12 +349,18 @@ export const AgentTranscriptView = memo(function AgentTranscriptView({
         : findTurnDividerRowIndexes(turnIndexById, displayRows),
     [displayRows, turnIndexById, participantTurnProjection]
   );
+  const canonicalTurns = conversation.sourceDetail.sessionTurns;
   const canonicalTurnById = new Map(
-    (conversation.sourceDetail.sessionTurns ?? []).map((turn) => [
-      turn.turnId,
-      turn
-    ])
+    canonicalTurns?.map((turn) => [turn.turnId, turn])
   );
+  const forkActions = createAgentTranscriptForkActions({
+    session: conversation.sourceDetail.session,
+    canonicalTurns,
+    canonicalTurnById,
+    displayRows,
+    pendingTurnIds: forkThroughTurnPendingTurnIds,
+    onFork: onForkThroughTurn
+  });
   const turnWorkSectionModelByKey = new Map(
     turnGroups.map((group) => {
       const isActiveTurn =
@@ -569,50 +571,22 @@ export const AgentTranscriptView = memo(function AgentTranscriptView({
           }
           toolGroupExpansionKey={row.kind === "tool-group" ? rowKey : undefined}
           onToolGroupExpandedChange={handleToolGroupExpandedChange}
-          footerAction={footerAction}
+          footerAction={
+            footerAction ?? forkActions.renderRewindBeforePrompt(rowIndex)
+          }
         />
       </div>
     );
   };
 
-  const resolveForkThroughTurnAction = (
-    turnId: string | null
-  ): { disabled: boolean; pending: boolean; turnId: string } | null => {
-    const lifecycleCapabilities =
-      conversation.sourceDetail.session.lifecycleCapabilities;
-    const canonicalTurn =
-      turnId === null ? null : (canonicalTurnById.get(turnId) ?? null);
-    if (
-      !turnId ||
-      !onForkThroughTurn ||
-      conversation.sourceDetail.session.kind !== "root" ||
-      lifecycleCapabilities.forkThroughTurn !== true ||
-      !canonicalTurn ||
-      canonicalTurn.phase !== "settled" ||
-      !providerForkBindingAllowsAttempt(canonicalTurn)
-    ) {
-      return null;
-    }
-    const pending = forkThroughTurnPendingTurnIds.includes(turnId);
-    return {
-      disabled: pending,
-      pending,
-      turnId
-    };
-  };
-
   const renderLegacyTurnGroup = (
     group: (typeof turnGroups)[number]
   ): JSX.Element => {
-    const forkAction = resolveForkThroughTurnAction(group.turnId);
-    const forkButton = forkAction ? (
-      <AgentForkThroughTurnButton
-        disabled={forkAction.disabled}
-        pending={forkAction.pending}
-        onFork={() => onForkThroughTurn?.(forkAction.turnId)}
-      />
-    ) : null;
     const footerRowIndex = findLastMessageRowIndex(group.rows);
+    const forkButton = forkActions.renderThroughTurn(
+      group.turnId,
+      footerRowIndex
+    );
     return (
       <Fragment key={group.key}>
         {group.rows.map(({ row, rowIndex }) => {
@@ -635,13 +609,7 @@ export const AgentTranscriptView = memo(function AgentTranscriptView({
             </Fragment>
           );
         })}
-        {forkAction && footerRowIndex === null ? (
-          <AgentForkThroughTurnFooter
-            disabled={forkAction.disabled}
-            pending={forkAction.pending}
-            onFork={() => onForkThroughTurn?.(forkAction.turnId)}
-          />
-        ) : null}
+        {footerRowIndex === null ? forkButton : null}
       </Fragment>
     );
   };
@@ -651,15 +619,11 @@ export const AgentTranscriptView = memo(function AgentTranscriptView({
     if (!model) {
       return renderLegacyTurnGroup(group);
     }
-    const forkAction = resolveForkThroughTurnAction(group.turnId);
-    const forkButton = forkAction ? (
-      <AgentForkThroughTurnButton
-        disabled={forkAction.disabled}
-        pending={forkAction.pending}
-        onFork={() => onForkThroughTurn?.(forkAction.turnId)}
-      />
-    ) : null;
     const footerRowIndex = findLastMessageRowIndex(group.rows);
+    const forkButton = forkActions.renderThroughTurn(
+      group.turnId,
+      footerRowIndex
+    );
 
     return (
       <AgentTurnWorkSection
@@ -680,15 +644,7 @@ export const AgentTranscriptView = memo(function AgentTranscriptView({
             rowIndex === footerRowIndex ? forkButton : null
           )
         }
-        footer={
-          forkAction && footerRowIndex === null ? (
-            <AgentForkThroughTurnFooter
-              disabled={forkAction.disabled}
-              pending={forkAction.pending}
-              onFork={() => onForkThroughTurn?.(forkAction.turnId)}
-            />
-          ) : null
-        }
+        footer={footerRowIndex === null ? forkButton : null}
       />
     );
   };

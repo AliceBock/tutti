@@ -35,6 +35,8 @@ func (a *standardACPAdapter) Exec(
 	mentionRoutingApplied, mentionRoutingSkills := tuttiMentionRoutingSkills(visibleText)
 	a.rememberSessionTurn(session.AgentSessionID, turnID)
 	normalizer := newACPTurnNormalizer()
+	messageFork := acpSession.agentInfo[acpMessageForkContextKey] == true
+	var lastForkMessageID string
 	var events []activityshared.Event
 	var eventsMu sync.Mutex
 	emitEvents := func(next []activityshared.Event) {
@@ -43,6 +45,14 @@ func (a *standardACPAdapter) Exec(
 		}
 		eventsMu.Lock()
 		defer eventsMu.Unlock()
+		if messageFork {
+			for i := range next {
+				switch next[i].Type {
+				case activityshared.EventRootProviderTurnStarted, activityshared.EventRootProviderTurnCompleted:
+					next[i].Payload.ProviderTurnID = "acp-message:" + turnID
+				}
+			}
+		}
 		next = a.inputUnits.stamp(session.AgentSessionID, next)
 		next = a.stampTurnLifecycleSnapshots(acpSession, next)
 		events = append(events, next...)
@@ -157,6 +167,18 @@ execLoop:
 				"message_method", message.Method,
 				"message_id", rawMessageLogValue(message.ID),
 			)
+			if messageFork {
+				if update, ok := acpForkUpdateForSession(message, acpSession.providerSessionID); ok {
+					switch update.Update.Kind {
+					case "agent_message_chunk":
+						if update.Update.Content.Type == "text" && update.Update.Content.Text != "" {
+							lastForkMessageID = update.Update.MessageID
+						}
+					case "tool_call", "tool_call_update":
+						lastForkMessageID = ""
+					}
+				}
+			}
 			next, err := a.handleACPMessage(ctx, acpSession.client, session, turnID, message, normalizer, emitEvents, emitCommands)
 			if slog.Default().Enabled(ctx, slog.LevelDebug) {
 				slog.Debug("agent session ACP exec handled message",
@@ -349,9 +371,11 @@ execLoop:
 				break
 			}
 			terminalEvents := normalizer.FinishCompleted(session, turnID)
-			terminalEvents = append(terminalEvents, standardACPRootProviderTurnCompletedEvent(session, turnID, activityshared.TurnOutcomeCompleted, map[string]any{
+			completed := standardACPRootProviderTurnCompletedEvent(session, turnID, activityshared.TurnOutcomeCompleted, map[string]any{
 				"stopReason": firstNonEmpty(stopReason, "end_turn"),
-			}))
+			})
+			completed.Payload.ProviderTurnBindingJSON = writeACPMessageForkBinding(lastForkMessageID)
+			terminalEvents = append(terminalEvents, completed)
 			emitEvents(terminalEvents)
 		}
 		break execLoop

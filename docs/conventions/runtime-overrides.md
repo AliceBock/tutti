@@ -152,6 +152,32 @@ Select **DeepSeek Harness** in the workspace Agent list. Tutti launches the
 local `dsh --profile acp` with the current user's Harness configuration. Keep
 the same Tutti state and dsh profile when restarting to continue a chat.
 
+#### OpenMA ACP preview for DeepSeek Harness
+
+The existing DeepSeek Harness Agent Extension can load
+`@openma/deepseek-harness-acp@0.4.43` from a separate Harness home. Start from
+the repository root in a fresh PowerShell terminal with `dsh` on PATH.
+
+```powershell
+$preview = Join-Path (Get-Location).Path '.tmp/dsh-openma'
+$env:DSH_HOME = Join-Path $preview 'dsh-home'
+dsh plugin --profile acp add --save-exact --ignore-scripts '@openma/deepseek-harness-acp@0.4.43'
+if ($LASTEXITCODE) { throw 'OpenMA ACP plugin installation failed' }
+$env:TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/dsh').Path
+corepack.cmd pnpm@10.11.0 dev:windows:e2e -StateDir (Join-Path $preview 'tutti-state') -IsolatedUserData
+```
+
+The DeepSeek Harness Target still launches `dsh --profile acp`. The isolated
+profile mounts OpenMA's ACP server and uses its own DSH session and credential
+store. In a fresh home, the setup response may ask you to sign in to send
+messages. Loading can be checked without a provider account. The ACP
+`initialize` response identifies OpenMA as `dsh-acp` and advertises
+`sessionCapabilities.fork` and the inclusive JetBrains AIR message boundary.
+After two completed exchanges, use the rewind action under the second user
+message. Tutti opens a branch containing the first exchange and the original
+session remains available. The action needs a settled preceding reply with a
+recorded ACP message ID.
+
 The Google Antigravity development package is in
 `config/agent-extensions/antigravity`. Set its package override before starting
 the same Windows E2E launcher:

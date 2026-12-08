@@ -204,7 +204,7 @@ describe("AgentTranscriptView", () => {
     ).not.toBeNull();
   });
 
-  it("binds each settled Turn Fork action to its exact canonical Turn id", () => {
+  it("forks through a selected reply and rewinds to before a selected prompt", () => {
     const onForkThroughTurn = vi.fn();
     const detail = detailViewModel();
     const secondTurn = {
@@ -242,6 +242,7 @@ describe("AgentTranscriptView", () => {
             outcome: "completed",
             phase: "settled",
             settledAtUnixMs: 9_000,
+            startedAtUnixMs: 8_000,
             turnId: "turn-2",
             updatedAtUnixMs: 9_000
           })
@@ -269,7 +270,20 @@ describe("AgentTranscriptView", () => {
     expect(buttons).toHaveLength(2);
     fireEvent.click(buttons[0]!);
     fireEvent.click(buttons[1]!);
-    expect(onForkThroughTurn.mock.calls).toEqual([["turn-1"], ["turn-2"]]);
+    const rewindButton = screen.getByRole("button", {
+      name: "agentHost.agentGui.rewindBeforeTurn"
+    });
+    expect(
+      within(
+        rewindButton.closest("[data-agent-transcript-row]") as HTMLElement
+      ).getByText("Try another branch")
+    ).toBeVisible();
+    fireEvent.click(rewindButton);
+    expect(onForkThroughTurn.mock.calls).toEqual([
+      ["turn-1"],
+      ["turn-2"],
+      ["turn-1"]
+    ]);
   });
 
   it("does not expose Fork for Turns whose binding state is unavailable", () => {

@@ -75,7 +75,7 @@ func (a *standardACPAdapter) Start(ctx context.Context, session Session) ([]acti
 	}
 	acpSession = &standardACPSession{
 		client:               client,
-		agentInfo:            acpAgentInfo(initializeResult),
+		agentInfo:            acpAgentRuntimeInfo(initializeResult),
 		promptImage:          standardACPProviderPromptImageSupported(a.config.provider, initializeResult),
 		sessionClose:         standardACPSessionCloseSupported(initializeResult),
 		resumeMethod:         acpResumeMethod(initializeResult),
@@ -329,7 +329,7 @@ func (a *standardACPAdapter) resumeLocked(ctx context.Context, session Session) 
 	acpSession = &standardACPSession{
 		client:               client,
 		providerSessionID:    session.ProviderSessionID,
-		agentInfo:            acpAgentInfo(initializeResult),
+		agentInfo:            acpAgentRuntimeInfo(initializeResult),
 		promptImage:          standardACPProviderPromptImageSupported(a.config.provider, initializeResult),
 		sessionClose:         standardACPSessionCloseSupported(initializeResult),
 		resumeMethod:         acpResumeMethod(initializeResult),

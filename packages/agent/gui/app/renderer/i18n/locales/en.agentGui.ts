@@ -337,6 +337,8 @@ export const enAgentGui = {
   selectedTextFragments: "{{count}} selected text fragments",
   forkThroughTurn: "Fork through this turn",
   forkThroughTurnPending: "Forking through this turn",
+  rewindBeforeTurn: "Rewind to before this message in a new branch",
+  rewindBeforeTurnPending: "Creating a rewind branch",
   continuedFromTask: "Continued from task",
   sourceConversationNotFound: "Original conversation not found",
   copyImage: "Copy image",

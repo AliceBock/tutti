@@ -527,11 +527,16 @@ func (h *Host) processSessionForkOperationWithSource(
 	if !dispatchChanged {
 		return h.processSessionForkOperation(ctx, operation)
 	}
+	sourceBindings := make([]SessionForkProviderTurnBinding, 0, len(operation.SourceProviderTurnBindings))
+	for _, binding := range operation.SourceProviderTurnBindings {
+		sourceBindings = append(sourceBindings, SessionForkProviderTurnBinding(binding))
+	}
 	providerResult, dispatchErr := h.sessionForkRuntime.ForkSession(
 		ctx, RuntimeSessionForkInput{
 			Source:                        cloneSessionForkRuntimeSource(source),
 			SourceProviderTurnID:          operation.SourceProviderTurnID,
 			SourceProviderTurnBindingJSON: append([]byte(nil), operation.SourceProviderTurnBindingJSON...),
+			SourceProviderTurnBindings:    sourceBindings,
 			TargetTitle:                   operation.TargetTitle,
 			RequestID:                     operation.RequestID,
 			Driver:                        descriptor,

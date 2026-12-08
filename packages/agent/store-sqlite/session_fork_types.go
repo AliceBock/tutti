@@ -117,18 +117,20 @@ type SessionForkOperation struct {
 	DriverVersion                 string
 	Status                        string
 	TargetProviderSessionID       string
-	TargetProviderTurnBindings    []SessionForkProviderTurnBinding
-	TargetTitle                   string
-	StateBindingMode              string
-	StateBindingReceipt           string
-	SnapshotHash                  string
-	LastError                     string
-	CreatedAtUnixMS               int64
-	UpdatedAtUnixMS               int64
-	DispatchedAtUnixMS            int64
-	AcceptedAtUnixMS              int64
-	CompletedAtUnixMS             int64
-	ClientObservedAtUnixMS        int64
+	// SourceProviderTurnBindings is populated only when dispatch starts.
+	SourceProviderTurnBindings []SessionForkProviderTurnBinding `json:"-"`
+	TargetProviderTurnBindings []SessionForkProviderTurnBinding
+	TargetTitle                string
+	StateBindingMode           string
+	StateBindingReceipt        string
+	SnapshotHash               string
+	LastError                  string
+	CreatedAtUnixMS            int64
+	UpdatedAtUnixMS            int64
+	DispatchedAtUnixMS         int64
+	AcceptedAtUnixMS           int64
+	CompletedAtUnixMS          int64
+	ClientObservedAtUnixMS     int64
 }
 
 type SessionForkPrepare struct {
