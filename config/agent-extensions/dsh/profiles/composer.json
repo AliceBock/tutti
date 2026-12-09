@@ -1,5 +1,27 @@
 {
   "schemaVersion": "tutti.agent.composer.v1",
+  "skills": {
+    "triggerPrefix": "/",
+    "invocation": "textTrigger",
+    "roots": [
+      {
+        "scope": "workspace",
+        "path": ".dsh/skills"
+      },
+      {
+        "scope": "workspace",
+        "path": ".agents/skills"
+      },
+      {
+        "scope": "user",
+        "path": ".dsh/skills"
+      },
+      {
+        "scope": "user",
+        "path": ".agents/skills"
+      }
+    ]
+  },
   "configOptions": {
     "model": {
       "acpOptionId": "model"

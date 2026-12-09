@@ -1,20 +1,24 @@
 import { useRef, useState, type JSX } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger
 } from "@tutti-os/ui-system";
+import { Plus } from "lucide-react";
 import { cn } from "../../../app/renderer/lib/utils";
 import type { AgentGUIAgentTarget } from "../../../types";
 import styles from "../AgentGUINode.styles";
 import {
   AgentComposerHandoffIcon,
-  HANDOFF_SELECT_IDLE_VALUE,
   resolveComposerProviderTargetIconUrl
 } from "./AgentComposerChrome";
 import { resolveHandoffTargetOwnershipLabel } from "./handoffTargetPresentation";
@@ -50,11 +54,7 @@ export interface AgentHandoffMenuProps {
   triggerLabel?: string;
 }
 
-/**
- * Provider-neutral handoff target menu shared by AgentGUI and host surfaces.
- * The host owns the authoritative target list and launch behavior; this
- * component owns only temporary menu disclosure, presentation, and icon motion.
- */
+/** Shared presentation for whole-conversation and single-reply Handoff. */
 export function AgentHandoffMenu({
   align = "start",
   contentClassName,
@@ -70,49 +70,31 @@ export function AgentHandoffMenu({
   triggerLabel = labels.action
 }: AgentHandoffMenuProps): JSX.Element {
   const [isIconPlaying, setIsIconPlaying] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const destinationSource = useAgentHandoffDestinations();
   const destinationRequest = useRef(0);
   const [destinationList, setDestinationList] = useState<{
     source: string;
     items: readonly AgentHandoffDestination[] | null;
   }>();
-  const menuDisabled = disabled || targets.length === 0;
+  const menuDisabled = disabled || (!destinationSource && targets.length === 0);
   const tooltip = labels.tooltip.trim();
   const loaded =
     destinationList?.source === destinationSource?.source
       ? destinationList
       : undefined;
-  const destinations = loaded?.items;
-  const options: readonly AgentHandoffTarget[] = !destinationSource
-    ? targets
-    : !destinations
-      ? []
-      : targets.flatMap((target) => {
-          const agentTargetId = target.agentTargetId ?? target.targetId;
-          const existing = destinations.filter(
-            (member) => member.agentTargetId === agentTargetId
-          );
-          const sessions = existing.map((member) => ({
-            ...target,
-            agentTargetId,
-            targetId: `handoff-session:${member.agentSessionId}`,
-            destinationSessionId: member.agentSessionId,
-            label: `${target.label} · ${member.title || translate("agentHost.agentGui.handoffUnnamedSession")}${member.ordinal ? ` (${member.ordinal})` : ""}`
-          }));
-          return [
-            ...sessions,
-            {
-              ...target,
-              agentTargetId,
-              createNewHandoffSession: true,
-              label: translate("agentHost.agentGui.handoffNewSession", {
-                agent: target.label
-              })
-            }
-          ];
-        });
+  const existing = destinationSource
+    ? (loaded?.items ?? []).map((member) =>
+        existingHandoffTarget(member, targets)
+      )
+    : targets;
+  const createLabel = translate("agentHost.agentGui.handoffCreateConversation");
+  const createTargets = targets.filter((target) => !target.disabled);
 
   function loadDestinations(open: boolean) {
+    if (!open) {
+      setCreateOpen(false);
+    }
     if (!open || !destinationSource) return;
     const { load, source } = destinationSource;
     const request = ++destinationRequest.current;
@@ -129,105 +111,47 @@ export function AgentHandoffMenu({
     );
   }
 
+  const stopPropagation = isolateTriggerEvents
+    ? (event: { stopPropagation: () => void }) => event.stopPropagation()
+    : undefined;
   const trigger = (
-    <span className="inline-flex">
-      <SelectTrigger
-        size="sm"
-        aria-label={labels.action}
-        data-testid={testId}
-        onClick={
-          isolateTriggerEvents
-            ? (event) => {
-                event.stopPropagation();
-              }
-            : undefined
-        }
-        onKeyDown={
-          isolateTriggerEvents
-            ? (event) => {
-                event.stopPropagation();
-              }
-            : undefined
-        }
-        onPointerDown={
-          isolateTriggerEvents
-            ? (event) => {
-                event.stopPropagation();
-              }
-            : undefined
-        }
-        onBlur={() => {
-          setIsIconPlaying(false);
-        }}
-        onFocus={() => {
-          setIsIconPlaying(true);
-        }}
-        onMouseEnter={() => {
-          setIsIconPlaying(true);
-        }}
-        onMouseLeave={() => {
-          setIsIconPlaying(false);
-        }}
-        className={cn(
-          styles.composerMenuTrigger,
-          styles.composerProviderSelect,
-          styles.composerHandoffTrigger,
-          "w-auto max-w-[180px] [&>svg:last-child]:hidden",
-          triggerClassName
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-1">
-          <AgentComposerHandoffIcon
-            disabled={menuDisabled}
-            isPlaying={isIconPlaying}
-          />
-          {!iconOnly ? (
-            <span className="min-w-0 truncate">{triggerLabel}</span>
-          ) : null}
-        </span>
-      </SelectTrigger>
-    </span>
+    <DropdownMenuTrigger
+      type="button"
+      disabled={menuDisabled}
+      aria-label={labels.action}
+      data-testid={testId}
+      onBlur={() => setIsIconPlaying(false)}
+      onFocus={() => setIsIconPlaying(true)}
+      onMouseEnter={() => setIsIconPlaying(true)}
+      onMouseLeave={() => setIsIconPlaying(false)}
+      className={cn(
+        styles.composerMenuTrigger,
+        styles.composerProviderSelect,
+        styles.composerHandoffTrigger,
+        "nodrag inline-flex h-7 items-center justify-center rounded-md px-2 w-auto max-w-[180px]",
+        triggerClassName
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-1">
+        <AgentComposerHandoffIcon
+          disabled={menuDisabled}
+          isPlaying={isIconPlaying}
+        />
+        {!iconOnly ? (
+          <span className="min-w-0 truncate">{triggerLabel}</span>
+        ) : null}
+      </span>
+    </DropdownMenuTrigger>
   );
 
   return (
     <span
       className="contents"
-      onClick={
-        isolateTriggerEvents
-          ? (event) => {
-              event.stopPropagation();
-            }
-          : undefined
-      }
-      onKeyDown={
-        isolateTriggerEvents
-          ? (event) => {
-              event.stopPropagation();
-            }
-          : undefined
-      }
-      onPointerDown={
-        isolateTriggerEvents
-          ? (event) => {
-              event.stopPropagation();
-            }
-          : undefined
-      }
+      onClick={stopPropagation}
+      onKeyDown={stopPropagation}
+      onPointerDown={stopPropagation}
     >
-      <Select
-        value={HANDOFF_SELECT_IDLE_VALUE}
-        disabled={menuDisabled}
-        onOpenChange={loadDestinations}
-        onValueChange={(nextTargetId) => {
-          const target = options.find(
-            (candidate) => candidate.targetId === nextTargetId
-          );
-          if (!target || target.disabled === true) {
-            return;
-          }
-          onSelect(target);
-        }}
-      >
+      <DropdownMenu onOpenChange={loadDestinations}>
         {tooltip ? (
           <TooltipProvider delayDuration={120} disableHoverableContent>
             <Tooltip>
@@ -238,74 +162,149 @@ export function AgentHandoffMenu({
         ) : (
           trigger
         )}
-        <SelectContent
+        <DropdownMenuContent
           align={align}
           className={cn(
             styles.composerMenuContent,
             styles.composerHandoffMenuContent,
-            "min-w-[190px]",
+            "nodrag min-w-[190px]",
             contentClassName
           )}
           aria-label={labels.menu}
         >
           {destinationSource && !loaded?.items ? (
-            <SelectItem disabled value="handoff-destinations-status">
+            <DropdownMenuItem disabled>
               {loaded
                 ? translate("agentHost.agentGui.handoffDestinationsFailed")
                 : translate("agentHost.agentGui.handoffDestinationsLoading")}
-            </SelectItem>
+            </DropdownMenuItem>
           ) : null}
-          {options.map((target) => {
-            const ownershipLabel = showOwnershipLabels
-              ? resolveHandoffTargetOwnershipLabel(target, {
-                  self: labels.self,
-                  shared: labels.shared
-                })
-              : null;
-            const ownerDeviceLabel = target.ownerDeviceLabel?.trim() ?? "";
-            const deviceSourceLabel = ownerDeviceLabel
-              ? (labels.deviceSource?.(ownerDeviceLabel) ?? ownerDeviceLabel)
-              : null;
-            return (
-              <SelectItem
-                key={`${target.provider}:${target.targetId}`}
-                value={target.targetId}
-                className={cn(styles.composerMenuItem, "gap-2 py-1.5")}
-                disabled={target.disabled === true}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="relative size-5 shrink-0">
-                    <img
-                      alt=""
-                      aria-hidden="true"
-                      className="size-5 rounded-[4px]"
-                      src={resolveComposerProviderTargetIconUrl(target)}
+          {existing.map((target) => (
+            <HandoffTargetItem
+              key={target.targetId}
+              labels={labels}
+              showOwnershipLabels={showOwnershipLabels}
+              target={target}
+              onSelect={onSelect}
+            />
+          ))}
+          {destinationSource && loaded && createTargets.length > 0 ? (
+            <>
+              {existing.length > 0 ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuSub open={createOpen} onOpenChange={setCreateOpen}>
+                <DropdownMenuSubTrigger
+                  data-testid="agent-gui-handoff-create-trigger"
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === "mouse") setCreateOpen(true);
+                  }}
+                >
+                  <Plus aria-hidden="true" />
+                  {createLabel}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent
+                  aria-label={createLabel}
+                  className="nodrag min-w-[160px]"
+                >
+                  {createTargets.map((target) => (
+                    <HandoffTargetItem
+                      key={target.targetId}
+                      labels={labels}
+                      showOwnershipLabels={showOwnershipLabels}
+                      target={{ ...target, createNewHandoffSession: true }}
+                      onSelect={onSelect}
                     />
-                    {target.badge?.iconUrl ? (
-                      <AgentGUIOwnerAvatar
-                        className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border border-[var(--background-fronted)] bg-[var(--background-fronted)] text-[7px] leading-none object-cover"
-                        iconUrl={target.badge.iconUrl}
-                        label={target.badge.label}
-                      />
-                    ) : null}
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="min-w-0 truncate">{target.label}</span>
-                    {ownershipLabel || deviceSourceLabel ? (
-                      <span className="flex min-w-0 items-center gap-1 truncate text-[11px] leading-none text-[var(--agent-gui-text-secondary)]">
-                        {ownershipLabel ? <span>{ownershipLabel}</span> : null}
-                        {deviceSourceLabel ? (
-                          <span>{deviceSourceLabel}</span>
-                        ) : null}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-              </SelectItem>
-            );
-          })}
-        </SelectContent>
-      </Select>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </span>
+  );
+}
+
+function existingHandoffTarget(
+  member: AgentHandoffDestination,
+  targets: readonly AgentGUIAgentTarget[]
+): AgentHandoffTarget {
+  const target = targets.find(
+    (candidate) =>
+      (candidate.agentTargetId ?? candidate.targetId) === member.agentTargetId
+  );
+  const title =
+    member.title || translate("agentHost.agentGui.handoffUnnamedSession");
+  const numberedTitle = member.ordinal ? `${title} (${member.ordinal})` : title;
+  return {
+    ...(target ?? {
+      provider: "",
+      ref: { kind: "agent-directory", provider: "" }
+    }),
+    disabled: false,
+    agentTargetId: member.agentTargetId,
+    targetId: `handoff-session:${member.agentSessionId}`,
+    destinationSessionId: member.agentSessionId,
+    label: target ? `${target.label} · ${numberedTitle}` : numberedTitle
+  };
+}
+
+function HandoffTargetItem({
+  labels,
+  showOwnershipLabels,
+  target,
+  onSelect
+}: {
+  labels: AgentHandoffMenuLabels;
+  showOwnershipLabels: boolean;
+  target: AgentHandoffTarget;
+  onSelect: (target: AgentHandoffTarget) => void;
+}) {
+  const ownershipLabel = showOwnershipLabels
+    ? resolveHandoffTargetOwnershipLabel(target, {
+        self: labels.self,
+        shared: labels.shared
+      })
+    : null;
+  const ownerDeviceLabel = target.ownerDeviceLabel?.trim();
+  const deviceSourceLabel = ownerDeviceLabel
+    ? (labels.deviceSource?.(ownerDeviceLabel) ?? ownerDeviceLabel)
+    : null;
+  return (
+    <DropdownMenuItem
+      className={cn(styles.composerMenuItem, "gap-2 py-1.5")}
+      disabled={target.disabled}
+      onSelect={() => onSelect(target)}
+      data-agent-handoff-session-id={target.destinationSessionId}
+      data-agent-handoff-create-target={
+        target.createNewHandoffSession
+          ? (target.agentTargetId ?? target.targetId)
+          : undefined
+      }
+    >
+      <span className="relative size-5 shrink-0">
+        <img
+          alt=""
+          aria-hidden="true"
+          className="size-5 rounded-[4px]"
+          src={resolveComposerProviderTargetIconUrl(target)}
+        />
+        {target.badge?.iconUrl ? (
+          <AgentGUIOwnerAvatar
+            className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border border-[var(--background-fronted)] bg-[var(--background-fronted)] text-[7px] leading-none object-cover"
+            iconUrl={target.badge.iconUrl}
+            label={target.badge.label}
+          />
+        ) : null}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="min-w-0 truncate">{target.label}</span>
+        {ownershipLabel || deviceSourceLabel ? (
+          <span className="flex min-w-0 items-center gap-1 truncate text-[11px] leading-none text-[var(--agent-gui-text-secondary)]">
+            {ownershipLabel ? <span>{ownershipLabel}</span> : null}
+            {deviceSourceLabel ? <span>{deviceSourceLabel}</span> : null}
+          </span>
+        ) : null}
+      </span>
+    </DropdownMenuItem>
   );
 }

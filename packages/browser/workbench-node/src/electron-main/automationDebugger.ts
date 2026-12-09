@@ -21,6 +21,64 @@ interface SnapshotElement {
   uid: string;
 }
 
+// Both functions run in the document that owns the resolved element.
+function writeFillValue(this: HTMLElement, value: string): boolean {
+  if (
+    !this.isConnected ||
+    this.closest('[aria-disabled="true"], [aria-readonly="true"]')
+  ) {
+    return false;
+  }
+  if (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) {
+    if (this.readOnly || this.matches(":disabled")) {
+      return false;
+    }
+    if (
+      this instanceof HTMLInputElement &&
+      !/^(text|search|tel|url|email|password|number)$/.test(this.type)
+    ) {
+      return false;
+    }
+    const prototype =
+      this instanceof HTMLInputElement
+        ? HTMLInputElement.prototype
+        : HTMLTextAreaElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+    if (!setter) {
+      return false;
+    }
+    setter.call(this, value);
+  } else if (this.isContentEditable && this.contentEditable !== "inherit") {
+    this.textContent = value;
+  } else {
+    return false;
+  }
+  this.dispatchEvent(
+    new InputEvent("input", {
+      bubbles: true,
+      composed: true,
+      inputType: "insertReplacementText",
+      data: value
+    })
+  );
+  this.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+async function fillValueMatches(
+  this: HTMLElement,
+  expected: string
+): Promise<boolean> {
+  // Give controlled inputs a turn to apply their input/change handlers.
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  return (
+    this.isConnected &&
+    (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement
+      ? this.value
+      : this.textContent) === expected
+  );
+}
+
 export class BrowserNodeAutomationDriver {
   private attachedByDriver = false;
   private readonly contents: BrowserGuestWebContents;
@@ -176,23 +234,42 @@ export class BrowserNodeAutomationDriver {
     if (!objectId) {
       throw new Error(`Browser element ${uid} is unavailable`);
     }
-    await debuggerClient.sendCommand("Runtime.callFunctionOn", {
-      functionDeclaration:
-        "function(){ if(typeof this.focus==='function'){this.focus();} if('value' in this){this.value=''; this.dispatchEvent(new Event('input',{bubbles:true}));} else if(this.isContentEditable){this.textContent='';} }",
-      objectId,
-      returnByValue: true,
-      userGesture: true
-    });
-    await debuggerClient.sendCommand("Input.insertText", { text: value });
-    await debuggerClient.sendCommand("Runtime.callFunctionOn", {
-      functionDeclaration:
-        "function(){ if('value' in this){this.dispatchEvent(new Event('input',{bubbles:true})); this.dispatchEvent(new Event('change',{bubbles:true}));} }",
-      objectId,
-      returnByValue: true,
-      userGesture: true
-    });
-    const text = `${filledResultPrefix} ${uid}`;
-    return { text };
+    try {
+      const params = { objectId, arguments: [{ value }], returnByValue: true };
+      const write = asRecord(
+        await debuggerClient.sendCommand("Runtime.callFunctionOn", {
+          ...params,
+          functionDeclaration: writeFillValue.toString()
+        })
+      );
+      if (write.exceptionDetails || asRecord(write.result).value !== true) {
+        throw new Error(
+          `Browser element ${uid} could not be filled as a text field`
+        );
+      }
+      const read = asRecord(
+        await debuggerClient.sendCommand("Runtime.callFunctionOn", {
+          ...params,
+          awaitPromise: true,
+          functionDeclaration: fillValueMatches.toString()
+        })
+      );
+      if (
+        read.exceptionDetails ||
+        asRecord(read.result).value !== true ||
+        this.elements.get(uid) !== element
+      ) {
+        throw new Error(
+          `Browser element ${uid} did not retain the requested value`
+        );
+      }
+      const text = `${filledResultPrefix} ${uid}`;
+      return { text };
+    } finally {
+      await debuggerClient
+        .sendCommand("Runtime.releaseObject", { objectId })
+        .catch(() => undefined);
+    }
   }
 
   async screenshot(

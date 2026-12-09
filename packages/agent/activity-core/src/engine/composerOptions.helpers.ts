@@ -40,6 +40,8 @@ export function cloneAgentActivityComposerOptions(
     draftAgentSessionId: options.draftAgentSessionId ?? null,
     modelOptionsLoading: options.modelOptionsLoading,
     skills: options.skills.map((skill) => ({ ...skill })),
+    commands: options.commands?.map((command) => ({ ...command })),
+    commandSessionId: options.commandSessionId,
     capabilityCatalog: (options.capabilityCatalog ?? []).map((capability) => ({
       ...capability
     })),

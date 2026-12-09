@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "tutti.agent.capabilities.v1",
+  "declared": {
+    "compact": true
+  }
+}

@@ -9950,16 +9950,6 @@ html[data-theme="light"] [data-message-center-item-id].agent-gui-edge-glow {
   }
 }
 
-.agent-gui-node__composer-handoff-menu-content [data-slot="select-item"] {
-  padding-right: 0.5rem;
-}
-
-.agent-gui-node__composer-handoff-menu-content
-  [data-slot="select-item"]
-  > span:first-child {
-  display: none;
-}
-
 .agent-gui-node__composer-prompt-tips {
   display: flex;
   flex: 1 1 0;

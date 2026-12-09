@@ -75,7 +75,7 @@ describe("descriptor-backed skill invocation", () => {
     ]);
   });
 
-  it("projects capability-only prompt-item skills for ordinary provider catalogs", () => {
+  it("projects available capability-only skills using their declared invocation", () => {
     const options = {
       provider: "tutti-agent",
       behavior: { nativePluginCatalogAuthoritative: false },
@@ -91,6 +91,15 @@ describe("descriptor-backed skill invocation", () => {
           invocation: "promptItem",
           path: "/skills/review/SKILL.md",
           description: "Review code"
+        },
+        {
+          id: "skill:brainstorming",
+          name: "brainstorming",
+          label: "Brainstorming",
+          kind: "skill",
+          status: "available",
+          trigger: "/brainstorming",
+          invocation: "textTrigger"
         },
         {
           id: "skill:disabled",
@@ -114,6 +123,13 @@ describe("descriptor-backed skill invocation", () => {
         kind: "skill",
         path: "/skills/review/SKILL.md",
         description: "Review code"
+      },
+      {
+        name: "brainstorming",
+        trigger: "/brainstorming",
+        invocation: "textTrigger",
+        sourceKind: "plugin",
+        kind: "skill"
       }
     ]);
   });

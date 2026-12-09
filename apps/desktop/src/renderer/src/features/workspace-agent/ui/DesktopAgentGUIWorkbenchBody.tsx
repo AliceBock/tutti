@@ -712,9 +712,9 @@ function DesktopAgentGUISurfaceImpl({
             userProjectPath: request.userProjectPath,
             workspaceId
           });
-        const targetProvider = normalizeDesktopAgentGUIProvider(
-          request.provider
-        );
+        const targetProvider = request.provider
+          ? normalizeDesktopAgentGUIProvider(request.provider)
+          : null;
         const sequence = ++openSessionRequestSequenceRef.current;
         agentActivityRuntime.getSessionEngine(workspaceId).activateSession({
           agentSessionId,
@@ -731,7 +731,7 @@ function DesktopAgentGUISurfaceImpl({
           ...current,
           agentTargetId,
           lastActiveAgentSessionId: agentSessionId,
-          provider: targetProvider
+          provider: targetProvider ?? current.provider
         }));
         setOpenSessionRequest({
           agentSessionId,

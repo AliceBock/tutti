@@ -82,21 +82,21 @@ it("hands off only the reply whose footer opened the target picker", async () =>
   );
 
   const label = translate("agentHost.agentGui.handoffReply");
-  expect(screen.getAllByRole("combobox", { name: label })).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: label })).toHaveLength(3);
   const reply = screen
     .getByText("Second answer")
     .closest("[data-agent-message-footer]");
   expect(reply).toBeInstanceOf(HTMLElement);
   fireEvent.pointerDown(
-    within(reply as HTMLElement).getByRole("combobox", { name: label }),
+    within(reply as HTMLElement).getByRole("button", { name: label }),
     {
       button: 0,
       ctrlKey: false,
       pointerType: "mouse"
     }
   );
-  const option = await screen.findByRole("option", { name: "Review agent" });
-  expect(screen.queryByRole("option", { name: "Source agent" })).toBeNull();
+  const option = await screen.findByRole("menuitem", { name: "Review agent" });
+  expect(screen.queryByRole("menuitem", { name: "Source agent" })).toBeNull();
   expect(onHandoff).not.toHaveBeenCalled();
   fireEvent.click(option);
   expect(onHandoff).toHaveBeenCalledExactlyOnceWith(destination, {

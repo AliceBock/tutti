@@ -51,6 +51,7 @@ export function agentActivityComposerOptionsFromTuttidResult(
       recordValue(runtimeContext.appServerStartup).models === "loading",
     skills: skillsFromResult,
     commands: commandOptionsFromValue(result.commands),
+    commandSessionId: normalizeText(runtimeContext.commandSessionId),
     capabilityCatalog,
     behavior: composerBehaviorFromValue(result.behavior),
     slashCommandPolicy: slashCommandPolicyFromValue(result.slashCommandPolicy),

@@ -1070,3 +1070,12 @@ emitted before this method can be called`, especially after HMR, navigation,
   changed modules with
   `golangci-lint run --config services/tuttid/.golangci.yml ./...` when a
   repository-wide run is blocked by an unrelated module.
+
+### Browser fill appears in the chat composer
+
+The Browser Node guest owns the snapshot UID. Verify the value in the webpage
+field and check whether the chat draft changed at the same time. A browser
+build using focused keyboard insertion can report success while changing the
+wrong draft. Current builds write to the resolved guest element and only report
+success after reading the value back from that element. Retake the snapshot
+after navigation, and use a text-editable target.

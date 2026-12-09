@@ -24,6 +24,15 @@ func (s *Service) mergeRuntimeComposerContextForComposerOptions(
 	// that result into a different cache key and make it unreachable.
 	scope := newComposerLiveModelScopeForInput(input, requestSettings)
 	runtimeContext := s.composerRuntimeContextFromSession(scope)
+	sessionCommands, commandsKnown := s.extensionComposerSessionCommands(input)
+	if commandsKnown {
+		// Saved commands belong to this exact session. They can still describe
+		// a supported action after a local extension profile has been updated.
+		if len(runtimeContext) == 0 {
+			runtimeContext = map[string]any{}
+		}
+		runtimeContext["availableCommands"] = sessionCommands
+	}
 	if len(runtimeContext) == 0 {
 		return options, nil
 	}
@@ -34,6 +43,18 @@ func (s *Service) mergeRuntimeComposerContextForComposerOptions(
 		options.RuntimeContext["capabilities"] = capabilities
 	}
 	runtimeCommands := composerCommandsFromRuntimeContext(runtimeContext)
+	if commandsKnown {
+		options.RuntimeContext["commandSessionId"] = strings.TrimSpace(input.AgentSessionID)
+		if extensionProfileDeclaresCapability(extensionProfile, providerregistry.CapabilityCompact) {
+			for _, command := range runtimeCommands {
+				if strings.EqualFold(stringFromAny(command["name"]), providerregistry.CapabilityCompact) {
+					capabilities := stringSliceFromAny(options.RuntimeContext["capabilities"])
+					options.RuntimeContext["capabilities"] = append(capabilities, providerregistry.CapabilityCompact)
+					break
+				}
+			}
+		}
+	}
 	if runtimeSkills := extensionRuntimeCommandSkillOptions(
 		runtimeCommands,
 		options.SlashCommandPolicy,
@@ -96,6 +117,33 @@ func (s *Service) mergeRuntimeComposerContextForComposerOptions(
 		}
 	}
 	return options, nil
+}
+
+func (s *Service) extensionComposerSessionCommands(input ComposerOptionsInput) ([]map[string]any, bool) {
+	workspaceID := strings.TrimSpace(input.WorkspaceID)
+	sessionID := strings.TrimSpace(input.AgentSessionID)
+	if providerTargetRefKind(input.providerTargetRef) != "agent_extension" || workspaceID == "" || sessionID == "" {
+		return nil, false
+	}
+	if session, ok := s.controller().Session(workspaceID, sessionID); ok &&
+		session.AgentTargetID == input.AgentTargetID && agentprovider.NormalizeOpen(session.Provider) == input.Provider {
+		if _, present := session.RuntimeContext["availableCommands"]; present {
+			return composerCommandsFromRuntimeContext(session.RuntimeContext), true
+		}
+		if _, present := session.RuntimeContext["commands"]; present {
+			return composerCommandsFromRuntimeContext(session.RuntimeContext), true
+		}
+	}
+	if s.SessionReader == nil {
+		return nil, false
+	}
+	session, ok := s.SessionReader.GetSession(workspaceID, sessionID)
+	if !ok || session.AgentTargetID != input.AgentTargetID ||
+		agentprovider.NormalizeOpen(session.Provider) != input.Provider {
+		return nil, false
+	}
+	commands := composerCommandsFromRuntimeContext(session.InternalRuntimeContext)
+	return commands, len(commands) > 0
 }
 
 func (s *Service) composerRuntimeContextFromSession(

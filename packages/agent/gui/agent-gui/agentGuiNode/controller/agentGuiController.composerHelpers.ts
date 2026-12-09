@@ -253,10 +253,11 @@ export function providerSkillsFromComposerOptions(
         }
         return (
           capability.kind === "skill" &&
-          capability.invocation === "promptItem" &&
+          (capability.invocation === "textTrigger" ||
+            (capability.invocation === "promptItem" &&
+              Boolean(capability.path))) &&
           capability.status === "available" &&
-          Boolean(capability.trigger) &&
-          Boolean(capability.path)
+          Boolean(capability.trigger)
         );
       })
       .map((capability): AgentGUIProviderSkillOption => {

@@ -10,6 +10,50 @@ import (
 	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
+func TestComposerOptionsRecoversCompactCommandForExactExistingExtensionSession(t *testing.T) {
+	service := newIsolatedAgentService(newFakeRuntime())
+	service.SessionReader = fakeSessionReader{sessions: map[string]PersistedSession{
+		"workspace-1:selected": {
+			ID: "selected", Provider: "acp:example", AgentTargetID: "extension:example",
+			InternalRuntimeContext: map[string]any{
+				"agentExtensionInstallationId": "example@old",
+				"commands":                     []string{"compact", "review"},
+			},
+		},
+		"workspace-1:other": {
+			ID: "other", Provider: "acp:other", AgentTargetID: "extension:other",
+			InternalRuntimeContext: map[string]any{"commands": []string{"compact"}},
+		},
+	}}
+	input := ComposerOptionsInput{
+		WorkspaceID: "workspace-1", AgentSessionID: "selected",
+		Provider: "acp:example", AgentTargetID: "extension:example",
+		providerTargetRef: map[string]any{"kind": "agent_extension", "extensionInstallationId": "example@new"},
+	}
+	profile := ExtensionComposerProfile{Capabilities: []string{providerregistry.CapabilityCompact}}
+	project := func(input ComposerOptionsInput, profile ExtensionComposerProfile) ComposerOptions {
+		t.Helper()
+		options, err := service.mergeRuntimeComposerContextForComposerOptions(input, ComposerSettings{}, "", profile, "", ComposerOptions{RuntimeContext: map[string]any{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return applyExtensionComposerCapabilities(options, profile, false, false)
+	}
+	options := project(input, profile)
+	if options.RuntimeContext["commandSessionId"] != "selected" ||
+		len(options.Commands) != 2 || options.Commands[0].Name != "compact" ||
+		!slices.Contains(options.Capabilities, providerregistry.CapabilityCompact) {
+		t.Fatalf("expected the selected session's compact command and capability, got %+v", options)
+	}
+	if slices.Contains(project(input, ExtensionComposerProfile{}).Capabilities, providerregistry.CapabilityCompact) {
+		t.Fatal("projected compact without the extension declaration")
+	}
+	input.AgentSessionID = "other"
+	if options := project(input, profile); len(options.Commands) != 0 || len(options.Capabilities) != 0 {
+		t.Fatalf("reused another target's command catalog: %+v", options)
+	}
+}
+
 func TestComposerRuntimeContextProjectsExactPersistedCapabilities(t *testing.T) {
 	project := t.TempDir()
 	settings := ComposerSettings{ReasoningEffort: "high"}

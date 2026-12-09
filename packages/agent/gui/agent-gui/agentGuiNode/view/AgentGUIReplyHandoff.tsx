@@ -132,7 +132,11 @@ export function AgentGUIReplyHandoff({
   );
   return (
     <AgentReplyActionContext.Provider
-      value={onHandoff && menuTargets.length > 0 ? renderReplyHandoff : null}
+      value={
+        onHandoff && (chooseDestination || menuTargets.length > 0)
+          ? renderReplyHandoff
+          : null
+      }
     >
       {children}
     </AgentReplyActionContext.Provider>

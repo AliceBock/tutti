@@ -35,6 +35,12 @@ import {
   slashCommandLabelForDisplay
 } from "./slashCommandDisplay";
 import type { AgentSlashPaletteEntry } from "../AgentSlashCommandPalette";
+import {
+  dedupePaletteSkills,
+  nativeSlashCommandNames,
+  normalizedTrigger,
+  orderSlashPaletteEntries
+} from "../model/agentSlashPaletteEntries";
 
 interface UseComposerPaletteCatalogInput {
   provider: string;
@@ -178,6 +184,12 @@ export function useComposerPaletteCatalog({
     labels.computerUseCapabilityLabel
   ]);
   const slashPaletteEntries = useMemo<AgentSlashPaletteEntry[]>(() => {
+    const nativeNames = nativeSlashCommandNames(slashCommandPolicy);
+    const skillNames = new Set(
+      presentationSkills.map((skill) =>
+        normalizedTrigger(skillTriggerForPrefix(skill, skillQueryMatch?.prefix))
+      )
+    );
     const commandEntries: AgentSlashPaletteEntry[] =
       filteredCommands.flatMap<AgentSlashPaletteEntry>((command) => {
         if (isSlashCommandCapability(command)) {
@@ -242,6 +254,8 @@ export function useComposerPaletteCatalog({
           };
           return [capabilityEntry];
         }
+        const name = normalizedTrigger(command.name);
+        if (skillNames.has(name) && !nativeNames.has(name)) return [];
         const commandDescription = slashCommandDescriptionForDisplay(
           command,
           labels
@@ -256,34 +270,33 @@ export function useComposerPaletteCatalog({
         };
         return [commandEntry];
       });
-    const skillEntries: AgentSlashPaletteEntry[] = filteredSkills.map(
-      (skill) => {
-        const trigger = skillTriggerForPrefix(skill, skillQueryMatch?.prefix);
-        return {
-          type: "skill",
-          key: `skill:${trigger}`,
-          label: labelForProviderSkill(skill, skillQueryMatch?.prefix),
-          ...(skillDescriptionForDisplay(skill.description)
-            ? { description: skillDescriptionForDisplay(skill.description) }
-            : {}),
-          skill
-        };
-      }
+    const commandTriggers = new Set(
+      commandEntries.map((entry) =>
+        normalizedTrigger(
+          entry.type === "capability" ? entry.capability.name : entry.label
+        )
+      )
     );
-    const connectorEntries = skillEntries.filter(
-      (entry) =>
-        entry.type === "skill" &&
-        (entry.skill.sourceKind === "connector" ||
-          entry.skill.kind === "connector")
+    const skillEntries: AgentSlashPaletteEntry[] = dedupePaletteSkills(
+      filteredSkills,
+      skillQueryMatch?.prefix,
+      commandTriggers
+    ).map((skill) => {
+      const trigger = skillTriggerForPrefix(skill, skillQueryMatch?.prefix);
+      return {
+        type: "skill",
+        key: `skill:${trigger}`,
+        label: labelForProviderSkill(skill, skillQueryMatch?.prefix),
+        ...(skillDescriptionForDisplay(skill.description)
+          ? { description: skillDescriptionForDisplay(skill.description) }
+          : {}),
+        skill
+      };
+    });
+    return orderSlashPaletteEntries(
+      [...commandEntries, ...skillEntries],
+      slashQuery ?? skillQueryMatch?.query ?? ""
     );
-    const nonConnectorSkillEntries = skillEntries.filter(
-      (entry) => !connectorEntries.includes(entry)
-    );
-    return [
-      ...commandEntries,
-      ...connectorEntries,
-      ...nonConnectorSkillEntries
-    ];
   }, [
     capabilityMenuState?.browserUse?.connectionMode,
     capabilityMenuState?.computerUse?.authorization,
@@ -292,6 +305,7 @@ export function useComposerPaletteCatalog({
     capabilityControlsReadOnly,
     filteredCommands,
     filteredSkills,
+    presentationSkills,
     labels.browserUseCapabilityDescription,
     labels.browserUseCapabilityDescriptionAutoConnect,
     labels.browserUseCapabilityDescriptionIsolated,
@@ -326,7 +340,10 @@ export function useComposerPaletteCatalog({
     labels.slashCommandStatusDescription,
     labels.slashCommandUsageDescription,
     uiLanguage,
-    skillQueryMatch?.prefix
+    skillQueryMatch?.prefix,
+    skillQueryMatch?.query,
+    slashCommandPolicy,
+    slashQuery
   ]);
   return {
     availableCapabilities,

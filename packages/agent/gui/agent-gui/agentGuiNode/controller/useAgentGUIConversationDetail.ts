@@ -155,14 +155,23 @@ export function useAgentGUIConversationDetail(
     input.sessionEngine,
     (state) => selectEngineAvailableCommands(state, input.activeConversationId)
   );
-  const availableCommands = useMemo(
-    () =>
-      (engineAvailableCommands.length > 0
+  const availableCommands = useMemo(() => {
+    const options = input.providerComposerOptions;
+    const optionsMatchSession =
+      !options?.commandSessionId ||
+      options.commandSessionId === input.activeConversationId;
+    const commands =
+      engineAvailableCommands.length > 0
         ? engineAvailableCommands
-        : (input.providerComposerOptions?.commands ?? [])
-      ).map((command) => ({ ...command })),
-    [engineAvailableCommands, input.providerComposerOptions?.commands]
-  );
+        : optionsMatchSession
+          ? (options?.commands ?? [])
+          : [];
+    return commands.map((command) => ({ ...command }));
+  }, [
+    engineAvailableCommands,
+    input.activeConversationId,
+    input.providerComposerOptions
+  ]);
   const availableSkills = useStableProviderSkillOptions(
     useMemo(
       () => providerSkillsFromComposerOptions(input.providerComposerOptions),

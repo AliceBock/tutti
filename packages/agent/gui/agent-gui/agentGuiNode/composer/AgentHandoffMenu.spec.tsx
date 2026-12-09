@@ -3,6 +3,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentGUIAgentTarget } from "../../../types";
 import { AgentHandoffMenu } from "./AgentHandoffMenu";
+import {
+  AgentHandoffDestinationLoader,
+  withAgentHandoffSource
+} from "./agentHandoffDestinations";
 
 beforeAll(() => {
   Object.defineProperties(HTMLElement.prototype, {
@@ -18,10 +22,10 @@ describe("AgentHandoffMenu", () => {
       <AgentHandoffMenu labels={labels} targets={targets} onSelect={vi.fn()} />
     );
 
-    const trigger = screen.getByRole("combobox", { name: "Handoff" });
+    const trigger = screen.getByRole("button", { name: "Handoff" });
     expect(trigger).not.toHaveAttribute("title");
 
-    fireEvent.pointerMove(trigger.parentElement!, {
+    fireEvent.pointerMove(trigger, {
       pointerType: "mouse"
     });
 
@@ -39,8 +43,8 @@ describe("AgentHandoffMenu", () => {
       />
     );
 
-    const trigger = screen.getByRole("combobox", { name: "Handoff" });
-    fireEvent.pointerMove(trigger.parentElement!, { pointerType: "mouse" });
+    const trigger = screen.getByRole("button", { name: "Handoff" });
+    fireEvent.pointerMove(trigger, { pointerType: "mouse" });
 
     await new Promise((resolve) => setTimeout(resolve, 160));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
@@ -58,13 +62,13 @@ describe("AgentHandoffMenu", () => {
       />
     );
 
-    fireEvent.pointerDown(screen.getByRole("combobox", { name: "Handoff" }), {
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Handoff" }), {
       button: 0,
       ctrlKey: false,
       pointerType: "mouse"
     });
 
-    const options = await screen.findAllByRole("option");
+    const options = await screen.findAllByRole("menuitem");
     expect(options).toHaveLength(3);
     const selfTarget = options[0]!;
     const sharedTarget = options[1]!;
@@ -89,6 +93,69 @@ describe("AgentHandoffMenu", () => {
     expect(onSelect).toHaveBeenCalledWith(targets[1]);
   });
 
+  it("lists existing sessions at the root and creates from a submenu", async () => {
+    const onSelect = vi.fn();
+    const load = vi.fn(async () => [
+      {
+        agentSessionId: "session-1",
+        agentTargetId: "target-self",
+        title: "Study",
+        ordinal: 1
+      },
+      {
+        agentSessionId: "session-2",
+        agentTargetId: "target-self",
+        title: "Study",
+        ordinal: 2
+      }
+    ]);
+    render(
+      <AgentHandoffDestinationLoader.Provider value={load}>
+        {withAgentHandoffSource(
+          "source",
+          <AgentHandoffMenu
+            labels={labels}
+            targets={targets}
+            onSelect={onSelect}
+          />
+        )}
+      </AgentHandoffDestinationLoader.Provider>
+    );
+    const trigger = screen.getByRole("button", { name: "Handoff" });
+    const open = () => fireEvent.keyDown(trigger, { key: "Enter" });
+    open();
+    const existing = await screen.findByRole("menuitem", {
+      name: /Research Codex · Study \(2\)/
+    });
+    expect(
+      screen.queryByRole("menuitem", { name: "Claude Code" })
+    ).not.toBeInTheDocument();
+    fireEvent.click(existing);
+    expect(onSelect).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        agentTargetId: "target-self",
+        destinationSessionId: "session-2"
+      })
+    );
+    open();
+    const plus = await screen.findByTestId("agent-gui-handoff-create-trigger");
+    fireEvent.click(plus);
+    const create = await screen.findByText("Claude Code");
+    expect(plus).toHaveAttribute("aria-expanded", "true");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    fireEvent.click(create);
+    expect(onSelect).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        agentTargetId: "target-shared",
+        createNewHandoffSession: true
+      })
+    );
+    expect(onSelect.mock.calls[1]?.[0]).not.toHaveProperty(
+      "destinationSessionId"
+    );
+  });
   it("hides ownership labels by default", async () => {
     render(
       <AgentHandoffMenu
@@ -98,13 +165,13 @@ describe("AgentHandoffMenu", () => {
       />
     );
 
-    fireEvent.pointerDown(screen.getByRole("combobox", { name: "Handoff" }), {
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Handoff" }), {
       button: 0,
       ctrlKey: false,
       pointerType: "mouse"
     });
 
-    const options = await screen.findAllByRole("option");
+    const options = await screen.findAllByRole("menuitem");
     expect(options).toHaveLength(2);
     expect(screen.queryByText("My Agent")).not.toBeInTheDocument();
     expect(within(options[0]!).getByText("From My Mac mini")).toBeVisible();
@@ -124,7 +191,7 @@ describe("AgentHandoffMenu", () => {
       </div>
     );
 
-    const trigger = screen.getByRole("combobox", { name: "Handoff" });
+    const trigger = screen.getByRole("button", { name: "Handoff" });
     expect(trigger).not.toHaveTextContent("Handoff");
     expect(
       container.querySelector(".agent-gui-node__composer-handoff-icon")

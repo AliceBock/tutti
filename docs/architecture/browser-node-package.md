@@ -245,6 +245,12 @@ The host owns:
 
 ## Browser automation projection
 
+`browser fill` resolves a snapshot UID in its registered Browser Node guest and
+writes to the resolved text field in that document. It dispatches field events
+and reads the same field back before reporting success. A stale or detached
+field, a non-editable target, or a value rejected by page handlers fails the
+operation. Filling does not transfer focus or use global keyboard input.
+
 BrowserNode is the desktop browser authority. A host opts individual tabs into
 automation by attaching metadata with the workspace, surface role (`user` or
 `agent`), optional Agent session, selected state, and focus state. Website App

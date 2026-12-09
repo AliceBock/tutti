@@ -454,7 +454,7 @@ export const zhCNAgentGui = {
   handoffReply: "转接此回复",
   handoffConversationTooltip: "交接给其他 Agent",
   handoffConversationMenu: "选择要交接的 Agent",
-  handoffNewSession: "新建 {{agent}} 会话",
+  handoffCreateConversation: "新建会话",
   handoffUnnamedSession: "未命名会话",
   handoffDestinationsLoading: "正在加载会话…",
   handoffDestinationsFailed: "无法加载会话，请重新打开菜单",

@@ -1,7 +1,102 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import vm from "node:vm";
 import { BrowserNodeAutomationDriver } from "./automationDebugger.ts";
 import type { BrowserGuestDebugger, BrowserGuestWebContents } from "./types.ts";
+
+test("fill writes only to the snapshot field and rejects erased or stale values", async () => {
+  class TextInput extends EventTarget {
+    type = "text";
+    isConnected = true;
+    readOnly = false;
+    disabled = false;
+    #value = "previous";
+    get value() {
+      return this.#value;
+    }
+    set value(value: string) {
+      this.#value = value;
+    }
+    closest() {
+      return null;
+    }
+    matches() {
+      return this.disabled;
+    }
+    focus() {}
+  }
+  const field = new TextInput();
+  let draft = "keep the chat draft";
+  let eraseValue = false;
+  let formValue = field.value;
+  field.addEventListener("input", () => {
+    if (eraseValue) field.value = "";
+    formValue = field.value;
+  });
+  const context = vm.createContext({
+    HTMLInputElement: TextInput,
+    Event,
+    InputEvent: Event,
+    field,
+    setTimeout
+  });
+  const debuggerClient: BrowserGuestDebugger = {
+    attach() {},
+    detach() {},
+    isAttached: () => true,
+    async sendCommand(method, params) {
+      switch (method) {
+        case "Accessibility.enable":
+        case "Runtime.releaseObject":
+          return {};
+        case "Accessibility.getFullAXTree":
+          return {
+            nodes: [
+              { nodeId: "1", role: { value: "textbox" }, backendDOMNodeId: 7 }
+            ]
+          };
+        case "DOM.resolveNode":
+          assert.equal(params?.backendNodeId, 7);
+          return { object: { objectId: "field" } };
+        case "Runtime.callFunctionOn": {
+          assert.equal(params?.objectId, "field");
+          const args = (params?.arguments ?? []) as Array<{ value: unknown }>;
+          context.args = args.map((argument) => argument.value);
+          const value = await vm.runInContext(
+            `(${String(params?.functionDeclaration)}).apply(field, args)`,
+            context
+          );
+          return { result: { value } };
+        }
+        case "Input.insertText":
+          draft += String(params?.text ?? "");
+          return {};
+        default:
+          throw new Error(`Unexpected CDP command ${method}`);
+      }
+    }
+  };
+  const contents = {
+    debugger: debuggerClient,
+    isDestroyed: () => false,
+    on() {},
+    off() {}
+  } as unknown as BrowserGuestWebContents;
+  const driver = new BrowserNodeAutomationDriver(contents);
+  const uid = (await driver.snapshot()).text.match(/uid=([\d_]+)/)?.[1];
+  assert.ok(uid);
+  assert.equal((await driver.fill(uid, "待校验")).text, `Filled ${uid}`);
+  assert.equal(field.value, "待校验");
+  assert.equal(formValue, "待校验");
+  assert.equal(draft, "keep the chat draft");
+
+  eraseValue = true;
+  await assert.rejects(driver.fill(uid, "reverted"), /did not retain/);
+  assert.equal(draft, "keep the chat draft");
+  driver.invalidate();
+  await assert.rejects(driver.fill(uid, "stale"), /snapshot|unknown|stale/i);
+  driver.dispose();
+});
 
 test("automation request guard intercepts redirects and subresources", async () => {
   const commands: Array<{ method: string; params?: Record<string, unknown> }> =

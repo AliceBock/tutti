@@ -50,6 +50,28 @@ func TestProviderBrowserCommandsAdvertiseJSONOutput(t *testing.T) {
 	}
 }
 
+func TestBrowserFillPreservesTheExplicitFieldValue(t *testing.T) {
+	for _, value := range []string{"", "  中文\n下一行  "} {
+		browser := &fakeBrowserService{}
+		command := NewProvider(nil, browser).newFillCommand()
+		_, err := command.Handler(t.Context(), cliservice.InvokeRequest{
+			Input:   map[string]any{"uid": "1_1", "value": value},
+			Context: cliservice.InvokeContext{WorkspaceID: "workspace-1"},
+		})
+		if err != nil || browser.tool != "fill" || browser.args["value"] != value {
+			t.Fatalf("fill lost the explicit value %q: args=%#v, err=%v", value, browser.args, err)
+		}
+	}
+	browser := &fakeBrowserService{}
+	_, err := NewProvider(nil, browser).newFillCommand().Handler(t.Context(), cliservice.InvokeRequest{
+		Input:   map[string]any{"uid": "1_1"},
+		Context: cliservice.InvokeContext{WorkspaceID: "workspace-1"},
+	})
+	if err == nil || browser.tool != "" {
+		t.Fatalf("fill without a value reached the browser: tool=%q, err=%v", browser.tool, err)
+	}
+}
+
 func TestProviderOpenCreatesAgentBrowserPage(t *testing.T) {
 	browser := &fakeBrowserService{}
 	commands := NewProvider(nil, browser, fakeAgentTurnReader{turnID: "turn-1"}).Commands()

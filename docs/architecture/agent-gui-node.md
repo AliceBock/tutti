@@ -1598,6 +1598,10 @@ Handoff cards group visible members in the same Rail section by the
 daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
 Desktop reads the live Handoff destinations when either handoff menu opens.
+The root menu lists existing group members. The Add submenu lists launchable
+Agent Targets, including the source Agent Target when it can launch a distinct
+session. Both whole-conversation Handoff and single-reply transfer use this
+shared menu.
 An existing destination is resolved by its session ID and verified against
 the source group. A new destination receives a distinct reservation and a
 stable number for its Agent Target. The upgrade backfills stable numbers for
@@ -1608,6 +1612,14 @@ A title inherited when creating a Handoff destination is protected from
 provider title events like a manual rename. Detail responses use an
 established canonical title even when their other fields come from newer live
 runtime state.
+
+The slash menu lists available capabilities, commands, and discovered skills
+by category. A known skill surfaced in an Agent's command list is shown with
+its skill invocation unless it is an explicitly identified native command.
+The composer can recover a command catalog from the selected extension
+session's stored runtime evidence after a local package update. It binds
+that catalog to the selected session ID and exposes compaction when the
+active extension declares it and the session advertised the command.
 Each Handoff card marks its latest user or assistant message's session with a
 green dot before the title. It compares durable message occurrence timestamps
 from the session projection and accepted live chat messages. Selection, drafts,

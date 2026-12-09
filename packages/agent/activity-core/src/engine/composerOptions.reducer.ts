@@ -265,7 +265,13 @@ function mergeSectionOptions(
       ...incoming,
       skills: existing.skills,
       capabilityCatalog: existing.capabilityCatalog,
-      commands: existing.commands,
+      commands:
+        incoming.commands?.length || incoming.commandSessionId
+          ? incoming.commands
+          : existing.commandSessionId
+            ? undefined
+            : existing.commands,
+      commandSessionId: incoming.commandSessionId,
       loadedAtUnixMs: incoming.loadedAtUnixMs
     });
   }
@@ -283,6 +289,7 @@ function mergeSectionOptions(
     ...existing,
     capabilities: incoming.capabilities ?? existing.capabilities,
     commands: incoming.commands,
+    commandSessionId: incoming.commandSessionId,
     skills: incoming.skills,
     capabilityCatalog: mergeNonConnectorCatalog(
       existing.capabilityCatalog,

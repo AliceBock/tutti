@@ -142,6 +142,8 @@ export interface AgentActivityComposerOptions {
   skills: AgentActivityComposerSkillOption[];
   /** Commands advertised by the live provider session and reusable after event replay gaps. */
   commands?: readonly AgentActivityComposerCommandOption[];
+  /** Session identity when commands were projected for an existing session. */
+  commandSessionId?: string | null;
   capabilityCatalog?: AgentActivityComposerCapabilityOption[];
   behavior: AgentActivityComposerBehavior;
   slashCommandPolicy?: AgentActivitySlashCommandPolicy | null;

@@ -23,7 +23,7 @@ type uidInput struct {
 
 type fillInput struct {
 	UID   string `cli:"uid" validate:"required"`
-	Value string `cli:"value" validate:"required"`
+	Value string `cli:"value" advertise-required:"true"`
 }
 
 type evalInput struct {
@@ -150,7 +150,13 @@ func (p Provider) newFillCommand() cliservice.Command {
 		Inputs:      framework.FromStruct[fillInput](),
 		Output:      browserTextOutputSpec(framework.ViewSummary),
 		Run: func(ctx context.Context, invoke framework.InvokeContext, input fillInput) (any, error) {
-			return p.call(ctx, invoke, "fill", map[string]any{"uid": input.UID, "value": input.Value})
+			// Unlike a flag name or an identifier, a form value keeps its
+			// original whitespace. An explicit empty string clears the field.
+			value, ok := invoke.Request.Input["value"].(string)
+			if !ok {
+				return nil, fmt.Errorf("value is required")
+			}
+			return p.call(ctx, invoke, "fill", map[string]any{"uid": input.UID, "value": value})
 		},
 	})
 }

@@ -1,5 +1,23 @@
 {
   "schemaVersion": "tutti.agent.composer.v1",
+  "skills": {
+    "triggerPrefix": "/",
+    "invocation": "textTrigger",
+    "roots": [
+      {
+        "scope": "workspace",
+        "path": ".agents/skills"
+      },
+      {
+        "scope": "user",
+        "path": ".agents/skills"
+      },
+      {
+        "scope": "user",
+        "path": ".gemini/antigravity-cli/builtin/skills"
+      }
+    ]
+  },
   "configOptions": {
     "model": {
       "acpOptionId": "model"

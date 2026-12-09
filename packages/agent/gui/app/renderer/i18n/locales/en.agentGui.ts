@@ -420,7 +420,7 @@ export const enAgentGui = {
   handoffReply: "Hand off this reply",
   handoffConversationTooltip: "Hand off to another agent",
   handoffConversationMenu: "Choose an agent for handoff",
-  handoffNewSession: "New {{agent}} conversation",
+  handoffCreateConversation: "New conversation",
   handoffUnnamedSession: "Untitled conversation",
   handoffDestinationsLoading: "Loading conversations…",
   handoffDestinationsFailed:

@@ -162,11 +162,15 @@ export function useAgentGUIComposerCapabilities(
 
   return {
     compactSupported:
-      sessionCapabilities?.compact ??
-      resolveAgentActivityCapability("compact", {
-        composerOptions: providerComposerOptions,
-        sessionCapabilities
-      }),
+      input.activeConversationId &&
+      providerComposerOptions?.commandSessionId ===
+        input.activeConversationId &&
+      providerComposerOptions.capabilities?.compact === true
+        ? true
+        : resolveAgentActivityCapability("compact", {
+            composerOptions: providerComposerOptions,
+            sessionCapabilities
+          }),
     composerSupport,
     composerOptionsLoadStatus,
     composerOptionsLoading,

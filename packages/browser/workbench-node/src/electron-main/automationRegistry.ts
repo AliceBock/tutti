@@ -304,11 +304,13 @@ export function createBrowserNodeAutomationRegistry(
             };
           case "evaluate_script":
             return target.driver.evaluate(requireString(args, "function"));
-          case "fill":
-            return target.driver.fill(
-              requireString(args, "uid"),
-              requireString(args, "value")
-            );
+          case "fill": {
+            const value = args.value;
+            if (typeof value !== "string") {
+              throw new Error("value is required");
+            }
+            return target.driver.fill(requireString(args, "uid"), value);
+          }
           case "navigate_page":
             return navigateTarget(target, requireString(args, "url"));
           case "select_page":

@@ -25,7 +25,8 @@
   },
   "profiles": {
     "discovery": "profiles/discovery.json",
-    "composer": "profiles/composer.json"
+    "composer": "profiles/composer.json",
+    "capabilities": "profiles/capabilities.json"
   },
   "localizationInfo": {
     "defaultLocale": "en",

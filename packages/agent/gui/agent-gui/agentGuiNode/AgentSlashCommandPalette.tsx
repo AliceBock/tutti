@@ -17,6 +17,7 @@ import { cn } from "../../app/renderer/lib/utils";
 import type { AgentGUIProviderSkillOption } from "./model/agentGuiNodeTypes";
 import type { AgentSlashCommandCapability } from "./model/agentSlashCommandProviderPolicy";
 import { projectConnectorPaletteItem } from "./integrations/connector/model/connectorPresentation";
+import { slashPaletteEntryGroup } from "./model/agentSlashPaletteEntries";
 
 export type AgentSlashPaletteEntry =
   | {
@@ -131,14 +132,14 @@ export function AgentSlashCommandPalette({
   // capabilities always keep their category label for discoverability. They are
   // plain separators outside the option list, so keyboard navigation indices
   // are untouched.
-  const entryTypes = new Set(entries.map((entry) => entryGroupType(entry)));
+  const entryTypes = new Set(entries.map(slashPaletteEntryGroup));
   if (capabilitiesLoading) {
     entryTypes.add("capability");
   }
   const showGroupHeaders = entryTypes.size > 1 || entryTypes.has("capability");
   const firstEntryIndexByType = new Map<AgentSlashPaletteEntryGroup, number>();
   entries.forEach((entry, index) => {
-    const groupType = entryGroupType(entry);
+    const groupType = slashPaletteEntryGroup(entry);
     if (!firstEntryIndexByType.has(groupType)) {
       firstEntryIndexByType.set(groupType, index);
     }
@@ -189,7 +190,7 @@ export function AgentSlashCommandPalette({
         const isDisabled =
           (entry.type === "capability" && entry.disabled === true) ||
           connectorItem?.status === "unsupported";
-        const groupType = entryGroupType(entry);
+        const groupType = slashPaletteEntryGroup(entry);
         const entryIcon = connectorItem ? null : slashPaletteEntryIcon(entry);
         const groupHeader =
           showGroupHeaders && firstEntryIndexByType.get(groupType) === index ? (
@@ -353,27 +354,6 @@ function capabilityLoadingIndex(
   }
   const firstSkillIndex = entries.findIndex((entry) => entry.type === "skill");
   return firstSkillIndex >= 0 ? firstSkillIndex : entries.length;
-}
-
-function entryGroupType(
-  entry: AgentSlashPaletteEntry
-): AgentSlashPaletteEntryGroup {
-  if (entry.type !== "skill") {
-    return entry.type;
-  }
-  if (
-    entry.skill.sourceKind === "connector" ||
-    entry.skill.kind === "connector"
-  ) {
-    return "connector";
-  }
-  if (entry.skill.kind === "skill") {
-    return "skill";
-  }
-  if (entry.skill.sourceKind === "plugin") {
-    return "plugin";
-  }
-  return "skill";
 }
 
 function labelForEntryGroupType(
