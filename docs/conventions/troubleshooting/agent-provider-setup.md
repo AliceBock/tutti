@@ -4,6 +4,26 @@
 
 Provider discovery, installation, authentication, models, configuration, and runtime reachability.
 
+### DSH or Antigravity starts in Tutti but conversation rewind is unavailable
+
+- DSH: check which executable Tutti selected. Rewind requires the OpenMA
+  adapter's exact message-fork capability, which the older `dsh --profile acp`
+  adapter may lack. If `dsh-acp --version` succeeds but ACP initialization
+  times out during the first startup, run `dsh-acp --prefetch-runtime` and wait
+  for it to finish before opening a conversation. A terminated cold start can
+  leave a cache lock. If prefetch waits on a lock, check the PID recorded inside
+  it before moving the stale lock aside. Never move the lock of a live process.
+  See [runtime overrides](../runtime-overrides.md) for using a compatible
+  existing Harness installation.
+- Antigravity: if rewind fails with `native rewind could not open the
+  conversation`, run `agy` interactively once. Complete its terminal setup,
+  including the theme and data-use choices, and exit after the composer opens.
+  ACP can start a conversation before the interactive CLI setup is complete.
+- Verify in a new Tutti session with two completed text exchanges. Choose
+  **Rewind** under the second user message. Check that the branch contains the
+  first exchange and the original session still has both. Turns without
+  recorded provider boundaries remain ineligible.
+
 ### Tutti Agent browser login succeeds but the desktop remains on the login screen
 
 - Symptom:

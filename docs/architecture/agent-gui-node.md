@@ -947,8 +947,11 @@ For the supported local Qoder and Antigravity CLIs, Tutti records a digest
 of the provider's prompt and reply at each completed text turn. Qoder uses
 the verified provider message ID to create a native fork at that boundary.
 Antigravity creates an ACP child, checks the frozen prefix in the child,
-then runs the CLI's conversation-only rewind in that child. Both paths
-verify the persisted prefix with ACP before Host publishes the branch.
+then opens the CLI's conversation-only rewind picker in that child. The
+terminal adapter waits for the first Escape to produce the rewind hint because
+startup notices can consume the key. Both paths verify the persisted prefix
+with ACP before Host publishes the branch. During terminal shutdown the adapter
+drains any remaining output so Windows ConPTY can close before ACP replay.
 Workspace files stay shared. These paths require a local native launcher
 that can start its terminal session without first-run setup. Earlier turns
 without recorded bindings remain ineligible.

@@ -97,29 +97,13 @@ func runRewindConsole(ctx context.Context, spec agentruntime.ProcessSpec, args [
 	}()
 	go func() { _ = process.Wait() }()
 	output := make(chan string, 8)
-	go func() {
-		defer close(output)
-		buf := make([]byte, 4096)
-		for {
-			n, err := process.Read(buf)
-			if n != 0 {
-				select {
-				case output <- string(buf[:n]):
-				case <-done:
-					return
-				}
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	wait := func(markers ...string) error {
+	go streamRewindOutput(process, output, done)
+	wait := func(ctx context.Context, markers ...string) error {
 		var raw string
 		for {
 			select {
 			case <-ctx.Done():
-				return errors.New("native rewind screen did not become ready")
+				return ctx.Err()
 			case next, ok := <-output:
 				if !ok {
 					return errors.New("native rewind console exited")
@@ -154,17 +138,11 @@ func runRewindConsole(ctx context.Context, spec agentruntime.ProcessSpec, args [
 			return ctx.Err()
 		}
 	}
-	if err := wait(ready); err != nil {
+	if err := wait(ctx, ready); err != nil {
 		return errors.Join(errors.New("native rewind could not open the conversation"), err)
 	}
 	if spec.Provider == "acp:antigravity" {
-		if err := send("\x1b"); err != nil {
-			return err
-		}
-		if err := send("\x1b"); err != nil {
-			return err
-		}
-		if err := wait("Rewind Conversation (chat only)", "Workspace and artifact files are left untouched.", "(current)"); err != nil {
+		if err := openAntigravityRewindPicker(ctx, send, wait); err != nil {
 			return errors.Join(errors.New("native rewind could not open the chat-only picker"), err)
 		}
 		for range distance {
@@ -182,4 +160,45 @@ func runRewindConsole(ctx context.Context, spec agentruntime.ProcessSpec, args [
 		return err
 	}
 	return send("\x03")
+}
+
+func streamRewindOutput(process io.Reader, output chan<- string, done <-chan struct{}) {
+	defer close(output)
+	buf := make([]byte, 4096)
+	for {
+		n, err := process.Read(buf)
+		if n != 0 {
+			select {
+			case output <- string(buf[:n]):
+			case <-done:
+				// ConPTY can block closing the process while its output is unread.
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func openAntigravityRewindPicker(ctx context.Context, send func(string) error, wait func(context.Context, ...string) error) error {
+	// Startup notices can consume Escape. Wait for the prompt's first-Escape
+	// hint before sending the second, which opens the conversation-only picker.
+	for {
+		if err := send("\x1b"); err != nil {
+			return err
+		}
+		attempt, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+		err := wait(attempt, "press esc again to rewind")
+		cancel()
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+	}
+	if err := send("\x1b"); err != nil {
+		return err
+	}
+	return wait(ctx, "Rewind Conversation (chat only)", "Workspace and artifact files are left untouched.", "(current)")
 }
