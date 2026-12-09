@@ -191,7 +191,7 @@ func ProjectSessionState(
 		if session.CWD == "" {
 			session.CWD = existing.CWD
 		}
-		if sessionTitleEstablished(existing.RuntimeContext) {
+		if SessionTitleEstablished(existing.RuntimeContext) {
 			session.Title = existing.Title
 		} else if session.Title == "" {
 			session.Title = existing.Title
@@ -275,7 +275,9 @@ func applyRuntimeContextPatch(
 	return result
 }
 
-func sessionTitleEstablished(runtimeContext map[string]any) bool {
+// SessionTitleEstablished reports whether the canonical title is protected from
+// provider title updates, including an explicitly cleared title.
+func SessionTitleEstablished(runtimeContext map[string]any) bool {
 	established, _ := runtimeContext["tuttiInitialTitleEstablished"].(bool)
 	return established
 }

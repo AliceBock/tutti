@@ -302,6 +302,7 @@ type Session struct {
 	RailProjectPath              string
 	RailSectionKey               string
 	HandoffGroupID               string
+	HandoffOrdinal               int
 	LatestHandoffMessageAtUnixMS int64
 	Visible                      bool
 	Resumable                    bool

@@ -66,6 +66,7 @@ func (c *Controller) Start(ctx context.Context, input StartInput) (StartResult, 
 		Status:                  SessionStatusReady,
 		Title:                   title,
 		InitialTitleEstablished: initialTitleEstablished,
+		UserTitleSet:            input.ProtectTitle,
 		Visible:                 sessionVisible(input.Visible),
 		RuntimeContext: runtimeContextWithInitialTitleEstablished(
 			input.RuntimeContext,

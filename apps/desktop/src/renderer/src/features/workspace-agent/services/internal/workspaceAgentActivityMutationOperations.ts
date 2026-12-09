@@ -273,9 +273,9 @@ export class WorkspaceAgentActivityMutationOperations {
     },
     options?: EngineEffectOptions
   ): ReturnType<IWorkspaceAgentActivityService["updateSessionSettings"]> {
-    const normalizedSettings = normalizeComposerSettings(input.settings);
-    const settingsInput =
-      tuttiAgentSessionComposerSettingsFromActivity(normalizedSettings);
+    const settingsInput = tuttiAgentSessionComposerSettingsFromActivity(
+      input.settings
+    );
     const session =
       await this.dependencies.tuttidClient.updateWorkspaceAgentSessionSettings(
         input.workspaceId,
@@ -285,7 +285,7 @@ export class WorkspaceAgentActivityMutationOperations {
       );
     const settings = session.settings
       ? normalizeComposerSettings(session.settings)
-      : normalizedSettings;
+      : normalizeComposerSettings(input.settings);
     return {
       agentSessionId: input.agentSessionId,
       settings,

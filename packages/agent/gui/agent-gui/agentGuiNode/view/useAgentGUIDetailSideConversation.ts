@@ -10,6 +10,7 @@ import type { AgentComposerProps } from "../AgentComposer";
 import type { AgentComposerDraft } from "../model/agentGuiNodeTypes";
 import {
   agentComposerDraftPrompt,
+  appendAgentComposerDraftText,
   appendAgentComposerDraftQuote,
   emptyAgentComposerDraft
 } from "../model/agentComposerDraft";
@@ -30,25 +31,6 @@ export function parseAgentSideInvocation(
     prompt: invocation[1]?.trim() || null,
     contentSupported: content.every((block) => block.type === "text")
   };
-}
-
-export function appendAgentSidePromptToDraft(
-  draft: AgentComposerDraft,
-  prompt: string
-): AgentComposerDraft {
-  const normalizedPrompt = prompt.trim();
-  if (!normalizedPrompt) return draft;
-  const [textBlock, ...attachmentBlocks] = draft;
-  const currentText = textBlock.text.trim();
-  return [
-    {
-      ...textBlock,
-      text: currentText
-        ? `${textBlock.text}\n${normalizedPrompt}`
-        : normalizedPrompt
-    },
-    ...attachmentBlocks
-  ];
 }
 
 function projectAgentSideSlashCommandPolicy({
@@ -202,7 +184,7 @@ export function useAgentGUIDetailSideConversation({
               } else {
                 setDraftState((current) => ({
                   sideAgentSessionId: existing.sideAgentSessionId,
-                  content: appendAgentSidePromptToDraft(
+                  content: appendAgentComposerDraftText(
                     current.sideAgentSessionId === existing.sideAgentSessionId
                       ? current.content
                       : emptyAgentComposerDraft(),

@@ -9,7 +9,10 @@ export type AgentGUIComposerFooterAccessoryContext = Pick<
   | "isSubmittingPrompt"
   | "composerSettings"
   | "selectedAgentTarget"
->;
+> & {
+  handoffGroupId?: string | null;
+  appendDraftText?: (text: string) => void;
+};
 
 export type AgentGUIComposerFooterAccessoryRenderer = (
   context: AgentGUIComposerFooterAccessoryContext

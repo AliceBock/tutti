@@ -32,6 +32,7 @@ Use the focused runtime index or open one area directly:
   environment, a Tutti-published Claude command shadowing an external CLI,
   repeated Hermes helper downloads in isolated session homes, and CPU spikes.
 - [Agent Sessions And Lifecycle](./agent-session-lifecycle.md): Turn state, activation, planning-mode classification, capability snapshots, Tutti workflow response contracts, loading, cancel, goal controls, restore, file-change undo, rail projection, realtime completion provenance, event updates, imports, and performance.
+  Includes [Handoff titles that change after the first reply](./agent-session-lifecycle.md#handoff-title-changes-after-the-first-reply).
   Includes shared-device recovery that looks terminal while the host is still retrying.
   Also covers new or derived conversations that silently fail or lose
   project/Git ownership when a runtime worktree is mistaken for a canonical

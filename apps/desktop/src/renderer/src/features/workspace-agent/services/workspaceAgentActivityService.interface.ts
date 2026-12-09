@@ -1,4 +1,5 @@
 import { createDecorator } from "@tutti-os/infra/di";
+import type { AgentHandoffDestination } from "@tutti-os/client-tuttid-ts";
 import type {
   AgentGUIRuntime,
   AgentActivityRuntimeActivateSessionInput,
@@ -37,6 +38,7 @@ import type {
   ExternalAgentImportScanRequest,
   ExternalAgentImportScanResponse,
   ImportExternalAgentSessionsRequest,
+  TuttidClient,
   WorkspaceAgentPlanDecisionResponse,
   WorkspaceAgentGeneratedFileListResponse
 } from "@tutti-os/client-tuttid-ts";
@@ -173,12 +175,21 @@ export interface IWorkspaceAgentActivityService {
     agentSessionId: string,
     signal?: AbortSignal
   ): Promise<AgentActivitySession>;
+  getHandoffShared: TuttidClient["getHandoffShared"];
+  previewHandoffSharedCommit: TuttidClient["previewHandoffSharedCommit"];
+  recordHandoffSharedCommit: TuttidClient["recordHandoffSharedCommit"];
   resolveHandoffSession(input: {
+    destinationSessionId?: string;
+    createRequestId?: string;
     workspaceId: string;
     sourceAgentSessionId: string;
     agentTargetId: string;
     userProjectPath?: string | null;
   }): Promise<string>;
+  listHandoffDestinations(
+    workspaceId: string,
+    agentSessionId: string
+  ): Promise<AgentHandoffDestination[]>;
   getComposerOptions(input: {
     agentSessionId?: string | null;
     agentTargetId: string;

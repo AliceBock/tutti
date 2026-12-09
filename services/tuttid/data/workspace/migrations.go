@@ -372,6 +372,15 @@ INSERT OR IGNORE INTO tuttid_schema_migrations (id, applied_at_unix_ms)
 	if err := s.applyAgentSessionHandoffs(ctx); err != nil {
 		return err
 	}
+	if err := s.applyAgentSessionHandoffsV2(ctx); err != nil {
+		return err
+	}
+	if err := s.backfillAgentSessionHandoffOrdinals(ctx); err != nil {
+		return err
+	}
+	if err := s.applyAgentHandoffSharing(ctx); err != nil {
+		return err
+	}
 	if err := s.applyWorkspaceOrchestratorRoleProfilesV1(ctx); err != nil {
 		return err
 	}

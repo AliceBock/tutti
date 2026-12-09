@@ -11,6 +11,7 @@ import (
 	preferencesapi "github.com/tutti-os/tutti/services/tuttid/api/preferences"
 	workspaceapi "github.com/tutti-os/tutti/services/tuttid/api/workspace"
 	"github.com/tutti-os/tutti/services/tuttid/apierrors"
+	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
 	agentmaintenanceservice "github.com/tutti-os/tutti/services/tuttid/service/agentmaintenance"
 	agentstatusservice "github.com/tutti-os/tutti/services/tuttid/service/agentstatus"
 	cliservice "github.com/tutti-os/tutti/services/tuttid/service/cli"
@@ -63,6 +64,7 @@ type DaemonAPI struct {
 	FileService                    workspaceapi.FileService
 	AgentSessionService            AgentSessionService
 	AgentSessionHandoffs           AgentSessionHandoffStore
+	AgentHandoffSharing            agentservice.HandoffSharing
 	AgentSessionRecordingService   AgentSessionRecordingService
 	AgentSessionReplayVerifier     AgentSessionReplayVerifier
 	AgentStatusService             AgentProviderStatusService

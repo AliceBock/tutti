@@ -79,7 +79,7 @@ INSERT INTO agent_session_handoffs (workspace_id, source_agent_session_id, targe
 SELECT workspace_id, agent_session_id, ?, ?
 FROM workspace_agent_sessions
 WHERE workspace_id = ? AND agent_session_id = ? AND deleted_at_unix_ms = 0
-ON CONFLICT (workspace_id, source_agent_session_id, target_agent_target_id) DO UPDATE SET
+ON CONFLICT (workspace_id, source_agent_session_id, target_agent_target_id, request_id) DO UPDATE SET
   target_agent_session_id = CASE WHEN EXISTS (
     SELECT 1 FROM workspace_agent_sessions AS target
     WHERE target.workspace_id = agent_session_handoffs.workspace_id
@@ -220,7 +220,13 @@ GROUP BY agent_session_id
 }
 
 func (s *SQLiteStore) liveAgentSessionHandoffGroupIDs(ctx context.Context, workspaceID string) (map[string]string, error) {
-	rows, err := s.writeDB.QueryContext(ctx, `
+	return queryLiveAgentSessionHandoffGroupIDs(ctx, s.writeDB, workspaceID)
+}
+
+func queryLiveAgentSessionHandoffGroupIDs(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, workspaceID string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `
 SELECT h.source_agent_session_id, h.target_agent_session_id
 FROM agent_session_handoffs AS h
 JOIN workspace_agent_sessions AS src

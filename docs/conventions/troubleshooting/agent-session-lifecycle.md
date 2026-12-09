@@ -136,6 +136,21 @@ incomplete`, while a newly created session can still launch.
   [lifecycle.go](../../../packages/agent/host/lifecycle.go)
   [session_lifecycle_scenarios.go](../../../packages/agent/host/conformance/session_lifecycle_scenarios.go)
 
+### Handoff title changes after the first reply
+
+The detail response and sidebar can show a title derived from the first prompt
+even when the session list still shows the inherited title.
+
+Compare `workspace_agent_sessions.title`, the rail section response, and the
+detail response with `projection=messageHydration`. When they differ, check the
+persisted `tuttiInitialTitleEstablished` flag and whether runtime startup marked
+the explicit title as protected.
+
+Protect the explicit startup title in the runtime and preserve the established
+canonical value when projecting newer live state to the detail response. Send
+the destination's first prompt and switch between the two Handoff sessions to
+verify both still show the inherited title.
+
 ### Goal-control row has no copy action
 
 - Symptom:

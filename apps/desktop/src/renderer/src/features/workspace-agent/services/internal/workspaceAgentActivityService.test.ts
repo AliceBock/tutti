@@ -1283,10 +1283,7 @@ test("WorkspaceAgentActivityService returns the authoritative canonical session 
   assert.deepEqual(requestSettings, {
     browserUse: false,
     model: "opus",
-    permissionModeId: null,
-    planMode: true,
-    reasoningEffort: null,
-    speed: null
+    planMode: true
   });
   assert.deepEqual(result.settings, {
     browserUse: false,
@@ -1306,6 +1303,48 @@ test("WorkspaceAgentActivityService returns the authoritative canonical session 
     model: "opus",
     planMode: true
   });
+});
+
+test("Desktop Engine sends a reasoning change without setting plan mode", async (t) => {
+  const previousSettings = {
+    model: "ollama-cloud::deepseek-v4.1-flash:1017",
+    planMode: false,
+    reasoningEffort: "medium"
+  };
+  const previous = workspaceAgentSession({
+    provider: "acp:dsh",
+    settings: previousSettings,
+    status: "ready"
+  });
+  const request = Promise.withResolvers<unknown>();
+  const service = new WorkspaceAgentActivityService({
+    tuttidClient: {
+      listWorkspaceAgentSessions: async () => ({
+        hasMore: false,
+        sessions: [previous],
+        workspaceId: "ws-1"
+      }),
+      updateWorkspaceAgentSessionSettings: async (
+        ...args: Parameters<TuttidClient["updateWorkspaceAgentSessionSettings"]>
+      ) => {
+        request.resolve(args[2]);
+        return {
+          ...previous,
+          settings: { ...previousSettings, reasoningEffort: "high" }
+        };
+      }
+    } as unknown as TuttidClient,
+    runtimeApi: { logTerminalDiagnostic: async () => {} }
+  });
+  t.after(() => service.dispose());
+  await service.load("ws-1");
+
+  service.getSessionEngine("ws-1").updateSessionSettings({
+    agentSessionId: "session-1",
+    settings: { reasoningEffort: "high" }
+  });
+
+  assert.deepEqual(await request.promise, { reasoningEffort: "high" });
 });
 
 test("Desktop Engine preserves session settings analytics and diagnostics", async (t) => {

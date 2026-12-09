@@ -19,6 +19,8 @@ export interface DesktopAgentHandoffRequest {
   workspaceId: string;
   sourceAgentSessionId: string;
   agentTargetId: string;
+  destinationSessionId?: string;
+  createRequestId?: string;
   userProjectPath?: string | null;
 }
 
@@ -26,7 +28,8 @@ interface DesktopAgentHandoffDependencies {
   reserve(
     workspaceId: string,
     sourceAgentSessionId: string,
-    agentTargetId: string
+    agentTargetId: string,
+    choice?: { destinationSessionId?: string; createRequestId?: string }
   ): Promise<string>;
   getSession(
     workspaceId: string,
@@ -43,16 +46,26 @@ export async function resolveDesktopAgentHandoffSession(
     workspaceId,
     sourceAgentSessionId,
     agentTargetId,
+    destinationSessionId,
+    createRequestId,
     userProjectPath
   }: DesktopAgentHandoffRequest
 ): Promise<HandoffSession> {
   const [agentSessionId, sourceResult] = await Promise.all([
-    dependencies.reserve(workspaceId, sourceAgentSessionId, agentTargetId),
+    destinationSessionId || createRequestId
+      ? dependencies.reserve(workspaceId, sourceAgentSessionId, agentTargetId, {
+          destinationSessionId,
+          createRequestId
+        })
+      : dependencies.reserve(workspaceId, sourceAgentSessionId, agentTargetId),
     dependencies.getSession(workspaceId, sourceAgentSessionId).then(
       (session) => ({ ok: true as const, session }),
       (error: unknown) => ({ ok: false as const, error })
     )
   ]);
+  if (destinationSessionId && agentSessionId !== destinationSessionId) {
+    throw new Error("Selected Handoff session is unavailable");
+  }
   const existing = await dependencies
     .getSession(workspaceId, agentSessionId)
     .catch((error: unknown) => {
@@ -61,6 +74,9 @@ export async function resolveDesktopAgentHandoffSession(
     });
   if (existing) {
     return requireHandoffTarget(existing, agentSessionId, agentTargetId);
+  }
+  if (destinationSessionId) {
+    throw new Error("Selected Handoff session is unavailable");
   }
 
   if (!sourceResult.ok) {
@@ -77,7 +93,7 @@ export async function resolveDesktopAgentHandoffSession(
     workspaceId,
     agentSessionId,
     agentTargetId,
-    clientSubmitId: crypto.randomUUID(),
+    clientSubmitId: createRequestId ?? crypto.randomUUID(),
     ...(sourceTitle ? { title: sourceTitle } : {}),
     ...(sectionKey === "conversations" || !projectPath
       ? {

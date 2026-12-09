@@ -25,6 +25,18 @@ function createTransportClient(
   overrides: Partial<TuttidClient> = {}
 ): TuttidClient {
   const client: TuttidClient = {
+    async listAgentSessionHandoffDestinations() {
+      return [];
+    },
+    async getHandoffShared() {
+      throw new Error("not used");
+    },
+    async previewHandoffSharedCommit() {
+      throw new Error("not used");
+    },
+    async recordHandoffSharedCommit() {
+      throw new Error("not used");
+    },
     async reserveAgentSessionHandoff() {
       throw new Error("not used");
     },

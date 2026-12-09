@@ -1,0 +1,28 @@
+package handoffsharing
+
+import "errors"
+
+var (
+	ErrGroupNotFound     = errors.New("session does not belong to an active Handoff group")
+	ErrConflict          = errors.New("shared handoff record changed or the group membership is ambiguous")
+	ErrCommitUnavailable = errors.New("the session directory has no readable Git commit")
+)
+
+type Commit struct {
+	Repository string
+	Branch     string
+	SHA        string
+}
+
+type CommitRecord struct {
+	Commit
+	Note            string
+	SourceSessionID string
+	UpdatedAtUnixMS int64
+	Revision        int
+}
+
+type Snapshot struct {
+	ID     string
+	Commit *CommitRecord
+}

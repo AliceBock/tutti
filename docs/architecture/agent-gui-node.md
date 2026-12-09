@@ -1597,6 +1597,17 @@ must not replace or prune canonical Engine entities.
 Handoff cards group visible members in the same Rail section by the
 daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
+Desktop reads the live Handoff destinations when either handoff menu opens.
+An existing destination is resolved by its session ID and verified against
+the source group. A new destination receives a distinct reservation and a
+stable number for its Agent Target. The upgrade backfills stable numbers for
+existing duplicate targets in each live group. The rail appends this number to the
+canonical title. Both handoff actions reuse the selected session's editable
+composer draft and keep their existing context and quote formats.
+A title inherited when creating a Handoff destination is protected from
+provider title events like a manual rename. Detail responses use an
+established canonical title even when their other fields come from newer live
+runtime state.
 Each Handoff card marks its latest user or assistant message's session with a
 green dot before the title. It compares durable message occurrence timestamps
 from the session projection and accepted live chat messages. Selection, drafts,
@@ -1615,6 +1626,20 @@ matching members of the groups it introduces, including members beyond the page
 cursor. They preserve the cursor and totals of the underlying Session rows.
 The Rail follows the cursor past pages containing only already-loaded members
 when the user requests more history.
+
+Desktop members can open the Group sharing panel from the composer. The daemon
+resolves membership from the live Handoff component within the workspace and
+keeps a stable record identity in SQLite. A newly created destination inherits
+the source's recorded membership. After a group splits, each live component can
+create its own record. If both components still contain members of the same
+saved record, access remains conflicted until its ownership is resolved.
+The first shared capability records a Git commit. The daemon previews the
+commit from the source session's working
+directory and verifies it and the shared revision on save. The user can insert
+the saved snapshot into a member's editable draft and send it through the normal
+composer path. Sections, project directories and Agent filters are independent
+of access to the shared record. Future capabilities use the same membership
+and panel while defining their own typed data and write operations.
 
 The public headless snapshot contains query and membership state only.
 Desktop-localized conversation summaries are projected from the snapshot plus

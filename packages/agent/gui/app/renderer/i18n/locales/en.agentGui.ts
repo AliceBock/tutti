@@ -420,6 +420,11 @@ export const enAgentGui = {
   handoffReply: "Hand off this reply",
   handoffConversationTooltip: "Hand off to another agent",
   handoffConversationMenu: "Choose an agent for handoff",
+  handoffNewSession: "New {{agent}} conversation",
+  handoffUnnamedSession: "Untitled conversation",
+  handoffDestinationsLoading: "Loading conversations…",
+  handoffDestinationsFailed:
+    "Could not load conversations. Reopen the menu to retry",
   handoffTargetDeviceSource: "From {{device}}",
   handoffTargetSelf: "My Agent",
   handoffTargetShared: "Shared Agent",

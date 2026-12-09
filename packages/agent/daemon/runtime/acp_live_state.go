@@ -715,7 +715,7 @@ func sessionSettingsWithACPConfig(
 	return cloneSessionSettings(settings)
 }
 
-func acpLiveStateReasoningConfigOptionID(state acpLiveStateSnapshot) string {
+func acpLiveStateConfigOptionIDs(state acpLiveState) map[string]bool {
 	supported := make(map[string]bool, len(state.configOptionDescriptors))
 	for _, descriptor := range state.configOptionDescriptors {
 		if id := strings.TrimSpace(asString(descriptor["id"])); id != "" {
@@ -727,5 +727,5 @@ func acpLiveStateReasoningConfigOptionID(state acpLiveStateSnapshot) string {
 			supported[id] = true
 		}
 	}
-	return acpReasoningConfigOptionID(supported)
+	return supported
 }

@@ -14,7 +14,10 @@ import {
   type AgentGUISideConversationPaneProps,
   type AgentGUISideConversationSurfaceProps
 } from "./AgentGUISideConversationPane";
-import { appendAgentComposerDraftQuote } from "../model/agentComposerDraft";
+import {
+  appendAgentComposerDraftQuote,
+  appendAgentComposerDraftText
+} from "../model/agentComposerDraft";
 import { AgentGUISideConversationPresentationPublisher } from "./AgentGUISideConversationPresentationPublisher";
 
 const EMPTY_WORKSPACE_APP_ICONS: NonNullable<
@@ -24,6 +27,7 @@ const EMPTY_WORKSPACE_APP_ICONS: NonNullable<
 interface UseAgentGUIDetailSideChromeInput {
   availableSkills: AgentGUISideConversationPaneProps["availableSkills"];
   baseComposerProps: AgentComposerProps;
+  handoffGroupId?: string | null;
   controller: ReturnType<typeof useAgentGUIDetailSideConversation>;
   conversationFlowLabels: AgentGUISideConversationPaneProps["conversationFlowLabels"];
   isVisible: boolean;
@@ -36,6 +40,7 @@ interface UseAgentGUIDetailSideChromeInput {
 export function useAgentGUIDetailSideChrome({
   availableSkills,
   baseComposerProps,
+  handoffGroupId,
   controller,
   conversationFlowLabels,
   isVisible,
@@ -70,10 +75,20 @@ export function useAgentGUIDetailSideChrome({
     submitInteraction,
     submitSide
   } = controller;
+  const { draftContent: mainDraft, onDraftContentChange } = baseComposerProps;
+  const appendDraftText = useCallback(
+    (text: string) => {
+      onDraftContentChange(appendAgentComposerDraftText(mainDraft, text));
+      onRequestComposerFocus();
+    },
+    [mainDraft, onDraftContentChange, onRequestComposerFocus]
+  );
   const hostFooterAccessory = useMemo(
     () =>
       renderComposerFooterAccessory?.({
         agentSessionId: baseComposerProps.agentSessionId,
+        handoffGroupId,
+        appendDraftText,
         isActive: baseComposerProps.isActive,
         isSendingTurn: baseComposerProps.isSendingTurn,
         isSubmittingPrompt: baseComposerProps.isSubmittingPrompt,
@@ -87,6 +102,8 @@ export function useAgentGUIDetailSideChrome({
       baseComposerProps.isSendingTurn,
       baseComposerProps.isSubmittingPrompt,
       baseComposerProps.selectedAgentTarget,
+      handoffGroupId,
+      appendDraftText,
       renderComposerFooterAccessory
     ]
   );

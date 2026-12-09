@@ -299,6 +299,25 @@ export const zhCN = {
         "Tutti 积分不足，充值积分后可继续使用",
       insufficientCreditsUnknownMessage: "Tutti 积分不足，请查看积分方案后继续"
     },
+    handoffSharing: {
+      title: "组内共享",
+      description: "同一 Handoff 组的会话共享这里的记录",
+      commitTitle: "提交记录",
+      repository: "仓库",
+      sha: "SHA",
+      branch: "分支",
+      empty: "还没有提交记录",
+      note: "备注",
+      record: "记录当前提交",
+      update: "更新提交记录",
+      insert: "插入提交记录",
+      cancel: "取消",
+      confirm: "保存提交记录",
+      loadingFailed: "无法读取组内共享记录",
+      noCommit: "当前会话的目录没有可记录的 Git 提交",
+      conflict: "提交或共享记录已变化，请重新预览后保存",
+      saveFailed: "无法记录当前提交"
+    },
     agentHandoff: {
       opening: "正在打开配对会话…",
       ready: "交接草稿已就绪",

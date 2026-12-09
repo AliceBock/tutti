@@ -1,4 +1,4 @@
-import { useState, type JSX } from "react";
+import { useRef, useState, type JSX } from "react";
 import {
   Select,
   SelectContent,
@@ -19,6 +19,12 @@ import {
 } from "./AgentComposerChrome";
 import { resolveHandoffTargetOwnershipLabel } from "./handoffTargetPresentation";
 import { AgentGUIOwnerAvatar } from "../AgentGUIOwnerAvatar";
+import { translate } from "../../../i18n";
+import {
+  useAgentHandoffDestinations,
+  type AgentHandoffDestination,
+  type AgentHandoffTarget
+} from "./agentHandoffDestinations";
 
 export interface AgentHandoffMenuLabels {
   action: string;
@@ -36,7 +42,7 @@ export interface AgentHandoffMenuProps {
   iconOnly?: boolean;
   isolateTriggerEvents?: boolean;
   labels: AgentHandoffMenuLabels;
-  onSelect: (target: AgentGUIAgentTarget) => void;
+  onSelect: (target: AgentHandoffTarget) => void;
   showOwnershipLabels?: boolean;
   targets: readonly AgentGUIAgentTarget[];
   testId?: string;
@@ -64,8 +70,64 @@ export function AgentHandoffMenu({
   triggerLabel = labels.action
 }: AgentHandoffMenuProps): JSX.Element {
   const [isIconPlaying, setIsIconPlaying] = useState(false);
+  const destinationSource = useAgentHandoffDestinations();
+  const destinationRequest = useRef(0);
+  const [destinationList, setDestinationList] = useState<{
+    source: string;
+    items: readonly AgentHandoffDestination[] | null;
+  }>();
   const menuDisabled = disabled || targets.length === 0;
   const tooltip = labels.tooltip.trim();
+  const loaded =
+    destinationList?.source === destinationSource?.source
+      ? destinationList
+      : undefined;
+  const destinations = loaded?.items;
+  const options: readonly AgentHandoffTarget[] = !destinationSource
+    ? targets
+    : !destinations
+      ? []
+      : targets.flatMap((target) => {
+          const agentTargetId = target.agentTargetId ?? target.targetId;
+          const existing = destinations.filter(
+            (member) => member.agentTargetId === agentTargetId
+          );
+          const sessions = existing.map((member) => ({
+            ...target,
+            agentTargetId,
+            targetId: `handoff-session:${member.agentSessionId}`,
+            destinationSessionId: member.agentSessionId,
+            label: `${target.label} · ${member.title || translate("agentHost.agentGui.handoffUnnamedSession")}${member.ordinal ? ` (${member.ordinal})` : ""}`
+          }));
+          return [
+            ...sessions,
+            {
+              ...target,
+              agentTargetId,
+              createNewHandoffSession: true,
+              label: translate("agentHost.agentGui.handoffNewSession", {
+                agent: target.label
+              })
+            }
+          ];
+        });
+
+  function loadDestinations(open: boolean) {
+    if (!open || !destinationSource) return;
+    const { load, source } = destinationSource;
+    const request = ++destinationRequest.current;
+    setDestinationList(undefined);
+    void load(source).then(
+      (items) => {
+        if (request === destinationRequest.current)
+          setDestinationList({ source, items });
+      },
+      () => {
+        if (request === destinationRequest.current)
+          setDestinationList({ source, items: null });
+      }
+    );
+  }
 
   const trigger = (
     <span className="inline-flex">
@@ -155,8 +217,9 @@ export function AgentHandoffMenu({
       <Select
         value={HANDOFF_SELECT_IDLE_VALUE}
         disabled={menuDisabled}
+        onOpenChange={loadDestinations}
         onValueChange={(nextTargetId) => {
-          const target = targets.find(
+          const target = options.find(
             (candidate) => candidate.targetId === nextTargetId
           );
           if (!target || target.disabled === true) {
@@ -185,7 +248,14 @@ export function AgentHandoffMenu({
           )}
           aria-label={labels.menu}
         >
-          {targets.map((target) => {
+          {destinationSource && !loaded?.items ? (
+            <SelectItem disabled value="handoff-destinations-status">
+              {loaded
+                ? translate("agentHost.agentGui.handoffDestinationsFailed")
+                : translate("agentHost.agentGui.handoffDestinationsLoading")}
+            </SelectItem>
+          ) : null}
+          {options.map((target) => {
             const ownershipLabel = showOwnershipLabels
               ? resolveHandoffTargetOwnershipLabel(target, {
                   self: labels.self,

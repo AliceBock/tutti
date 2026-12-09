@@ -304,3 +304,101 @@ func TestSQLiteStoreListPairedAgentSessionHandoffIDs(t *testing.T) {
 		t.Fatalf("deleted session should not have a handoff group: %v", groups)
 	}
 }
+
+func TestSQLiteStoreHandoffNewDestinationKeepsDistinctStableOrdinals(t *testing.T) {
+	ctx := t.Context()
+	store, err := OpenSQLiteStore(filepath.Join(t.TempDir(), "handoff-multiple.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if err := store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const ws, source, target = "handoff-multiple", "antigravity", "extension:dsh"
+	seedTerminalAnalyticsWorkspace(t, store, ws)
+	seedTerminalAnalyticsSession(t, store, ws, source, "root", "", "")
+	addTarget := func(id string) {
+		t.Helper()
+		seedTerminalAnalyticsSession(t, store, ws, id, "root", "", "")
+		if _, err := store.writeDB.ExecContext(ctx,
+			"UPDATE workspace_agent_sessions SET agent_target_id = ? WHERE workspace_id = ? AND agent_session_id = ?", target, ws, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := store.ReserveAgentSessionHandoff(ctx, ws, source, target)
+	if err != nil || first == "" {
+		t.Fatalf("legacy destination = %q, %v", first, err)
+	}
+	addTarget(first)
+	second, err := store.ReserveNewAgentSessionHandoff(ctx, ws, source, target, "create-second")
+	if err != nil || second == "" || second == first {
+		t.Fatalf("new destination = %q, %v, first = %q", second, err, first)
+	}
+	if retry, err := store.ReserveNewAgentSessionHandoff(ctx, ws, source, target, "create-second"); err != nil || retry != second {
+		t.Fatalf("retry destination = %q, %v, want %q", retry, err, second)
+	}
+	addTarget(second)
+	members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+	if err != nil || len(members) != 2 || members[0].SessionID != first || members[0].Ordinal != 1 ||
+		members[1].SessionID != second || members[1].Ordinal != 2 {
+		t.Fatalf("destinations = %#v, %v, want first (1) and second (2)", members, err)
+	}
+	if deleted, err := store.DeleteSession(ctx, ws, first); err != nil || !deleted {
+		t.Fatalf("delete first destination = %t, %v", deleted, err)
+	}
+	third, err := store.ReserveNewAgentSessionHandoff(ctx, ws, source, target, "create-third")
+	if err != nil || third == "" || third == second {
+		t.Fatalf("third destination = %q, %v", third, err)
+	}
+	addTarget(third)
+	members, err = store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+	if err != nil || len(members) != 2 || members[0].SessionID != second || members[0].Ordinal != 2 ||
+		members[1].SessionID != third || members[1].Ordinal != 3 {
+		t.Fatalf("destinations after deletion = %#v, %v, want second (2) and third (3)", members, err)
+	}
+}
+
+func TestSQLiteStoreHandoffBackfillsLegacyDuplicateDestinations(t *testing.T) {
+	ctx, store := openHandoffSharingFixture(t)
+	const ws, source, target = "handoff", "source", "extension:dsh"
+	seedTerminalAnalyticsSession(t, store, ws, source, "root", "", "")
+	peer := addHandoffSharingMember(t, ctx, store, ws, source, "extension:qoder")
+	first, err := store.ReserveAgentSessionHandoff(ctx, ws, source, target)
+	if err != nil || first == "" {
+		t.Fatalf("first legacy reservation = %q, %v", first, err)
+	}
+	second, err := store.ReserveAgentSessionHandoff(ctx, ws, peer, target)
+	if err != nil || second == "" || second == first {
+		t.Fatalf("second legacy reservation = %q, %v", second, err)
+	}
+	for _, id := range []string{first, second} {
+		seedTerminalAnalyticsSession(t, store, ws, id, "root", "", "")
+		if _, err := store.writeDB.ExecContext(ctx,
+			"UPDATE workspace_agent_sessions SET agent_target_id = ?, title = 'Shared title' WHERE workspace_id = ? AND agent_session_id = ?", target, ws, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Model a database from the version before the ordinal backfill.
+	if _, err := store.writeDB.ExecContext(ctx, "DELETE FROM tuttid_schema_migrations WHERE id = 'agent_session_handoff_ordinals_backfill_v1'"); err != nil {
+		t.Fatal(err)
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := store.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ordinals []int
+		for _, member := range members {
+			if member.TargetID == target {
+				ordinals = append(ordinals, member.Ordinal)
+			}
+		}
+		if len(ordinals) != 2 || ordinals[0] != 1 || ordinals[1] != 2 {
+			t.Fatalf("legacy DSH ordinals = %v, want [1 2]", ordinals)
+		}
+	}
+}

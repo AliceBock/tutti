@@ -169,6 +169,25 @@ export function emptyAgentComposerDraft(): AgentComposerDraft {
   return [{ type: "text", text: "" }];
 }
 
+export function appendAgentComposerDraftText(
+  draft: AgentComposerDraft,
+  text: string
+): AgentComposerDraft {
+  const normalizedText = text.trim();
+  if (!normalizedText) return draft;
+  const [textBlock, ...attachmentBlocks] = draft;
+  const currentText = textBlock.text.trim();
+  return [
+    {
+      ...textBlock,
+      text: currentText
+        ? `${textBlock.text}\n${normalizedText}`
+        : normalizedText
+    },
+    ...attachmentBlocks
+  ];
+}
+
 export function snapshotAgentComposerDraft(
   draft: AgentComposerDraft
 ): AgentComposerDraft {

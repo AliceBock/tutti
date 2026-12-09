@@ -11,6 +11,7 @@ import {
 } from "react";
 import { AgentGUI } from "@tutti-os/agent-gui/agent-gui";
 import {
+  AgentHandoffDestinationLoader,
   type AgentGUIProps,
   type AgentGUISessionLaunchMode,
   type AgentHostInputApi,
@@ -75,6 +76,7 @@ import { DesktopAgentConfigSystemActions } from "./DesktopAgentConfigSystemActio
 import { shouldShowDesktopAgentConfigSystemActions } from "./desktopAgentConfigSystemActionsModel.ts";
 import { hasDesktopLocalTuttiAgent } from "./desktopAgentConfigCommerceContext.ts";
 import { useDesktopAgentGUIComposerFooterAccessory } from "./useDesktopAgentGUIComposerFooterAccessory.tsx";
+import { useDesktopHandoffDestinationLoader } from "./useDesktopHandoffDestinationLoader.ts";
 import { useDesktopAgentGUIOpenSessionComposerRequest } from "./useDesktopAgentGUIOpenSessionComposerRequest.ts";
 import { useDesktopAgentGUIProviderAuthAccountLabels } from "./useDesktopAgentGUIProviderAuthAccountLabels.ts";
 import {
@@ -174,10 +176,7 @@ function DesktopAgentGUISurfaceImpl({
   const agents = visibleAgentDirectory.agents;
   const effectiveDefaultAgentTargetId = useMemo(() => {
     const trimmedDefault = defaultAgentTargetId?.trim() || null;
-    if (
-      trimmedDefault &&
-      !isDesktopHiddenAgentTargetId(trimmedDefault)
-    ) {
+    if (trimmedDefault && !isDesktopHiddenAgentTargetId(trimmedDefault)) {
       return trimmedDefault;
     }
     if (
@@ -307,7 +306,8 @@ function DesktopAgentGUISurfaceImpl({
     workbenchStateRef.current = rawWorkbenchState;
   }
   const workbenchState = workbenchStateRef.current;
-  const rawWorkbenchAgentTargetId = workbenchState.agentTargetId?.trim() || null;
+  const rawWorkbenchAgentTargetId =
+    workbenchState.agentTargetId?.trim() || null;
   const hasActiveConversationSession = Boolean(
     workbenchState.lastActiveAgentSessionId?.trim()
   );
@@ -688,6 +688,10 @@ function DesktopAgentGUISurfaceImpl({
   const providerAuthAccountLabels = useDesktopAgentGUIProviderAuthAccountLabels(
     providerStatusSnapshot.statuses
   );
+  const loadHandoffDestinations = useDesktopHandoffDestinationLoader(
+    workspaceAgentActivityService,
+    workspaceId
+  );
   const handleHandoffConversation = useCallback<
     NonNullable<AgentGUIProps["hostActions"]["onHandoffConversation"]>
   >(
@@ -700,6 +704,10 @@ function DesktopAgentGUISurfaceImpl({
         const agentSessionId =
           await workspaceAgentActivityService.resolveHandoffSession({
             agentTargetId,
+            destinationSessionId: request.destinationSessionId,
+            createRequestId: request.createNewHandoffSession
+              ? crypto.randomUUID()
+              : undefined,
             sourceAgentSessionId: request.sourceAgentSessionId,
             userProjectPath: request.userProjectPath,
             workspaceId
@@ -736,7 +744,9 @@ function DesktopAgentGUISurfaceImpl({
             ? {
                 agentSessionId,
                 draftPrompt: normalizedDraftPrompt,
-                ...(request.draftQuote ? { draftQuote: request.draftQuote } : {}),
+                ...(request.draftQuote
+                  ? { draftQuote: request.draftQuote }
+                  : {}),
                 focusComposer: true,
                 mode: "append",
                 sequence
@@ -774,6 +784,7 @@ function DesktopAgentGUISurfaceImpl({
       nodeId: surface.nodeId,
       runtimeApi,
       sessionRecordingEnabled,
+      sharingService: workspaceAgentActivityService,
       workspaceId
     });
   const agentGUIHostProps = useStableDesktopAgentGUIHostProps({
@@ -872,7 +883,7 @@ function DesktopAgentGUISurfaceImpl({
   });
 
   return (
-    <>
+    <AgentHandoffDestinationLoader.Provider value={loadHandoffDestinations}>
       {replayRuntimeActive ? (
         <Suspense fallback={null}>
           <AgentSessionReplayNodeReadiness
@@ -923,13 +934,15 @@ function DesktopAgentGUISurfaceImpl({
         hostActions={agentGUIHostProps.hostActions}
         renderSlots={agentGUIHostProps.renderSlots}
       />
-    </>
+    </AgentHandoffDestinationLoader.Provider>
   );
 }
 
 const DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS = ["local:tutti-agent"] as const;
 
-function isDesktopHiddenAgentTargetId(targetId: string | null | undefined): boolean {
+function isDesktopHiddenAgentTargetId(
+  targetId: string | null | undefined
+): boolean {
   const normalized = targetId?.trim() ?? "";
   return (DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS as readonly string[]).includes(
     normalized

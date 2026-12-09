@@ -68,6 +68,7 @@ func buildDaemonAPI(
 ) (tuttiapi.DaemonAPI, *workspaceservice.AppCenterService, *agentdaemon.Runtime, *agentservice.ProviderAuthWatcher, error) {
 	workspaceStore, _ := store.(workspacedata.WorkbenchStore)
 	agentSessionHandoffs, _ := store.(tuttiapi.AgentSessionHandoffStore)
+	handoffSharingStore, _ := store.(agentservice.HandoffSharingStore)
 	issueStore, _ := store.(workspaceissues.Store)
 	tuttiModeExecutionStore, _ := store.(tuttimodeexecutionservice.Store)
 	tuttiModeArchiveStore, _ := store.(tuttimodeexecutionservice.ArchiveStore)
@@ -428,14 +429,14 @@ func buildDaemonAPI(
 			Initializer:          agentActivityProjection,
 			Reader:               agentActivityProjection,
 			HandoffSessionReader: func() agentservice.HandoffSessionReader { r, _ := store.(agentservice.HandoffSessionReader); return r }(),
-			DeletedSessions:   agentActivityProjection,
-			PurgeStore:        agentSessionPurgeStore,
-			DeletionGuard:     sessionDeletionGuard,
-			UserProjectReader: userProjectService,
-			MessageReader:     agentActivityProjection,
-			TurnStore:         agentActivityRepo,
-			TurnSummaryReader: agentActivityRepo,
-			SubmitClaimStore:  agentActivityRepo,
+			DeletedSessions:      agentActivityProjection,
+			PurgeStore:           agentSessionPurgeStore,
+			DeletionGuard:        sessionDeletionGuard,
+			UserProjectReader:    userProjectService,
+			MessageReader:        agentActivityProjection,
+			TurnStore:            agentActivityRepo,
+			TurnSummaryReader:    agentActivityRepo,
+			SubmitClaimStore:     agentActivityRepo,
 		},
 		Composer: agentservice.ServiceComposerConfig{
 			AvailabilityChecker:         availabilityChecker,
@@ -884,6 +885,7 @@ func buildDaemonAPI(
 		ModelPolicyService:         modelPolicies,
 		CollaborationRunService:    collabRuns,
 		AgentSessionHandoffs:       agentSessionHandoffs,
+		AgentHandoffSharing:        agentservice.HandoffSharing{Store: handoffSharingStore},
 		AutomationRuleService:      automationRules,
 		EventStreamService:         events,
 		WorkspaceService:           workspaceService,

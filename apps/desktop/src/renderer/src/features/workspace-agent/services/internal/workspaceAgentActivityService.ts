@@ -889,6 +889,29 @@ export class WorkspaceAgentActivityService
     return detail.session;
   }
 
+  listHandoffDestinations(workspaceId: string, agentSessionId: string) {
+    return this.dependencies.tuttidClient.listAgentSessionHandoffDestinations(
+      normalizeWorkspaceId(workspaceId),
+      agentSessionId
+    );
+  }
+
+  getHandoffShared(...args: Parameters<TuttidClient["getHandoffShared"]>) {
+    return this.dependencies.tuttidClient.getHandoffShared(...args);
+  }
+
+  previewHandoffSharedCommit(
+    ...args: Parameters<TuttidClient["previewHandoffSharedCommit"]>
+  ) {
+    return this.dependencies.tuttidClient.previewHandoffSharedCommit(...args);
+  }
+
+  recordHandoffSharedCommit(
+    ...args: Parameters<TuttidClient["recordHandoffSharedCommit"]>
+  ) {
+    return this.dependencies.tuttidClient.recordHandoffSharedCommit(...args);
+  }
+
   async resolveHandoffSession(
     input: Parameters<
       IWorkspaceAgentActivityService["resolveHandoffSession"]
@@ -909,7 +932,10 @@ export class WorkspaceAgentActivityService
       },
       input
     );
-    if (session.handoffGroupId && session.handoffGroupId !== previousGroupId) {
+    if (
+      session.handoffGroupId &&
+      (session.handoffGroupId !== previousGroupId || input.createRequestId)
+    ) {
       // The source was read before the destination existed. Reload its group
       // from the daemon, including cached peers if the canonical group ID changed.
       const peerIds = previousGroupId

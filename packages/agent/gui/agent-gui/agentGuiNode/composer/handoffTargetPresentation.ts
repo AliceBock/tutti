@@ -7,14 +7,16 @@ export interface HandoffTargetOwnershipLabels {
 
 export function filterAgentHandoffTargets(
   targets: readonly AgentGUIAgentTarget[],
-  source: Pick<AgentGUIAgentTarget, "targetId" | "agentTargetId"> | null
+  source: Pick<AgentGUIAgentTarget, "targetId" | "agentTargetId"> | null,
+  includeSourceAgent = false
 ): AgentGUIAgentTarget[] {
   const sourceAgentTargetId = source?.agentTargetId ?? source?.targetId;
   return targets.filter(
     (target) =>
       target.disabled !== true &&
-      target.targetId !== source?.targetId &&
-      (target.agentTargetId ?? target.targetId) !== sourceAgentTargetId
+      (includeSourceAgent ||
+        (target.targetId !== source?.targetId &&
+          (target.agentTargetId ?? target.targetId) !== sourceAgentTargetId))
   );
 }
 

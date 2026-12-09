@@ -1,5 +1,9 @@
 import type {
+  AgentHandoffDestination,
   AddIssueManagerContextRefsRequest,
+  HandoffCommit,
+  HandoffSharedSnapshot,
+  RecordHandoffCommitRequest,
   AppendAgentSessionRecordingActivityEventsRequest,
   AppendAgentSessionRecordingActivityEventsResponse,
   AgentSessionRecording,
@@ -382,11 +386,32 @@ export interface TuttidClient
     request: CreateWorkspaceAgentSessionRequest,
     requestOptions?: AgentCommandRequestOptions
   ): Promise<WorkspaceAgentSession>;
+  getHandoffShared(
+    workspaceID: string,
+    agentSessionID: string,
+    signal?: AbortSignal
+  ): Promise<HandoffSharedSnapshot>;
+  previewHandoffSharedCommit(
+    workspaceID: string,
+    agentSessionID: string,
+    signal?: AbortSignal
+  ): Promise<HandoffCommit>;
+  recordHandoffSharedCommit(
+    workspaceID: string,
+    agentSessionID: string,
+    input: RecordHandoffCommitRequest,
+    signal?: AbortSignal
+  ): Promise<HandoffSharedSnapshot>;
   reserveAgentSessionHandoff(
     workspaceID: string,
     sourceAgentSessionID: string,
-    agentTargetId: string
+    agentTargetId: string,
+    choice?: { destinationSessionId?: string; createRequestId?: string }
   ): Promise<string>;
+  listAgentSessionHandoffDestinations(
+    workspaceID: string,
+    sourceAgentSessionID: string
+  ): Promise<AgentHandoffDestination[]>;
   forkWorkspaceAgentSession(
     workspaceID: string,
     agentSessionID: string,

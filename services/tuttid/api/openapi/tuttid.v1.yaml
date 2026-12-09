@@ -1652,10 +1652,113 @@ paths:
           $ref: "#/components/responses/WorkspaceOperationError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/AgentSessionID"
+    get:
+      operationId: getHandoffShared
+      tags: [agent-session]
+      summary: Read the current session's Handoff shared record
+      responses:
+        "200":
+          description: Current Handoff shared record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoffSharedSnapshot"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "409":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/AgentSessionID"
+    get:
+      operationId: previewHandoffSharedCommit
+      tags: [agent-session]
+      summary: Preview the current session's Git commit
+      responses:
+        "200":
+          description: Git commit at the current session directory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoffCommit"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "409":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    put:
+      operationId: recordHandoffSharedCommit
+      tags: [agent-session]
+      summary: Save the confirmed Git commit to the Handoff group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordHandoffCommitRequest"
+      responses:
+        "200":
+          description: Updated Handoff shared record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoffSharedSnapshot"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "409":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
   /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff:
     parameters:
       - $ref: "#/components/parameters/WorkspaceID"
       - $ref: "#/components/parameters/AgentSessionID"
+    get:
+      operationId: listAgentSessionHandoffDestinations
+      tags:
+        - agent-session
+      summary: List other live sessions in this Handoff group
+      responses:
+        "200":
+          description: Handoff group destinations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentHandoffDestination"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     post:
       operationId: reserveAgentSessionHandoff
       tags:
@@ -1673,6 +1776,15 @@ paths:
                 agentTargetId:
                   type: string
                   minLength: 1
+                destinationSessionId:
+                  type: string
+                  minLength: 1
+                  description: Use this exact live session in the current Handoff group.
+                createRequestId:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: Reserve a new session idempotently for this create action.
       responses:
         "200":
           description: Reserved or existing paired session
@@ -12482,6 +12594,56 @@ components:
       minLength: 1
       maxLength: 128
       pattern: "^[a-z][a-z0-9._:-]*$"
+    HandoffCommit:
+      type: object
+      additionalProperties: false
+      required: [repository, branch, sha]
+      properties:
+        repository:
+          type: string
+        branch:
+          type: string
+        sha:
+          type: string
+          pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    HandoffSharedCommitRecord:
+      type: object
+      additionalProperties: false
+      required: [commit, note, sourceSessionId, updatedAtUnixMs, revision]
+      properties:
+        commit:
+          $ref: "#/components/schemas/HandoffCommit"
+        note:
+          type: string
+        sourceSessionId:
+          type: string
+        updatedAtUnixMs:
+          type: integer
+          format: int64
+        revision:
+          type: integer
+          minimum: 1
+    HandoffSharedSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        sharedId:
+          type: string
+        commit:
+          $ref: "#/components/schemas/HandoffSharedCommitRecord"
+    RecordHandoffCommitRequest:
+      type: object
+      additionalProperties: false
+      required: [commit, expectedRevision]
+      properties:
+        commit:
+          $ref: "#/components/schemas/HandoffCommit"
+        expectedRevision:
+          type: integer
+          minimum: 0
+        note:
+          type: string
+          maxLength: 512
     AgentSessionComposerSettings:
       type: object
       additionalProperties: false
@@ -13879,6 +14041,19 @@ components:
           description: Caller-stable idempotency key for safe retries.
         point:
           $ref: "#/components/schemas/WorkspaceAgentSessionForkPoint"
+    AgentHandoffDestination:
+      type: object
+      required: [agentSessionId, agentTargetId, title, ordinal]
+      properties:
+        agentSessionId:
+          type: string
+        agentTargetId:
+          type: string
+        title:
+          type: string
+        ordinal:
+          type: integer
+          minimum: 0
     WorkspaceAgentSession:
       type: object
       additionalProperties: false
@@ -13995,6 +14170,10 @@ components:
             Canonical identifier shared by two or more live sessions linked
             through handoff in the same workspace. Omitted or null for ungrouped
             sessions.
+        handoffOrdinal:
+          type: integer
+          minimum: 1
+          description: Stable display number within the Handoff group for this Agent Target.
         latestHandoffMessageAtUnixMs:
           type: integer
           format: int64

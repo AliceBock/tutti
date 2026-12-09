@@ -271,13 +271,20 @@ func (a *standardACPAdapter) sessionReasoningConfigOptionID(agentSessionID strin
 	if session == nil {
 		return ""
 	}
-	if configured := strings.TrimSpace(a.config.reasoningConfigOptionID); configured != "" {
+	supported := acpLiveStateConfigOptionIDs(session.acpLiveState)
+	configured := strings.TrimSpace(a.config.reasoningConfigOptionID)
+	if supported[configured] {
 		return configured
 	}
-	if a.config.restrictConfigOptions {
+	// The DSH composer uses the canonical ID. OpenMA advertises "effort"
+	// on the wire, while the original DSH ACP uses "reasoning_effort".
+	if a.config.provider == "acp:dsh" && configured == "reasoning_effort" && supported["effort"] {
+		return "effort"
+	}
+	if configured != "" || a.config.restrictConfigOptions {
 		return ""
 	}
-	return acpLiveStateReasoningConfigOptionID(snapshotACPLiveState(session.acpLiveState))
+	return acpReasoningConfigOptionID(supported)
 }
 
 func (a *standardACPAdapter) effectiveModelConfigOptionID() string {
@@ -290,6 +297,29 @@ func (a *standardACPAdapter) effectiveModelConfigOptionID() string {
 	return "model"
 }
 
+// Older DSH sessions store a JSON pair. OpenMA advertises the same route
+// as provider::model. Keep every other ACP model value opaque.
+func (a *standardACPAdapter) liveModelChoice(agentSessionID, value string) string {
+	value = strings.TrimSpace(value)
+	if a.config.provider != "acp:dsh" || !strings.HasPrefix(value, "[") {
+		return value
+	}
+	var pair []string
+	if json.Unmarshal([]byte(value), &pair) != nil || len(pair) != 2 ||
+		pair[0] == "" || pair[1] == "" || strings.Contains(pair[0], "::") {
+		return value
+	}
+	configID := a.effectiveModelConfigOptionID()
+	if a.sessionConfigOptionAdvertisesValue(agentSessionID, configID, value) {
+		return value
+	}
+	qualified := pair[0] + "::" + pair[1]
+	if a.sessionConfigOptionAdvertisesValue(agentSessionID, configID, qualified) {
+		return qualified
+	}
+	return value
+}
+
 func (a *standardACPAdapter) effectivePermissionConfigOptionID() string {
 	if configured := strings.TrimSpace(a.config.permissionConfigOptionID); configured != "" {
 		return configured
@@ -298,19 +328,6 @@ func (a *standardACPAdapter) effectivePermissionConfigOptionID() string {
 		return ""
 	}
 	return "mode"
-}
-
-func (a *standardACPAdapter) effectiveReasoningConfigOptionID(supported map[string]bool) string {
-	if configured := strings.TrimSpace(a.config.reasoningConfigOptionID); configured != "" {
-		if supported[configured] {
-			return configured
-		}
-		return ""
-	}
-	if a.config.restrictConfigOptions {
-		return ""
-	}
-	return acpReasoningConfigOptionID(supported)
 }
 
 // RequiresNewSessionForSettings implements NewSessionSettingsAdapter for
@@ -340,7 +357,7 @@ func (a *standardACPAdapter) ValidateSessionSettings(session Session, patch Sess
 		return nil
 	}
 	if patch.Model != nil {
-		model := strings.TrimSpace(*patch.Model)
+		model := a.liveModelChoice(session.AgentSessionID, *patch.Model)
 		modelConfigID := a.effectiveModelConfigOptionID()
 		if model == "" || modelConfigID == "" || !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, model) {
 			return fmt.Errorf("agent session ACP model %q is not advertised", model)
@@ -471,7 +488,7 @@ func (a *standardACPAdapter) ApplySessionSettings(
 
 	modelSet := false
 	if patch.Model != nil {
-		model := strings.TrimSpace(*patch.Model)
+		model := a.liveModelChoice(session.AgentSessionID, *patch.Model)
 		// A model the live agent advertises as a selectable option can be
 		// switched in place via set_config_option, even if it is a concrete id
 		// (e.g. Opus 4.6) rather than one of the static aliases. Only models the

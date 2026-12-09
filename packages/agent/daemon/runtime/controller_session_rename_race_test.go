@@ -241,17 +241,32 @@ func TestControllerSetTitleDuringActiveTurnSurvivesCompletion(t *testing.T) {
 func TestControllerLateProviderTitleCannotOverwriteUserRename(t *testing.T) {
 	t.Parallel()
 
+	t.Run("inherited title", func(t *testing.T) {
+		assertLateProviderTitleCannotOverwrite(t, "Inherited title", "")
+	})
+	t.Run("manual rename", func(t *testing.T) {
+		assertLateProviderTitleCannotOverwrite(t, "Initial title", "User title")
+	})
+}
+
+func assertLateProviderTitleCannotOverwrite(t *testing.T, initialTitle, renamedTitle string) {
+	t.Helper()
+
 	adapter := newLateProviderTitleAdapter()
+	releaseTurn := sync.OnceFunc(func() { close(adapter.releases) })
+	t.Cleanup(releaseTurn)
 	reporter := &recordingReporter{}
 	observer := &recordingStreamObserver{}
 	controller := NewController([]Adapter{adapter}, reporter)
 	controller.SetStreamEventObserver(observer)
 
 	started, err := controller.Start(context.Background(), StartInput{
-		RoomID:         "room-1",
-		AgentSessionID: "agent-session-1",
-		Provider:       ProviderCodex,
-		Title:          "Initial title",
+		RoomID:                  "room-1",
+		AgentSessionID:          "agent-session-1",
+		Provider:                ProviderCodex,
+		Title:                   initialTitle,
+		InitialTitleEstablished: renamedTitle == "",
+		ProtectTitle:            renamedTitle == "",
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -266,35 +281,43 @@ func TestControllerLateProviderTitleCannotOverwriteUserRename(t *testing.T) {
 	}
 	<-adapter.started
 
-	if _, err := controller.SetTitle(context.Background(), "room-1", started.Session.AgentSessionID, "User title"); err != nil {
-		t.Fatalf("SetTitle: %v", err)
+	wantTitle := initialTitle
+	if renamedTitle != "" {
+		if _, err := controller.SetTitle(context.Background(), "room-1", started.Session.AgentSessionID, renamedTitle); err != nil {
+			t.Fatalf("SetTitle: %v", err)
+		}
+		wantTitle = renamedTitle
 	}
 	adapter.emitTitle <- "Provider old title"
 	<-adapter.titleEmitted
 
-	if session, ok := controller.get("room-1", started.Session.AgentSessionID); !ok || session.Title != "User title" {
-		t.Fatalf("session title after late provider title = %q, want user title", session.Title)
+	if session, ok := controller.get("room-1", started.Session.AgentSessionID); !ok || session.Title != wantTitle {
+		t.Fatalf("session title after late provider title = %q, want %q", session.Title, wantTitle)
 	}
 	// The late provider title must never surface in the stream projection.
-	assertStreamKeepsUserTitle(t, observer.statePatches(), "User title", "Initial title")
+	patches := observer.statePatches()
+	assertStreamKeepsUserTitle(t, patches, wantTitle, "Provider old title")
+	if renamedTitle != "" {
+		assertStreamKeepsUserTitle(t, patches, wantTitle, initialTitle)
+	}
 
-	adapter.releases <- struct{}{}
+	releaseTurn()
 	waitForCondition(t, func() bool {
 		session, ok := controller.get("room-1", started.Session.AgentSessionID)
-		return ok && session.Status == SessionStatusReady && session.Title == "User title"
+		return ok && session.Status == SessionStatusReady && session.Title == wantTitle
 	})
 
 	completionPatch := observer.waitForCompletionPatch(t, execResult.TurnID)
-	if strings.TrimSpace(completionPatch.Title) != "User title" {
-		t.Fatalf("stream completion patch title = %q, want user title", completionPatch.Title)
+	if strings.TrimSpace(completionPatch.Title) != wantTitle {
+		t.Fatalf("stream completion patch title = %q, want %q", completionPatch.Title, wantTitle)
 	}
 	reports := reporter.waitForReports(t, "turn completion report", func(calls []reportCall) bool {
 		_, ok := completionReport(calls, execResult.TurnID)
 		return ok
 	})
 	if completion, ok := completionReport(reports, execResult.TurnID); ok {
-		if titles := reportStatePatchTitles(completion); len(titles) == 0 || titles[len(titles)-1] != "User title" {
-			t.Fatalf("completion report titles = %v, want final user title", titles)
+		if titles := reportStatePatchTitles(completion); len(titles) == 0 || titles[len(titles)-1] != wantTitle {
+			t.Fatalf("completion report titles = %v, want %q", titles, wantTitle)
 		}
 	} else {
 		t.Fatalf("completion report missing; reports=%#v", reports)

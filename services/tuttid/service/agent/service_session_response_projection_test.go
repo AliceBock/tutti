@@ -9,6 +9,43 @@ import (
 	tuttimodeactivationbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeactivation"
 )
 
+func TestSessionDetailKeepsEstablishedTitleWhenRuntimeIsNewer(t *testing.T) {
+	runtime := newFakeRuntime()
+	runtime.sessions["ws-1:session-1"] = ProviderRuntimeSession{
+		ID:                "session-1",
+		WorkspaceID:       "ws-1",
+		Provider:          "codex",
+		ProviderSessionID: "live-provider-session",
+		Title:             "Provider title from first prompt",
+		Status:            "ready",
+		UpdatedAtUnixMS:   200,
+	}
+	service := newIsolatedAgentService(runtime)
+	service.SessionReader = &fakeSessionReader{
+		sessions: map[string]PersistedSession{
+			"ws-1:session-1": {
+				ID:                     "session-1",
+				WorkspaceID:            "ws-1",
+				Provider:               "codex",
+				Title:                  "Inherited conversation title",
+				RailSectionKey:         "conversations",
+				LastEventUnixMS:        100,
+				InternalRuntimeContext: map[string]any{"tuttiInitialTitleEstablished": true},
+			},
+		},
+	}
+	detail, err := service.GetDetailWithProjection(t.Context(), "ws-1", "session-1", SessionDetailProjectionMessageHydration)
+	if err != nil {
+		t.Fatalf("GetDetailWithProjection: %v", err)
+	}
+	if got := value(detail.Session.Title); got != "Inherited conversation title" {
+		t.Fatalf("detail title = %q, want inherited conversation title", got)
+	}
+	if detail.Session.ProviderSessionID != "live-provider-session" {
+		t.Fatalf("detail lost live provider session identity: %q", detail.Session.ProviderSessionID)
+	}
+}
+
 func TestUpdateTitleReturnsCanonicalTuttiModeActivationProjection(t *testing.T) {
 	runtime := newFakeRuntime()
 	runtime.sessions["ws-1:session-1"] = ProviderRuntimeSession{

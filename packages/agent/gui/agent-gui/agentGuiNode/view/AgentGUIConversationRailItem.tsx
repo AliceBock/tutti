@@ -66,7 +66,8 @@ function agentGUIConversationRailTitle(
   labels: AgentGUIConversationRailLabels,
   uiLanguage: UiLanguage
 ): string {
-  return conversationPlainTitle(item, labels, uiLanguage);
+  const title = conversationPlainTitle(item, labels, uiLanguage);
+  return item.handoffOrdinal ? `${title} (${item.handoffOrdinal})` : title;
 }
 
 interface AgentGUIConversationRailItemProps {

@@ -34,6 +34,7 @@ export interface AgentConversationRailSummary {
   cwd: string;
   handoffGroupId?: string | null;
   latestHandoffMessageAtUnixMs?: number;
+  handoffOrdinal?: number;
   id: string;
   isolation?: AgentActivitySession["isolation"];
   needsUserAction?: boolean;
@@ -85,6 +86,7 @@ export function projectCanonicalAgentGUIConversationSummaries(
         ? { handoffGroupId: item.session.handoffGroupId.trim() }
         : {}),
       latestHandoffMessageAtUnixMs: item.session.latestHandoffMessageAtUnixMs,
+      handoffOrdinal: item.session.handoffOrdinal,
       id: item.session.agentSessionId,
       isolation: item.session.isolation,
       needsUserAction:

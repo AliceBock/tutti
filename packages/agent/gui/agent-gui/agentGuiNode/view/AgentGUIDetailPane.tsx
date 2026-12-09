@@ -1,3 +1,4 @@
+import { withAgentHandoffSource } from "../composer/agentHandoffDestinations";
 import { memo, useCallback, useMemo, useRef } from "react";
 import type { AgentTranscriptVirtualScrollController } from "../../../shared/agentConversation/components/AgentTranscriptView";
 import { latestAssistantMessageText } from "../../../shared/agentConversation/projection/agentConversationProjection";
@@ -310,11 +311,10 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
       composerActivePrompt?.kind,
       viewModel.interaction
     );
-  const homeComposerProviderTargets = homeTargetProjection.agentTargets;
   const selectedHomeComposerTarget = homeTargetProjection.selectedAgentTarget;
   const composerProviderTargets =
     viewModel.rail.activeConversationId === null
-      ? homeComposerProviderTargets
+      ? homeTargetProjection.agentTargets
       : viewModel.rail.agentTargets;
   const composerHandoffProviderTargets = viewModel.composer.handoffAgentTargets;
   const composerProvider =
@@ -617,6 +617,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
   const { bottomDockComposerProps, selectionProps, sidePane } = useSideChrome({
     availableSkills: viewModel.composer.availableSkills,
     baseComposerProps,
+    handoffGroupId: viewModel.rail.activeConversation?.handoffGroupId,
     controller: sideConversation,
     conversationFlowLabels,
     isVisible,
@@ -693,8 +694,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
       onSelectSuggestionAction={handleHomeSuggestionAction}
     />
   ) : null;
-  const forkedFrom = detail.conversationDetail?.session.forkedFrom ?? null;
-  return (
+  const content = (
     <main
       className={styles.detail}
       aria-busy={timelineInteractionLocked || undefined}
@@ -726,7 +726,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
               conversationFlowEmpty={conversationFlowEmpty}
               conversationFlowLabels={conversationFlowLabels}
               followEndMode={followEndMode}
-              forkedFrom={forkedFrom}
+              forkedFrom={detail.conversationDetail?.session.forkedFrom ?? null}
               hasActiveConversation={hasActiveConversation}
               homeContent={homeContent}
               isLoadingOlderMessages={viewModel.detail.isLoadingOlderMessages}
@@ -796,4 +796,5 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
       </div>
     </main>
   );
+  return withAgentHandoffSource(viewModel.rail.activeConversationId, content);
 });

@@ -5652,6 +5652,14 @@ type AgentActivityMessageSemantics struct {
 	UserVisibleAssistantResponse *bool   `json:"userVisibleAssistantResponse,omitempty"`
 }
 
+// AgentHandoffDestination defines model for AgentHandoffDestination.
+type AgentHandoffDestination struct {
+	AgentSessionId string `json:"agentSessionId"`
+	AgentTargetId  string `json:"agentTargetId"`
+	Ordinal        int    `json:"ordinal"`
+	Title          string `json:"title"`
+}
+
 // AgentModelBinding Per-workspace default model configuration for one agent target. Empty modelPlanId means the target keeps its provider-native model source.
 type AgentModelBinding struct {
 	AgentTargetId string     `json:"agentTargetId"`
@@ -8089,6 +8097,28 @@ type GlobalAgentActivityTimeBounds struct {
 	ServerNowUnixMs     int64 `json:"serverNowUnixMs"`
 }
 
+// HandoffCommit defines model for HandoffCommit.
+type HandoffCommit struct {
+	Branch     string `json:"branch"`
+	Repository string `json:"repository"`
+	Sha        string `json:"sha"`
+}
+
+// HandoffSharedCommitRecord defines model for HandoffSharedCommitRecord.
+type HandoffSharedCommitRecord struct {
+	Commit          HandoffCommit `json:"commit"`
+	Note            string        `json:"note"`
+	Revision        int           `json:"revision"`
+	SourceSessionId string        `json:"sourceSessionId"`
+	UpdatedAtUnixMs int64         `json:"updatedAtUnixMs"`
+}
+
+// HandoffSharedSnapshot defines model for HandoffSharedSnapshot.
+type HandoffSharedSnapshot struct {
+	Commit   *HandoffSharedCommitRecord `json:"commit,omitempty"`
+	SharedId *string                    `json:"sharedId,omitempty"`
+}
+
 // HealthStatusResponse defines model for HealthStatusResponse.
 type HealthStatusResponse struct {
 	Service string                     `json:"service"`
@@ -8966,6 +8996,13 @@ type PutWorkspaceAgentRequest struct {
 // PutWorkspaceWorkbenchRequest defines model for PutWorkspaceWorkbenchRequest.
 type PutWorkspaceWorkbenchRequest struct {
 	Snapshot WorkbenchSnapshot `json:"snapshot"`
+}
+
+// RecordHandoffCommitRequest defines model for RecordHandoffCommitRequest.
+type RecordHandoffCommitRequest struct {
+	Commit           HandoffCommit `json:"commit"`
+	ExpectedRevision int           `json:"expectedRevision"`
+	Note             *string       `json:"note,omitempty"`
 }
 
 // RecoverWorkspaceAgentEditRetryRequest defines model for RecoverWorkspaceAgentEditRetryRequest.
@@ -9913,7 +9950,10 @@ type WorkspaceAgentSession struct {
 
 	// HandoffGroupId Canonical identifier shared by two or more live sessions linked through handoff in the same workspace. Omitted or null for ungrouped sessions.
 	HandoffGroupId *string `json:"handoffGroupId,omitempty"`
-	Id             string  `json:"id"`
+
+	// HandoffOrdinal Stable display number within the Handoff group for this Agent Target.
+	HandoffOrdinal *int   `json:"handoffOrdinal,omitempty"`
+	Id             string `json:"id"`
 
 	// Imported Protocol v2. True when the session was imported from external provider history. Explicit field extracted from runtimeContext.
 	Imported bool `json:"imported"`
@@ -11512,6 +11552,12 @@ type GoalControlWorkspaceAgentSessionParamsXTuttiAgentCommandOrigin string
 // ReserveAgentSessionHandoffJSONBody defines parameters for ReserveAgentSessionHandoff.
 type ReserveAgentSessionHandoffJSONBody struct {
 	AgentTargetId string `json:"agentTargetId"`
+
+	// CreateRequestId Reserve a new session idempotently for this create action.
+	CreateRequestId *string `json:"createRequestId,omitempty"`
+
+	// DestinationSessionId Use this exact live session in the current Handoff group.
+	DestinationSessionId *string `json:"destinationSessionId,omitempty"`
 }
 
 // SendWorkspaceAgentSessionInputParams defines parameters for SendWorkspaceAgentSessionInput.
@@ -11833,6 +11879,9 @@ type GoalControlWorkspaceAgentSessionJSONRequestBody = WorkspaceAgentSessionGoal
 
 // ReserveAgentSessionHandoffJSONRequestBody defines body for ReserveAgentSessionHandoff for application/json ContentType.
 type ReserveAgentSessionHandoffJSONRequestBody ReserveAgentSessionHandoffJSONBody
+
+// RecordHandoffSharedCommitJSONRequestBody defines body for RecordHandoffSharedCommit for application/json ContentType.
+type RecordHandoffSharedCommitJSONRequestBody = RecordHandoffCommitRequest
 
 // SendWorkspaceAgentSessionInputJSONRequestBody defines body for SendWorkspaceAgentSessionInput for application/json ContentType.
 type SendWorkspaceAgentSessionInputJSONRequestBody = SendWorkspaceAgentSessionInputRequest

@@ -304,6 +304,26 @@ export const en = {
       insufficientCreditsUnknownMessage:
         "Your Tutti credits are insufficient. Review credit options to continue"
     },
+    handoffSharing: {
+      title: "Group sharing",
+      description: "Shared by the sessions in this Handoff group.",
+      commitTitle: "Commit record",
+      repository: "Repository",
+      sha: "SHA",
+      branch: "Branch",
+      empty: "No commit recorded yet.",
+      note: "Note",
+      record: "Record current commit",
+      update: "Update commit record",
+      insert: "Insert commit record",
+      cancel: "Cancel",
+      confirm: "Save commit record",
+      loadingFailed: "Could not open the group’s shared record.",
+      noCommit: "This session’s directory has no Git commit to record.",
+      conflict:
+        "The commit or shared record changed. Preview it again before saving.",
+      saveFailed: "Could not record the current commit."
+    },
     agentHandoff: {
       opening: "Opening the paired conversation…",
       ready: "Handoff draft ready",

@@ -99,6 +99,7 @@ export interface AgentActivitySession {
   /** Canonical identifier shared by live sessions linked through handoff. */
   handoffGroupId?: string | null;
   latestHandoffMessageAtUnixMs?: number;
+  handoffOrdinal?: number;
   title: string;
   activeTurnId: string | null;
   activeTurn: AgentActivityTurn | null;

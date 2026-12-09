@@ -350,9 +350,21 @@ type ServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	// List other live sessions in this Handoff group
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
+	ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
 	// Resolve the paired session for a Handoff target
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
 	ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	// Read the current session's Handoff shared record
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared)
+	GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	// Preview the current session's Git commit
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit)
+	PreviewHandoffSharedCommit(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	// Save the confirmed Git commit to the Handoff group
+	// (PUT /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit)
+	RecordHandoffSharedCommit(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
 	// Send user input to one workspace agent session
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input)
 	SendWorkspaceAgentSessionInput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params SendWorkspaceAgentSessionInputParams)
@@ -4788,6 +4800,47 @@ func (siw *ServerInterfaceWrapper) ReconcileWorkspaceAgentSessionGoal(w http.Res
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgentSessionHandoffDestinations operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentSessionID" -------------
+	var agentSessionID AgentSessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentSessionID", r.PathValue("agentSessionID"), &agentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentSessionHandoffDestinations(w, r, workspaceID, agentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReserveAgentSessionHandoff operation middleware
 func (siw *ServerInterfaceWrapper) ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request) {
 
@@ -4820,6 +4873,129 @@ func (siw *ServerInterfaceWrapper) ReserveAgentSessionHandoff(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReserveAgentSessionHandoff(w, r, workspaceID, agentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHandoffShared operation middleware
+func (siw *ServerInterfaceWrapper) GetHandoffShared(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentSessionID" -------------
+	var agentSessionID AgentSessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentSessionID", r.PathValue("agentSessionID"), &agentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHandoffShared(w, r, workspaceID, agentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewHandoffSharedCommit operation middleware
+func (siw *ServerInterfaceWrapper) PreviewHandoffSharedCommit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentSessionID" -------------
+	var agentSessionID AgentSessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentSessionID", r.PathValue("agentSessionID"), &agentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewHandoffSharedCommit(w, r, workspaceID, agentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordHandoffSharedCommit operation middleware
+func (siw *ServerInterfaceWrapper) RecordHandoffSharedCommit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentSessionID" -------------
+	var agentSessionID AgentSessionID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentSessionID", r.PathValue("agentSessionID"), &agentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordHandoffSharedCommit(w, r, workspaceID, agentSessionID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12270,7 +12446,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal", wrapper.GetWorkspaceAgentSessionGoal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal", wrapper.GoalControlWorkspaceAgentSession)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile", wrapper.ReconcileWorkspaceAgentSessionGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff", wrapper.ListAgentSessionHandoffDestinations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff", wrapper.ReserveAgentSessionHandoff)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared", wrapper.GetHandoffShared)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit", wrapper.PreviewHandoffSharedCommit)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit", wrapper.RecordHandoffSharedCommit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input", wrapper.SendWorkspaceAgentSessionInput)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/interactives/{requestID}/response", wrapper.SubmitWorkspaceAgentInteractive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/messages", wrapper.ListWorkspaceAgentSessionMessages)
@@ -22671,6 +22851,75 @@ func (response ReconcileWorkspaceAgentSessionGoal503JSONResponse) VisitReconcile
 	return err
 }
 
+type ListAgentSessionHandoffDestinationsRequestObject struct {
+	WorkspaceID    WorkspaceID    `json:"workspaceID"`
+	AgentSessionID AgentSessionID `json:"agentSessionID"`
+}
+
+type ListAgentSessionHandoffDestinationsResponseObject interface {
+	VisitListAgentSessionHandoffDestinationsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentSessionHandoffDestinations200JSONResponse []AgentHandoffDestination
+
+func (response ListAgentSessionHandoffDestinations200JSONResponse) VisitListAgentSessionHandoffDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentSessionHandoffDestinations401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response ListAgentSessionHandoffDestinations401JSONResponse) VisitListAgentSessionHandoffDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentSessionHandoffDestinations502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response ListAgentSessionHandoffDestinations502JSONResponse) VisitListAgentSessionHandoffDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentSessionHandoffDestinations503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ListAgentSessionHandoffDestinations503JSONResponse) VisitListAgentSessionHandoffDestinationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReserveAgentSessionHandoffRequestObject struct {
 	WorkspaceID    WorkspaceID    `json:"workspaceID"`
 	AgentSessionID AgentSessionID `json:"agentSessionID"`
@@ -22780,6 +23029,352 @@ type ReserveAgentSessionHandoff503JSONResponse struct {
 }
 
 func (response ReserveAgentSessionHandoff503JSONResponse) VisitReserveAgentSessionHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffSharedRequestObject struct {
+	WorkspaceID    WorkspaceID    `json:"workspaceID"`
+	AgentSessionID AgentSessionID `json:"agentSessionID"`
+}
+
+type GetHandoffSharedResponseObject interface {
+	VisitGetHandoffSharedResponse(w http.ResponseWriter) error
+}
+
+type GetHandoffShared200JSONResponse HandoffSharedSnapshot
+
+func (response GetHandoffShared200JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response GetHandoffShared400JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response GetHandoffShared401JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response GetHandoffShared404JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared409JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response GetHandoffShared409JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared502JSONResponse ApiErrorResponse
+
+func (response GetHandoffShared502JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHandoffShared503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response GetHandoffShared503JSONResponse) VisitGetHandoffSharedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommitRequestObject struct {
+	WorkspaceID    WorkspaceID    `json:"workspaceID"`
+	AgentSessionID AgentSessionID `json:"agentSessionID"`
+}
+
+type PreviewHandoffSharedCommitResponseObject interface {
+	VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error
+}
+
+type PreviewHandoffSharedCommit200JSONResponse HandoffCommit
+
+func (response PreviewHandoffSharedCommit200JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response PreviewHandoffSharedCommit400JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response PreviewHandoffSharedCommit401JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response PreviewHandoffSharedCommit404JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit409JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response PreviewHandoffSharedCommit409JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit502JSONResponse ApiErrorResponse
+
+func (response PreviewHandoffSharedCommit502JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewHandoffSharedCommit503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response PreviewHandoffSharedCommit503JSONResponse) VisitPreviewHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommitRequestObject struct {
+	WorkspaceID    WorkspaceID    `json:"workspaceID"`
+	AgentSessionID AgentSessionID `json:"agentSessionID"`
+	Body           *RecordHandoffSharedCommitJSONRequestBody
+}
+
+type RecordHandoffSharedCommitResponseObject interface {
+	VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error
+}
+
+type RecordHandoffSharedCommit200JSONResponse HandoffSharedSnapshot
+
+func (response RecordHandoffSharedCommit200JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response RecordHandoffSharedCommit400JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response RecordHandoffSharedCommit401JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response RecordHandoffSharedCommit404JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit409JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response RecordHandoffSharedCommit409JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit502JSONResponse ApiErrorResponse
+
+func (response RecordHandoffSharedCommit502JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordHandoffSharedCommit503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response RecordHandoffSharedCommit503JSONResponse) VisitRecordHandoffSharedCommitResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -42610,9 +43205,21 @@ type StrictServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(ctx context.Context, request ReconcileWorkspaceAgentSessionGoalRequestObject) (ReconcileWorkspaceAgentSessionGoalResponseObject, error)
+	// List other live sessions in this Handoff group
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
+	ListAgentSessionHandoffDestinations(ctx context.Context, request ListAgentSessionHandoffDestinationsRequestObject) (ListAgentSessionHandoffDestinationsResponseObject, error)
 	// Resolve the paired session for a Handoff target
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
 	ReserveAgentSessionHandoff(ctx context.Context, request ReserveAgentSessionHandoffRequestObject) (ReserveAgentSessionHandoffResponseObject, error)
+	// Read the current session's Handoff shared record
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared)
+	GetHandoffShared(ctx context.Context, request GetHandoffSharedRequestObject) (GetHandoffSharedResponseObject, error)
+	// Preview the current session's Git commit
+	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit)
+	PreviewHandoffSharedCommit(ctx context.Context, request PreviewHandoffSharedCommitRequestObject) (PreviewHandoffSharedCommitResponseObject, error)
+	// Save the confirmed Git commit to the Handoff group
+	// (PUT /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit)
+	RecordHandoffSharedCommit(ctx context.Context, request RecordHandoffSharedCommitRequestObject) (RecordHandoffSharedCommitResponseObject, error)
 	// Send user input to one workspace agent session
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/input)
 	SendWorkspaceAgentSessionInput(ctx context.Context, request SendWorkspaceAgentSessionInputRequestObject) (SendWorkspaceAgentSessionInputResponseObject, error)
@@ -46343,6 +46950,33 @@ func (sh *strictHandler) ReconcileWorkspaceAgentSessionGoal(w http.ResponseWrite
 	}
 }
 
+// ListAgentSessionHandoffDestinations operation middleware
+func (sh *strictHandler) ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+	var request ListAgentSessionHandoffDestinationsRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.AgentSessionID = agentSessionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentSessionHandoffDestinations(ctx, request.(ListAgentSessionHandoffDestinationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentSessionHandoffDestinations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentSessionHandoffDestinationsResponseObject); ok {
+		if err := validResponse.VisitListAgentSessionHandoffDestinationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReserveAgentSessionHandoff operation middleware
 func (sh *strictHandler) ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
 	var request ReserveAgentSessionHandoffRequestObject
@@ -46372,6 +47006,96 @@ func (sh *strictHandler) ReserveAgentSessionHandoff(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReserveAgentSessionHandoffResponseObject); ok {
 		if err := validResponse.VisitReserveAgentSessionHandoffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHandoffShared operation middleware
+func (sh *strictHandler) GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+	var request GetHandoffSharedRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.AgentSessionID = agentSessionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetHandoffShared(ctx, request.(GetHandoffSharedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHandoffShared")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHandoffSharedResponseObject); ok {
+		if err := validResponse.VisitGetHandoffSharedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewHandoffSharedCommit operation middleware
+func (sh *strictHandler) PreviewHandoffSharedCommit(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+	var request PreviewHandoffSharedCommitRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.AgentSessionID = agentSessionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewHandoffSharedCommit(ctx, request.(PreviewHandoffSharedCommitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewHandoffSharedCommit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewHandoffSharedCommitResponseObject); ok {
+		if err := validResponse.VisitPreviewHandoffSharedCommitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordHandoffSharedCommit operation middleware
+func (sh *strictHandler) RecordHandoffSharedCommit(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+	var request RecordHandoffSharedCommitRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.AgentSessionID = agentSessionID
+
+	var body RecordHandoffSharedCommitJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RecordHandoffSharedCommit(ctx, request.(RecordHandoffSharedCommitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordHandoffSharedCommit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordHandoffSharedCommitResponseObject); ok {
+		if err := validResponse.VisitRecordHandoffSharedCommitResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -3,6 +3,7 @@ import { cn } from "../../../app/renderer/lib/utils";
 import styles from "../AgentGUINode.styles";
 import type { AgentGUIAgentTarget } from "../../../types";
 import { filterAgentHandoffTargets } from "./handoffTargetPresentation";
+import { useAgentHandoffDestinations } from "./agentHandoffDestinations";
 
 interface Input {
   layoutMode: "dock" | "embedded" | "hero";
@@ -22,6 +23,7 @@ interface Input {
 }
 
 export function useComposerProviderTargets(input: Input) {
+  const chooseDestination = useAgentHandoffDestinations() !== null;
   const {
     layoutMode,
     provider,
@@ -65,7 +67,8 @@ export function useComposerProviderTargets(input: Input) {
       : providerSwitchTargets;
   const handoffMenuTargets = filterAgentHandoffTargets(
     handoffAgentTargets ?? providerMenuTargets,
-    selectedProviderSwitchTarget
+    selectedProviderSwitchTarget,
+    chooseDestination
   );
   const selectedProviderLabel =
     selectedProviderSwitchTarget?.label ??

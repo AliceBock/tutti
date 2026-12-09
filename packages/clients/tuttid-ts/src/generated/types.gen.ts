@@ -2055,6 +2055,31 @@ export type WorkspaceAgentSource = "user" | "legacy_binding";
 
 export type WorkspaceAgentProvider = string;
 
+export type HandoffCommit = {
+  repository: string;
+  branch: string;
+  sha: string;
+};
+
+export type HandoffSharedCommitRecord = {
+  commit: HandoffCommit;
+  note: string;
+  sourceSessionId: string;
+  updatedAtUnixMs: number;
+  revision: number;
+};
+
+export type HandoffSharedSnapshot = {
+  sharedId?: string;
+  commit?: HandoffSharedCommitRecord;
+};
+
+export type RecordHandoffCommitRequest = {
+  commit: HandoffCommit;
+  expectedRevision: number;
+  note?: string;
+};
+
 export type AgentSessionComposerSettings = {
   /**
    * Enables the Codex-specific saver subagent mode
@@ -2725,6 +2750,13 @@ export type ForkWorkspaceAgentSessionRequest = {
   point: WorkspaceAgentSessionForkPoint;
 };
 
+export type AgentHandoffDestination = {
+  agentSessionId: string;
+  agentTargetId: string;
+  title: string;
+  ordinal: number;
+};
+
 export type WorkspaceAgentSession = {
   id: string;
   kind: WorkspaceAgentSessionKind;
@@ -2771,6 +2803,10 @@ export type WorkspaceAgentSession = {
    * Canonical identifier shared by two or more live sessions linked through handoff in the same workspace. Omitted or null for ungrouped sessions.
    */
   handoffGroupId?: string | null;
+  /**
+   * Stable display number within the Handoff group for this Agent Target.
+   */
+  handoffOrdinal?: number;
   /**
    * Timestamp of the latest user or assistant message in this handoff session
    */
@@ -8136,9 +8172,205 @@ export type ListModelPlanReferencesResponses = {
 export type ListModelPlanReferencesResponse =
   ListModelPlanReferencesResponses[keyof ListModelPlanReferencesResponses];
 
+export type GetHandoffSharedData = {
+  body?: never;
+  path: {
+    workspaceID: string;
+    agentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared";
+};
+
+export type GetHandoffSharedErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  409: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type GetHandoffSharedError =
+  GetHandoffSharedErrors[keyof GetHandoffSharedErrors];
+
+export type GetHandoffSharedResponses = {
+  /**
+   * Current Handoff shared record
+   */
+  200: HandoffSharedSnapshot;
+};
+
+export type GetHandoffSharedResponse =
+  GetHandoffSharedResponses[keyof GetHandoffSharedResponses];
+
+export type PreviewHandoffSharedCommitData = {
+  body?: never;
+  path: {
+    workspaceID: string;
+    agentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit";
+};
+
+export type PreviewHandoffSharedCommitErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  409: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type PreviewHandoffSharedCommitError =
+  PreviewHandoffSharedCommitErrors[keyof PreviewHandoffSharedCommitErrors];
+
+export type PreviewHandoffSharedCommitResponses = {
+  /**
+   * Git commit at the current session directory
+   */
+  200: HandoffCommit;
+};
+
+export type PreviewHandoffSharedCommitResponse =
+  PreviewHandoffSharedCommitResponses[keyof PreviewHandoffSharedCommitResponses];
+
+export type RecordHandoffSharedCommitData = {
+  body: RecordHandoffCommitRequest;
+  path: {
+    workspaceID: string;
+    agentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit";
+};
+
+export type RecordHandoffSharedCommitErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  409: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type RecordHandoffSharedCommitError =
+  RecordHandoffSharedCommitErrors[keyof RecordHandoffSharedCommitErrors];
+
+export type RecordHandoffSharedCommitResponses = {
+  /**
+   * Updated Handoff shared record
+   */
+  200: HandoffSharedSnapshot;
+};
+
+export type RecordHandoffSharedCommitResponse =
+  RecordHandoffSharedCommitResponses[keyof RecordHandoffSharedCommitResponses];
+
+export type ListAgentSessionHandoffDestinationsData = {
+  body?: never;
+  path: {
+    workspaceID: string;
+    agentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff";
+};
+
+export type ListAgentSessionHandoffDestinationsErrors = {
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListAgentSessionHandoffDestinationsError =
+  ListAgentSessionHandoffDestinationsErrors[keyof ListAgentSessionHandoffDestinationsErrors];
+
+export type ListAgentSessionHandoffDestinationsResponses = {
+  /**
+   * Handoff group destinations
+   */
+  200: Array<AgentHandoffDestination>;
+};
+
+export type ListAgentSessionHandoffDestinationsResponse =
+  ListAgentSessionHandoffDestinationsResponses[keyof ListAgentSessionHandoffDestinationsResponses];
+
 export type ReserveAgentSessionHandoffData = {
   body: {
     agentTargetId: string;
+    /**
+     * Use this exact live session in the current Handoff group.
+     */
+    destinationSessionId?: string;
+    /**
+     * Reserve a new session idempotently for this create action.
+     */
+    createRequestId?: string;
   };
   path: {
     workspaceID: string;

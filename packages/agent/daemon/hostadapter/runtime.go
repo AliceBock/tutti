@@ -149,6 +149,7 @@ func (a *RuntimeController) Start(ctx context.Context, input host.RuntimeStartIn
 		MCPServers:              runtimeMCPServerBindings(input.MCPServers),
 		Title:                   input.Title,
 		InitialTitleEstablished: input.InitialTitleEstablished,
+		ProtectTitle:            input.ProtectTitle,
 		Visible:                 input.Visible,
 		RuntimeContext:          cloneMap(input.RuntimeContext),
 		ProviderTargetRef:       cloneMap(input.ProviderTargetRef),

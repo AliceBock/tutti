@@ -4,6 +4,10 @@ import type { AgentGUIAgentTarget } from "../../../types";
 import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings";
 import { AgentReplyActionContext } from "../../../shared/agentConversation/components/agentReplyActionContext";
 import { AgentHandoffMenu } from "../composer/AgentHandoffMenu";
+import {
+  useAgentHandoffDestinations,
+  type AgentHandoffTarget
+} from "../composer/agentHandoffDestinations";
 import { filterAgentHandoffTargets } from "../composer/handoffTargetPresentation";
 import type {
   AgentComposerQuoteBlock,
@@ -35,9 +39,11 @@ export function useAgentGUIDetailHandoff({
   const { activeConversation, activeConversationId } = viewModel.rail;
   return useOptionalStableEventCallback(
     onHandoffConversation && activeConversationId !== null
-      ? (target: AgentGUIAgentTarget, draftQuote?: AgentComposerQuoteBlock) =>
+      ? (target: AgentHandoffTarget, draftQuote?: AgentComposerQuoteBlock) =>
           onHandoffConversation({
             agentTargetId: target.agentTargetId ?? target.targetId,
+            destinationSessionId: target.destinationSessionId,
+            createNewHandoffSession: target.createNewHandoffSession,
             draftPrompt: draftQuote
               ? ""
               : buildAgentConversationHandoffPrompt({
@@ -75,16 +81,17 @@ export function AgentGUIReplyHandoff({
     | "handoffTargetShared"
   >;
   onHandoff?: (
-    target: AgentGUIAgentTarget,
+    target: AgentHandoffTarget,
     quote: AgentComposerQuoteBlock
   ) => void;
   showOwnershipLabels: boolean;
   sourceTarget: AgentGUIAgentTarget | null;
   targets: readonly AgentGUIAgentTarget[];
 }) {
+  const chooseDestination = useAgentHandoffDestinations() !== null;
   const menuTargets = useMemo(
-    () => filterAgentHandoffTargets(targets, sourceTarget),
-    [sourceTarget, targets]
+    () => filterAgentHandoffTargets(targets, sourceTarget, chooseDestination),
+    [sourceTarget, targets, chooseDestination]
   );
   const label = translate("agentHost.agentGui.handoffReply");
   const {

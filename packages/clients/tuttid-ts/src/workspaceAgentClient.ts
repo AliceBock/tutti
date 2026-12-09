@@ -40,6 +40,10 @@ import {
   readWorkspaceAgentSessionAttachment,
   recoverWorkspaceAgentEditRetry,
   reserveAgentSessionHandoff,
+  listAgentSessionHandoffDestinations,
+  getHandoffShared,
+  previewHandoffSharedCommit,
+  recordHandoffSharedCommit,
   resolveWorkspaceAgentSideCapabilities,
   renameAgentSessionRecording,
   restoreWorkspaceDeletedAgentSession,
@@ -111,6 +115,10 @@ type WorkspaceAgentClient = Pick<
   | "readWorkspaceAgentSessionAttachment"
   | "recoverEditRetry"
   | "reserveAgentSessionHandoff"
+  | "listAgentSessionHandoffDestinations"
+  | "getHandoffShared"
+  | "previewHandoffSharedCommit"
+  | "recordHandoffSharedCommit"
   | "resolveWorkspaceAgentSideCapabilities"
   | "renameAgentSessionRecording"
   | "restoreWorkspaceDeletedAgentSession"
@@ -137,16 +145,57 @@ export function createWorkspaceAgentClient(
   client: Client
 ): WorkspaceAgentClient {
   return {
+    async listAgentSessionHandoffDestinations(workspaceID, agentSessionID) {
+      return unwrapData(
+        await listAgentSessionHandoffDestinations({
+          client,
+          path: { workspaceID, agentSessionID }
+        }),
+        "List agent handoff destinations request failed."
+      );
+    },
+    async getHandoffShared(workspaceID, agentSessionID, signal) {
+      return unwrapData(
+        await getHandoffShared({
+          client,
+          path: { workspaceID, agentSessionID },
+          signal
+        }),
+        "Read Handoff shared record failed."
+      );
+    },
+    async previewHandoffSharedCommit(workspaceID, agentSessionID, signal) {
+      return unwrapData(
+        await previewHandoffSharedCommit({
+          client,
+          path: { workspaceID, agentSessionID },
+          signal
+        }),
+        "Preview Handoff commit failed."
+      );
+    },
+    async recordHandoffSharedCommit(workspaceID, agentSessionID, body, signal) {
+      return unwrapData(
+        await recordHandoffSharedCommit({
+          client,
+          path: { workspaceID, agentSessionID },
+          body,
+          signal
+        }),
+        "Save Handoff commit failed."
+      );
+    },
     async reserveAgentSessionHandoff(
       workspaceID,
       agentSessionID,
-      agentTargetId
+      agentTargetId,
+      choice
     ) {
       return unwrapData(
         await reserveAgentSessionHandoff({
           client,
           path: { workspaceID, agentSessionID },
-          body: { agentTargetId }
+          body: { agentTargetId, ...choice }
         }),
         "Reserve agent handoff session request failed."
       ).agentSessionId;

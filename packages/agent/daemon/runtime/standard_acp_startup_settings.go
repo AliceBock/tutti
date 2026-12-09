@@ -80,12 +80,15 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 	// it, continuing on its default would make the visible selection disagree
 	// with the provider request. Other non-identity settings remain best-effort.
 	modelConfigID := a.effectiveModelConfigOptionID()
+	settings.Model = a.liveModelChoice(session.AgentSessionID, settings.Model)
 	if explicitModel && !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, settings.Model) {
 		return fmt.Errorf("agent session ACP model %q is not advertised", settings.Model)
 	}
-	if settings.Model == "" &&
-		a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, preferences.model) {
-		settings.Model = preferences.model
+	if settings.Model == "" {
+		preferred := a.liveModelChoice(session.AgentSessionID, preferences.model)
+		if a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, modelConfigID, preferred) {
+			settings.Model = preferred
+		}
 	}
 	if settings.ReasoningEffort == "" && a.config.setModelReasoningEffortMeta {
 		// setSessionModel resolves the preference against the selected model's
@@ -112,7 +115,7 @@ func (a *standardACPAdapter) applySessionConfigOptions(
 		a.updateSessionConfigOption(session.AgentSessionID, modelConfigID, model)
 	}
 	reasoning := strings.TrimSpace(settings.ReasoningEffort)
-	reasoningConfigID := a.effectiveReasoningConfigOptionID(supported)
+	reasoningConfigID := a.sessionReasoningConfigOptionID(session.AgentSessionID)
 	if explicitEffort && !a.sessionConfigOptionAdvertisesValue(session.AgentSessionID, reasoningConfigID, reasoning) {
 		return fmt.Errorf("agent session ACP reasoning effort %q is not advertised for the selected model", reasoning)
 	}

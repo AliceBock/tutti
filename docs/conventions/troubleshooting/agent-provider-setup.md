@@ -15,8 +15,24 @@ Provider discovery, installation, authentication, models, configuration, and run
   it before moving the stale lock aside. Never move the lock of a live process.
   See [runtime overrides](../runtime-overrides.md) for using a compatible
   existing Harness installation.
+- If an existing DSH conversation fails to send with `unknown model`, compare
+  the saved provider and model with the options from the selected ACP executable.
+  Standalone OpenMA does not load the old ACP profile's provider configuration.
+  Configure the same route in its home overlay or pass a dedicated provider
+  bundle with `dsh-acp --bundle <bundle-directory>`. Keep credential references
+  in the provider configuration. Tutti recognizes legacy JSON model pairs when
+  the live catalog advertises the matching provider-qualified model.
+- If DSH lists a reasoning level but rejects it as `not advertised`, check
+  the live ACP option ID. OpenMA uses `effort` and the original DSH ACP uses
+  `reasoning_effort`. Tutti displays one reasoning setting and sends the
+  selected level using the advertised ID. To verify, switch from Off to
+  Medium in an existing session and submit another message.
+- If switching reasoning fails with `plan mode target "" is not advertised`,
+  inspect the desktop settings request. A reasoning-only change sends just
+  `reasoningEffort`. Send `planMode: false` only for an explicit request to
+  disable Plan mode.
 - Antigravity: if rewind fails with `native rewind could not open the
-  conversation`, run `agy` interactively once. Complete its terminal setup,
+conversation`, run `agy` interactively once. Complete its terminal setup,
   including the theme and data-use choices, and exit after the composer opens.
   ACP can start a conversation before the interactive CLI setup is complete.
 - Verify in a new Tutti session with two completed text exchanges. Choose

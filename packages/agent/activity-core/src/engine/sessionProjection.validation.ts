@@ -107,6 +107,7 @@ function optionalSessionFieldsMatch(
     optionalString(value.railSectionKey) &&
     optionalNullableString(value.handoffGroupId) &&
     optionalNonNegativeInteger(value.latestHandoffMessageAtUnixMs) &&
+    optionalNonNegativeInteger(value.handoffOrdinal) &&
     optionalSettings(value.settings) &&
     optionalPermissionConfig(value.permissionConfig) &&
     optionalCapabilities(value.capabilities) &&

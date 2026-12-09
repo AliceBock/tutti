@@ -113,3 +113,21 @@ test("a handoff inherits a non-empty source session title on creation", async ()
   assert.equal(calls.length, 1);
   assert.equal((calls[0] as { title?: string }).title, "Refactor auth flow");
 });
+
+test("choosing a Handoff session rejects a different session of the same Agent", async () => {
+  await assert.rejects(
+    resolveDesktopAgentHandoffSession(
+      {
+        reserve: async () => "older-pair",
+        getSession: async (_workspaceId, id) => ({
+          agentSessionId: id,
+          agentTargetId: "local:codex",
+          cwd: ""
+        }),
+        createSession: async () => assert.fail("must not create a replacement")
+      },
+      { ...request, destinationSessionId: "selected-pair" }
+    ),
+    /Selected Handoff session is unavailable/
+  );
+});

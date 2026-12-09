@@ -73,6 +73,7 @@ type StartInput struct {
 	MCPServers              []MCPServerBinding
 	Title                   string
 	InitialTitleEstablished bool
+	ProtectTitle            bool
 	Visible                 *bool
 	RuntimeContext          map[string]any
 	ProviderTargetRef       map[string]any
@@ -424,12 +425,9 @@ type Session struct {
 	// InitialTitleEstablished prevents a first-submit title candidate from
 	// overwriting a title established concurrently in this runtime.
 	InitialTitleEstablished bool `json:"-"`
-	// UserTitleSet records that the title was explicitly set by the user through
-	// SetTitle. It is runtime-only (never persisted): once set, provider/event
-	// title candidates are no longer applied, so a late provider title cannot
-	// revert a user rename. On resume the value fails closed to the established
-	// title so a restarted runtime never lets a provider title clobber a
-	// persisted user title.
+	// UserTitleSet protects an explicit startup title or a SetTitle update from
+	// provider title events. On resume it is restored from the persisted
+	// initial-title state.
 	UserTitleSet bool `json:"-"`
 	// AnnouncedConnectorKeys is the last connector enable set injected into
 	// provider prompt content. Process-memory only: a restart treats the next

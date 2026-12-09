@@ -248,6 +248,9 @@ func importedSessionDisplayUpdatedAtUnixMS(session PersistedSession) int64 {
 }
 
 func mergePersistedSessionState(session Session, persisted PersistedSession) Session {
+	if canonical.SessionTitleEstablished(persisted.InternalRuntimeContext) {
+		session.Title = stringPointer(persisted.Title)
+	}
 	session.Kind = strings.TrimSpace(persisted.Kind)
 	if session.Kind == "" {
 		session.Kind = agentactivitybiz.SessionKindRoot

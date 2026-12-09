@@ -1,3 +1,4 @@
+import { appendAgentComposerDraftText } from "../model/agentComposerDraft";
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
@@ -13,7 +14,6 @@ import {
   type AgentSideConversationTransport
 } from "../../../agentSideConversationController";
 import {
-  appendAgentSidePromptToDraft,
   parseAgentSideInvocation,
   useAgentGUIDetailSideConversation
 } from "./useAgentGUIDetailSideConversation";
@@ -50,16 +50,16 @@ describe("parseAgentSideInvocation", () => {
   });
 });
 
-describe("appendAgentSidePromptToDraft", () => {
+describe("appendAgentComposerDraftText", () => {
   it("moves a main /side prompt into an empty running Side draft", () => {
     expect(
-      appendAgentSidePromptToDraft([{ type: "text", text: "" }], "inspect this")
+      appendAgentComposerDraftText([{ type: "text", text: "" }], "inspect this")
     ).toEqual([{ type: "text", text: "inspect this" }]);
   });
 
   it("preserves an existing Side draft when another prompt is redirected", () => {
     expect(
-      appendAgentSidePromptToDraft(
+      appendAgentComposerDraftText(
         [{ type: "text", text: "existing question" }],
         "additional context"
       )

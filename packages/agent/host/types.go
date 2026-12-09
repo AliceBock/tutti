@@ -298,6 +298,7 @@ type RuntimeStartInput struct {
 	MCPServers              []MCPServerBinding
 	Title                   string
 	InitialTitleEstablished bool
+	ProtectTitle            bool // Preserve the explicitly supplied title against provider title updates.
 	PermissionModeID        string
 	Model                   string
 	PlanMode                bool

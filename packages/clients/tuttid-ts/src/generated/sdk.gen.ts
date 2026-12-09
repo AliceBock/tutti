@@ -295,6 +295,9 @@ import type {
   GetGlobalAgentActivityFilterOptionsData,
   GetGlobalAgentActivityFilterOptionsErrors,
   GetGlobalAgentActivityFilterOptionsResponses,
+  GetHandoffSharedData,
+  GetHandoffSharedErrors,
+  GetHandoffSharedResponses,
   GetHealthData,
   GetHealthErrors,
   GetHealthResponses,
@@ -415,6 +418,9 @@ import type {
   ListAgentSessionCassettesData,
   ListAgentSessionCassettesErrors,
   ListAgentSessionCassettesResponses,
+  ListAgentSessionHandoffDestinationsData,
+  ListAgentSessionHandoffDestinationsErrors,
+  ListAgentSessionHandoffDestinationsResponses,
   ListAgentSessionRecordingsData,
   ListAgentSessionRecordingsErrors,
   ListAgentSessionRecordingsResponses,
@@ -568,6 +574,9 @@ import type {
   PrepareWorkspaceAppUploadData,
   PrepareWorkspaceAppUploadErrors,
   PrepareWorkspaceAppUploadResponses,
+  PreviewHandoffSharedCommitData,
+  PreviewHandoffSharedCommitErrors,
+  PreviewHandoffSharedCommitResponses,
   ProbeAgentProviderData,
   ProbeAgentProviderErrors,
   ProbeAgentProviderResponses,
@@ -616,6 +625,9 @@ import type {
   ReconcileWorkspaceAgentSessionGoalData,
   ReconcileWorkspaceAgentSessionGoalErrors,
   ReconcileWorkspaceAgentSessionGoalResponses,
+  RecordHandoffSharedCommitData,
+  RecordHandoffSharedCommitErrors,
+  RecordHandoffSharedCommitResponses,
   RecoverWorkspaceAgentEditRetryData,
   RecoverWorkspaceAgentEditRetryErrors,
   RecoverWorkspaceAgentEditRetryResponses,
@@ -1942,6 +1954,78 @@ export const listModelPlanReferences = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/workspaces/{workspaceID}/model-plans/{modelPlanID}/references",
+    ...options
+  });
+
+/**
+ * Read the current session's Handoff shared record
+ */
+export const getHandoffShared = <ThrowOnError extends boolean = false>(
+  options: Options<GetHandoffSharedData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    GetHandoffSharedResponses,
+    GetHandoffSharedErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared",
+    ...options
+  });
+
+/**
+ * Preview the current session's Git commit
+ */
+export const previewHandoffSharedCommit = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<PreviewHandoffSharedCommitData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    PreviewHandoffSharedCommitResponses,
+    PreviewHandoffSharedCommitErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit",
+    ...options
+  });
+
+/**
+ * Save the confirmed Git commit to the Handoff group
+ */
+export const recordHandoffSharedCommit = <ThrowOnError extends boolean = false>(
+  options: Options<RecordHandoffSharedCommitData, ThrowOnError>
+) =>
+  (options.client ?? client).put<
+    RecordHandoffSharedCommitResponses,
+    RecordHandoffSharedCommitErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+/**
+ * List other live sessions in this Handoff group
+ */
+export const listAgentSessionHandoffDestinations = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<ListAgentSessionHandoffDestinationsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    ListAgentSessionHandoffDestinationsResponses,
+    ListAgentSessionHandoffDestinationsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff",
     ...options
   });
 

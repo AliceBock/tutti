@@ -274,6 +274,12 @@ func (s *Service) withHandoffGroupIDs(ctx context.Context, workspaceID string, s
 		}
 	}
 	var messageTimes map[string]int64
+	var ordinals map[string]int
+	if reader, ok := s.HandoffSessionReader.(interface {
+		ListAgentSessionHandoffOrdinals(context.Context, string, []string) (map[string]int, error)
+	}); ok {
+		ordinals, _ = reader.ListAgentSessionHandoffOrdinals(ctx, workspaceID, groupedIDs)
+	}
 	if reader, ok := s.HandoffSessionReader.(HandoffMessageTimeReader); ok {
 		messageTimes, _ = reader.ListAgentSessionHandoffMessageTimes(ctx, workspaceID, groupedIDs)
 	}
@@ -281,6 +287,7 @@ func (s *Service) withHandoffGroupIDs(ctx context.Context, workspaceID string, s
 		id := strings.TrimSpace(sessions[index].ID)
 		if groupID := strings.TrimSpace(groups[id]); groupID != "" {
 			sessions[index].HandoffGroupID = groupID
+			sessions[index].HandoffOrdinal = ordinals[id]
 			sessions[index].LatestHandoffMessageAtUnixMS = messageTimes[id]
 		}
 	}

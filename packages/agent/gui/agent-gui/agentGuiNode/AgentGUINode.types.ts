@@ -205,6 +205,8 @@ export interface AgentGUINodeHostActions {
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onHandoffConversation?: (input: {
     agentTargetId?: string | null;
+    destinationSessionId?: string;
+    createNewHandoffSession?: boolean;
     draftPrompt: string;
     draftQuote?: AgentComposerQuoteBlock;
     provider: AgentGUIProvider;

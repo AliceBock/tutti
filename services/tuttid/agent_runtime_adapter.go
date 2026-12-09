@@ -529,6 +529,7 @@ func (a agentRuntimeAdapter) Start(ctx context.Context, input agentservice.Runti
 		MCPServers:              daemonMCPServerBindings(input.MCPServers),
 		Title:                   input.Title,
 		InitialTitleEstablished: input.InitialTitleEstablished,
+		ProtectTitle:            input.ProtectTitle,
 		ProviderTargetRef:       cloneRuntimeContext(input.ProviderTargetRef),
 		RuntimeContext:          cloneRuntimeContext(input.RuntimeContext),
 		PermissionModeID:        input.PermissionModeID,

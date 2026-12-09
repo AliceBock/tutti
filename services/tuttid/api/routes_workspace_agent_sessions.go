@@ -119,12 +119,32 @@ func registerWorkspaceAgentSessionRoutes(
 		}
 	})
 
-	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
+	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
 			tuttitypes.WriteMethodNotAllowed(w)
 			return
 		}
-		wrapper.ReserveAgentSessionHandoff(w, r)
+		wrapper.GetHandoffShared(w, r)
+	})
+	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			wrapper.PreviewHandoffSharedCommit(w, r)
+		case http.MethodPut:
+			wrapper.RecordHandoffSharedCommit(w, r)
+		default:
+			tuttitypes.WriteMethodNotAllowed(w)
+		}
+	})
+	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			wrapper.ListAgentSessionHandoffDestinations(w, r)
+		case http.MethodPost:
+			wrapper.ReserveAgentSessionHandoff(w, r)
+		default:
+			tuttitypes.WriteMethodNotAllowed(w)
+		}
 	})
 
 	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/tutti-mode-activation", func(w http.ResponseWriter, r *http.Request) {

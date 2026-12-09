@@ -422,6 +422,16 @@ function createWorkspaceAgentActivityService(): IWorkspaceAgentActivityService {
     createSession: async () => {
       throw new Error("not implemented");
     },
+    listHandoffDestinations: async () => [],
+    async getHandoffShared() {
+      throw new Error("not implemented");
+    },
+    async previewHandoffSharedCommit() {
+      throw new Error("not implemented");
+    },
+    async recordHandoffSharedCommit() {
+      throw new Error("not implemented");
+    },
     resolveHandoffSession: async () => {
       throw new Error("not implemented");
     },

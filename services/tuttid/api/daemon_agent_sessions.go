@@ -755,6 +755,10 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 	}
 	goalSyncState := generatedAgentSessionGoalSyncState(session.GoalSyncState)
 	var latestHandoffMessageAtUnixMS *int64
+	var handoffOrdinal *int
+	if session.HandoffOrdinal > 0 {
+		handoffOrdinal = &session.HandoffOrdinal
+	}
 	if session.LatestHandoffMessageAtUnixMS > 0 {
 		latestHandoffMessageAtUnixMS = &session.LatestHandoffMessageAtUnixMS
 	}
@@ -791,6 +795,7 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 		PinnedAtUnixMs:               int64Pointer(session.PinnedAtUnixMS),
 		RailSectionKey:               strings.TrimSpace(session.RailSectionKey),
 		HandoffGroupId:               optionalStringPointer(strings.TrimSpace(session.HandoffGroupID)),
+		HandoffOrdinal:               handoffOrdinal,
 		LatestHandoffMessageAtUnixMs: latestHandoffMessageAtUnixMS,
 		Resumable:                    session.Resumable,
 		RootAgentSessionId:           optionalStringPointer(strings.TrimSpace(session.RootAgentSessionID)),
