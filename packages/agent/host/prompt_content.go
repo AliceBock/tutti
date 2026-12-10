@@ -1,5 +1,25 @@
 package agenthost
 
+type PromptContentBlock struct {
+	Type         string               `json:"type"`
+	Text         string               `json:"text,omitempty"`
+	MimeType     string               `json:"mimeType,omitempty"`
+	Data         string               `json:"data,omitempty"`
+	URL          string               `json:"url,omitempty"`
+	AttachmentID string               `json:"attachmentId,omitempty"`
+	Name         string               `json:"name,omitempty"`
+	Path         string               `json:"path,omitempty"`
+	ConnectorKey string               `json:"connectorKey,omitempty"`
+	Source       *PromptContentSource `json:"source,omitempty"`
+}
+
+// PromptContentSource identifies trusted, adapter-resolved text in a submission.
+type PromptContentSource struct {
+	Kind     string `json:"kind"`
+	ID       string `json:"id"`
+	Revision int    `json:"revision"`
+}
+
 type preparedPromptContent struct {
 	Persisted   []PromptContentBlock
 	Hydrated    []PromptContentBlock
