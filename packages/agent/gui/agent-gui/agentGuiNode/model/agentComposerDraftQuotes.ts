@@ -62,6 +62,16 @@ export function setAgentComposerSharedContext(
   ];
 }
 
+export function agentPromptSharedContextQuotes(
+  blocks: readonly AgentPromptContentBlock[]
+): AgentComposerQuoteBlock[] {
+  return blocks.flatMap(({ handoffSharedContext, text }) =>
+    handoffSharedContext && text
+      ? [{ type: "quote", id: "group-context", text, handoffSharedContext }]
+      : []
+  );
+}
+
 export function agentComposerQuotePromptContent(
   quotes: readonly AgentComposerQuoteBlock[],
   forDisplay = false

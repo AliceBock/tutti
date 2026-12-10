@@ -14,7 +14,8 @@ import type {
 } from "./agentGuiNodeTypes";
 import {
   agentComposerDraftQuotes,
-  agentComposerQuotePromptContent
+  agentComposerQuotePromptContent,
+  agentPromptSharedContextQuotes
 } from "./agentComposerDraftQuotes";
 
 export {
@@ -499,18 +500,7 @@ export function agentPromptContentToComposerDraft(
       normalizedContent.filter((block) => !block.handoffSharedContext),
       files
     ),
-    quotes: normalizedContent.flatMap((block) =>
-      block.handoffSharedContext && block.text
-        ? [
-            {
-              type: "quote" as const,
-              id: "group-context",
-              text: block.text,
-              handoffSharedContext: block.handoffSharedContext
-            }
-          ]
-        : []
-    ),
+    quotes: agentPromptSharedContextQuotes(normalizedContent),
     images: agentPromptContentImageBlocks(normalizedContent)
       .slice(0, MAX_AGENT_COMPOSER_DRAFT_IMAGES)
       .map((image, index) =>
