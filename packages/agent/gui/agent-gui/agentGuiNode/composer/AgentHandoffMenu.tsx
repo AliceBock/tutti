@@ -17,6 +17,7 @@ import { Plus } from "lucide-react";
 import { cn } from "../../../app/renderer/lib/utils";
 import type { AgentGUIAgentTarget } from "../../../types";
 import styles from "../AgentGUINode.styles";
+import { handoffSessionTitleSuffix } from "../model/agentHandoffSessionTitle";
 import {
   AgentComposerHandoffIcon,
   resolveComposerProviderTargetIconUrl
@@ -29,6 +30,11 @@ import {
   type AgentHandoffDestination,
   type AgentHandoffTarget
 } from "./agentHandoffDestinations";
+
+// Leave enough room for the submenu on at least one side of the root menu.
+const handoffMenuMaxWidth = "max-w-[min(420px,calc((100vw-24px)/3))]";
+
+type HandoffMenuTarget = AgentHandoffTarget & { titleSuffix?: string };
 
 export interface AgentHandoffMenuLabels {
   action: string;
@@ -164,10 +170,14 @@ export function AgentHandoffMenu({
         )}
         <DropdownMenuContent
           align={align}
+          side="top"
+          collisionPadding={8}
+          sticky="always"
           className={cn(
             styles.composerMenuContent,
             styles.composerHandoffMenuContent,
-            "nodrag min-w-[190px]",
+            "nodrag w-max min-w-[min(190px,calc((100vw-24px)/3))]",
+            handoffMenuMaxWidth,
             contentClassName
           )}
           aria-label={labels.menu}
@@ -203,7 +213,12 @@ export function AgentHandoffMenu({
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent
                   aria-label={createLabel}
-                  className="nodrag min-w-[160px]"
+                  collisionPadding={8}
+                  sticky="always"
+                  className={cn(
+                    "nodrag max-h-(--radix-dropdown-menu-content-available-height) min-w-[min(160px,calc((100vw-24px)/3))] overflow-y-auto",
+                    handoffMenuMaxWidth
+                  )}
                 >
                   {createTargets.map((target) => (
                     <HandoffTargetItem
@@ -227,14 +242,15 @@ export function AgentHandoffMenu({
 function existingHandoffTarget(
   member: AgentHandoffDestination,
   targets: readonly AgentGUIAgentTarget[]
-): AgentHandoffTarget {
+): HandoffMenuTarget {
   const target = targets.find(
     (candidate) =>
       (candidate.agentTargetId ?? candidate.targetId) === member.agentTargetId
   );
   const title =
     member.title || translate("agentHost.agentGui.handoffUnnamedSession");
-  const numberedTitle = member.ordinal ? `${title} (${member.ordinal})` : title;
+  const titleSuffix = handoffSessionTitleSuffix(member.ordinal);
+  const displayTitle = `${title}${titleSuffix}`;
   return {
     ...(target ?? {
       provider: "",
@@ -244,7 +260,8 @@ function existingHandoffTarget(
     agentTargetId: member.agentTargetId,
     targetId: `handoff-session:${member.agentSessionId}`,
     destinationSessionId: member.agentSessionId,
-    label: target ? `${target.label} · ${numberedTitle}` : numberedTitle
+    label: target ? `${target.label} · ${displayTitle}` : displayTitle,
+    titleSuffix
   };
 }
 
@@ -256,9 +273,10 @@ function HandoffTargetItem({
 }: {
   labels: AgentHandoffMenuLabels;
   showOwnershipLabels: boolean;
-  target: AgentHandoffTarget;
+  target: HandoffMenuTarget;
   onSelect: (target: AgentHandoffTarget) => void;
 }) {
+  const titleSuffix = target.titleSuffix ?? "";
   const ownershipLabel = showOwnershipLabels
     ? resolveHandoffTargetOwnershipLabel(target, {
         self: labels.self,
@@ -271,6 +289,9 @@ function HandoffTargetItem({
     : null;
   return (
     <DropdownMenuItem
+      aria-label={[target.label, ownershipLabel, deviceSourceLabel]
+        .filter(Boolean)
+        .join(" ")}
       className={cn(styles.composerMenuItem, "gap-2 py-1.5")}
       disabled={target.disabled}
       onSelect={() => onSelect(target)}
@@ -297,7 +318,14 @@ function HandoffTargetItem({
         ) : null}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="min-w-0 truncate">{target.label}</span>
+        <span className="flex min-w-0" title={target.label}>
+          <span className="truncate">
+            {target.label.slice(0, target.label.length - titleSuffix.length)}
+          </span>
+          {titleSuffix ? (
+            <span className="shrink-0 whitespace-pre">{titleSuffix}</span>
+          ) : null}
+        </span>
         {ownershipLabel || deviceSourceLabel ? (
           <span className="flex min-w-0 items-center gap-1 truncate text-[11px] leading-none text-[var(--agent-gui-text-secondary)]">
             {ownershipLabel ? <span>{ownershipLabel}</span> : null}

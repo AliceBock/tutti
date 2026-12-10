@@ -271,6 +271,8 @@ export interface AgentGUIConfigMenuPresentationContext {
 export interface AgentGUINodeRenderSlots {
   /** Host-owned controls appended to the composer footer. */
   composerFooterAccessory?: AgentGUIComposerFooterAccessoryRenderer;
+  /** Inline action next to the composer handoff and prompt controls. */
+  composerToolbarAccessory?: AgentGUIComposerFooterAccessoryRenderer;
   /**
    * Optional Host-owned information for an exact Agent target. AgentGUI owns
    * tooltip mechanics and invokes this renderer lazily for supported surfaces.
@@ -542,6 +544,7 @@ export function areAgentGUINodePropsEqual(
     ps.agentConfigSystemActions === ns.agentConfigSystemActions &&
     ps.agentTargetInfo === ns.agentTargetInfo &&
     ps.composerFooterAccessory === ns.composerFooterAccessory &&
+    ps.composerToolbarAccessory === ns.composerToolbarAccessory &&
     ps.providerRailEmpty === ns.providerRailEmpty &&
     ps.projectDirectoryPickerHeaderActions ===
       ns.projectDirectoryPickerHeaderActions &&

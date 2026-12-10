@@ -685,6 +685,7 @@ export function AgentComposerView(
               />
             }
             footerAccessory={input.props.footerAccessory}
+            toolbarAccessory={input.props.toolbarAccessory}
             showHandoffSelect={showHandoffSelect}
             handoffDisabled={handoffDisabled}
             effectiveHandoffLabel={effectiveHandoffLabel}

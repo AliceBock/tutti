@@ -132,6 +132,7 @@ export interface AgentComposerProps {
   /** Shows the canonical new-Session project selector in a non-hero footer. */
   showProjectSelectorInFooter?: boolean;
   footerAccessory?: ReactNode;
+  toolbarAccessory?: ReactNode;
   agentTargets?: readonly AgentGUIAgentTarget[];
   handoffAgentTargets?: readonly AgentGUIAgentTarget[];
   showHandoffTargetOwnershipLabels?: boolean;

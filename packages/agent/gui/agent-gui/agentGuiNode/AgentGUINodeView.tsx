@@ -154,7 +154,7 @@ export function AgentGUINodeView({
   resolveMentionReferenceTarget = null,
   resolveWorkspaceReferenceInitialTarget = null,
   workspaceAppIcons = EMPTY_WORKSPACE_APP_ICONS,
-  renderComposerFooterAccessory
+  composerAccessories
 }: AgentGUINodeViewProps): React.JSX.Element {
   "use memo";
   const isAgentProviderReady = isAgentGUIProviderReady(
@@ -738,7 +738,7 @@ export function AgentGUINodeView({
                 onRequestComposerFocus={requestComposerFocus}
                 workspaceAppIcons={effectiveWorkspaceAppIcons}
                 workspaceUserProjectI18n={workspaceUserProjectI18n}
-                renderComposerFooterAccessory={renderComposerFooterAccessory}
+                composerAccessories={composerAccessories}
               />
             </AgentConversationClockProvider>
           </section>

@@ -26,6 +26,7 @@ import type { AgentGUIConversationActivityPriorityReason } from "../model/agentG
 import type { AgentGUIViewLabels } from "../AgentGUINodeView";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
 import styles from "../AgentGUINode.styles";
+import { handoffSessionTitleSuffix } from "../model/agentHandoffSessionTitle";
 import { conversationPlainTitle } from "./agentGUIViewUtils";
 import { AgentGUIConversationRailRelativeTime } from "./AgentGUIConversationRailClock";
 import {
@@ -59,15 +60,6 @@ function agentGUIConversationIconPresentation(
   }
   const providerIconUrl = resolveAgentGuiSessionProviderFlatIconUrl(provider);
   return providerIconUrl ? { kind: "mask", url: providerIconUrl } : null;
-}
-
-function agentGUIConversationRailTitle(
-  item: AgentGUINodeViewModel["rail"]["conversations"][number],
-  labels: AgentGUIConversationRailLabels,
-  uiLanguage: UiLanguage
-): string {
-  const title = conversationPlainTitle(item, labels, uiLanguage);
-  return item.handoffOrdinal ? `${title} (${item.handoffOrdinal})` : title;
 }
 
 interface AgentGUIConversationRailItemProps {
@@ -266,11 +258,9 @@ export const AgentGUIConversationRailItem = memo(
     });
     const activityPresentation =
       presentation?.kind === "activity" ? presentation : null;
-    const conversationTitle = agentGUIConversationRailTitle(
-      item,
-      labels,
-      uiLanguage
-    );
+    const baseTitle = conversationPlainTitle(item, labels, uiLanguage);
+    const titleSuffix = handoffSessionTitleSuffix(item.handoffOrdinal);
+    const conversationTitle = `${baseTitle}${titleSuffix}`;
     const activityStatusLabel = activityPresentation
       ? agentGUIConversationActivityStatusLabel(
           item,
@@ -301,7 +291,15 @@ export const AgentGUIConversationRailItem = memo(
           />
         ) : null}
         {conversationIconNode}
-        <span className={styles.conversationTitle}>{conversationTitle}</span>
+        <span
+          className={cn(styles.conversationTitle, "!flex")}
+          title={conversationTitle}
+        >
+          <span className="truncate">{baseTitle}</span>
+          {titleSuffix ? (
+            <span className="shrink-0 whitespace-pre">{titleSuffix}</span>
+          ) : null}
+        </span>
       </span>
     );
     const conversationSelect = (

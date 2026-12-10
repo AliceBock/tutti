@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import {
   createAgentStatusController,
-  type AgentStatusController,
   type AgentStatusSource
 } from "@tutti-os/agent-gui";
 import { createDesktopAgentStatusSource } from "../services/createDesktopAgentStatusSource.ts";
@@ -14,7 +13,7 @@ type DesktopAgentStatusControllerInput = Parameters<
 export function useDesktopAgentStatusController(
   input: DesktopAgentStatusControllerInput,
   workspaceSource?: AgentStatusSource
-): AgentStatusController {
+) {
   const source = useMemo(
     () => workspaceSource ?? createDesktopAgentStatusSource(input),
     [
@@ -30,5 +29,5 @@ export function useDesktopAgentStatusController(
     [source]
   );
   useEffect(() => () => controller.close(), [controller]);
-  return controller;
+  return { controller, source };
 }

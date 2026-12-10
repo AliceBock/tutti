@@ -125,8 +125,13 @@ describe("AgentHandoffMenu", () => {
     const open = () => fireEvent.keyDown(trigger, { key: "Enter" });
     open();
     const existing = await screen.findByRole("menuitem", {
-      name: /Research Codex · Study \(2\)/
+      name: /Research Codex · Study \(1\)/
     });
+    expect(
+      screen.getByRole("menuitem", {
+        name: /^Research Codex · Study From My Mac mini$/
+      })
+    ).toBeVisible();
     expect(
       screen.queryByRole("menuitem", { name: "Claude Code" })
     ).not.toBeInTheDocument();

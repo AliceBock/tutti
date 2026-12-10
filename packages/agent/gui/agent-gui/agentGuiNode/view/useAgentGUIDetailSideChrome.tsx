@@ -34,7 +34,7 @@ interface UseAgentGUIDetailSideChromeInput {
   presentation?: AgentGUISideConversationPresentation | null;
   textSelectionActionsEnabled: boolean;
   onRequestComposerFocus: () => void;
-  renderComposerFooterAccessory: AgentGUIDetailPaneProps["renderComposerFooterAccessory"];
+  composerAccessories?: AgentGUIDetailPaneProps["composerAccessories"];
 }
 
 export function useAgentGUIDetailSideChrome({
@@ -47,7 +47,7 @@ export function useAgentGUIDetailSideChrome({
   presentation = null,
   textSelectionActionsEnabled,
   onRequestComposerFocus,
-  renderComposerFooterAccessory
+  composerAccessories
 }: UseAgentGUIDetailSideChromeInput): {
   bottomDockComposerProps: AgentComposerProps;
   selectionProps: {
@@ -83,18 +83,17 @@ export function useAgentGUIDetailSideChrome({
     },
     [mainDraft, onDraftContentChange, onRequestComposerFocus]
   );
-  const hostFooterAccessory = useMemo(
-    () =>
-      renderComposerFooterAccessory?.({
-        agentSessionId: baseComposerProps.agentSessionId,
-        handoffGroupId,
-        appendDraftText,
-        isActive: baseComposerProps.isActive,
-        isSendingTurn: baseComposerProps.isSendingTurn,
-        isSubmittingPrompt: baseComposerProps.isSubmittingPrompt,
-        composerSettings: baseComposerProps.composerSettings,
-        selectedAgentTarget: baseComposerProps.selectedAgentTarget
-      }) ?? null,
+  const composerAccessoryContext = useMemo(
+    () => ({
+      agentSessionId: baseComposerProps.agentSessionId,
+      handoffGroupId,
+      appendDraftText,
+      isActive: baseComposerProps.isActive,
+      isSendingTurn: baseComposerProps.isSendingTurn,
+      isSubmittingPrompt: baseComposerProps.isSubmittingPrompt,
+      composerSettings: baseComposerProps.composerSettings,
+      selectedAgentTarget: baseComposerProps.selectedAgentTarget
+    }),
     [
       baseComposerProps.agentSessionId,
       baseComposerProps.composerSettings,
@@ -103,9 +102,18 @@ export function useAgentGUIDetailSideChrome({
       baseComposerProps.isSubmittingPrompt,
       baseComposerProps.selectedAgentTarget,
       handoffGroupId,
-      appendDraftText,
-      renderComposerFooterAccessory
+      appendDraftText
     ]
+  );
+  const { renderComposerFooterAccessory, renderComposerToolbarAccessory } =
+    composerAccessories ?? {};
+  const hostFooterAccessory = useMemo(
+    () => renderComposerFooterAccessory?.(composerAccessoryContext) ?? null,
+    [composerAccessoryContext, renderComposerFooterAccessory]
+  );
+  const toolbarAccessory = useMemo(
+    () => renderComposerToolbarAccessory?.(composerAccessoryContext) ?? null,
+    [composerAccessoryContext, renderComposerToolbarAccessory]
   );
   const footerAccessory = useMemo(() => {
     if (!entryError && hostFooterAccessory === null) return null;
@@ -123,8 +131,8 @@ export function useAgentGUIDetailSideChrome({
     );
   }, [entryError, hostFooterAccessory, t]);
   const bottomDockComposerProps = useMemo<AgentComposerProps>(
-    () => ({ ...baseComposerProps, footerAccessory }),
-    [baseComposerProps, footerAccessory]
+    () => ({ ...baseComposerProps, footerAccessory, toolbarAccessory }),
+    [baseComposerProps, footerAccessory, toolbarAccessory]
   );
   const addSelectionToConversation = useCallback(
     (text: string) => {

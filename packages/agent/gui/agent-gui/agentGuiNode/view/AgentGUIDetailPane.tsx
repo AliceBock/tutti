@@ -94,7 +94,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
   onRequestGitBranches,
   onRequestComposerFocus,
   workspaceAppIcons = EMPTY_WORKSPACE_APP_ICONS,
-  renderComposerFooterAccessory
+  composerAccessories
 }: AgentGUIDetailPaneProps): React.JSX.Element {
   "use memo";
   const viewModel = {
@@ -624,7 +624,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
     presentation: sideConversationPresentation,
     textSelectionActionsEnabled: sideConversationEnabled,
     onRequestComposerFocus,
-    renderComposerFooterAccessory
+    composerAccessories
   });
   const emptyHeroComposerProps = useMemo<AgentComposerProps>(
     () => ({

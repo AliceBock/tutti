@@ -64,6 +64,7 @@ interface Props {
   projectControl?: ReactNode;
   quickPromptControl?: ReactNode;
   footerAccessory?: ReactNode;
+  toolbarAccessory?: ReactNode;
   showHandoffSelect: boolean;
   handoffDisabled: boolean;
   effectiveHandoffLabel: string;
@@ -125,6 +126,7 @@ export function ComposerFooter({
   projectControl,
   quickPromptControl,
   footerAccessory,
+  toolbarAccessory,
   showHandoffSelect,
   handoffDisabled,
   effectiveHandoffLabel,
@@ -339,6 +341,7 @@ export function ComposerFooter({
           ) : null}
           {projectControl}
           {quickPromptControl}
+          {toolbarAccessory}
           {composerSettings.supportsCodexSaverMode ? (
             <TooltipProvider delayDuration={120}>
               <Tooltip>

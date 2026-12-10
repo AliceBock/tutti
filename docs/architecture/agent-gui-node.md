@@ -550,7 +550,10 @@ by exact `agentTargetId`, while each surface keeps its own controller and theref
 query, loading, close, and stale-response state. Sharing the controller itself
 is invalid because one surface could replace or close another surface's active
 request. Standalone renderer processes have their own source; the Electron main
-process remains the cross-window short-lived exact-target cache.
+process remains the cross-window short-lived exact-target cache. Desktop's
+Agent rail tooltip reads the hovered Target's account status on demand from the
+same source as the configuration menu. Each tooltip owns its visibility and
+status controller.
 
 Account-usage probing for an Agent Extension is an optional, versioned,
 target-scoped capability declared by the signed Extension. The provider-owned
@@ -1598,15 +1601,19 @@ Handoff cards group visible members in the same Rail section by the
 daemon-projected `handoffGroupId`. List and detail responses, including
 lightweight message hydration on selection, carry the same group identity.
 Desktop reads the live Handoff destinations when either handoff menu opens.
-The root menu lists existing group members. The Add submenu lists launchable
-Agent Targets, including the source Agent Target when it can launch a distinct
-session. Both whole-conversation Handoff and single-reply transfer use this
-shared menu.
+The root menu lists existing group members and opens above the trigger when
+space allows. Its width leaves room for the Add submenu on at least one side. The
+submenu fits the viewport and scrolls when necessary. It
+lists launchable Agent Targets, including the source Agent Target when it can
+launch a distinct session. Whole-conversation Handoff and single-reply transfer
+use the same menu.
 An existing destination is resolved by its session ID and verified against
 the source group. A new destination receives a distinct reservation and a
 stable number for its Agent Target. The upgrade backfills stable numbers for
-existing duplicate targets in each live group. The rail appends this number to the
-canonical title. Both handoff actions reuse the selected session's editable
+existing duplicate targets in each live group. The rail and the destination
+menu display the first title as-is and append `(1)`, `(2)`, and so on to later
+titles for the same Agent Target. Their suffix stays visible when a long title
+is truncated. Both handoff actions reuse the selected session's editable
 composer draft. Whole Handoff records the origin Agent and Session. Reply
 transfer stages an attributed excerpt alongside the recipient's own prompt.
 A title inherited when creating a Handoff destination is protected from
@@ -1640,7 +1647,8 @@ cursor. They preserve the cursor and totals of the underlying Session rows.
 The Rail follows the cursor past pages containing only already-loaded members
 when the user requests more history.
 
-Desktop members can open the Group sharing panel from the composer. The daemon
+Desktop members can open the Group sharing panel from the icon beside the
+Handoff and prompt controls in the composer toolbar. The daemon
 resolves membership from the live Handoff component within the workspace and
 keeps a stable record identity in SQLite. A newly created destination inherits
 the source's recorded membership. After a group splits, each live component can

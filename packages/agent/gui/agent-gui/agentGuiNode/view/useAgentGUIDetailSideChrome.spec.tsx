@@ -58,7 +58,7 @@ describe("useAgentGUIDetailSideChrome", () => {
         isVisible: true,
         textSelectionActionsEnabled: true,
         onRequestComposerFocus,
-        renderComposerFooterAccessory: undefined
+        composerAccessories: undefined
       })
     );
 
@@ -149,7 +149,7 @@ describe("useAgentGUIDetailSideChrome", () => {
         presentation,
         textSelectionActionsEnabled: true,
         onRequestComposerFocus: vi.fn(),
-        renderComposerFooterAccessory: undefined
+        composerAccessories: undefined
       }).sidePane;
     }
     const rendered = render(

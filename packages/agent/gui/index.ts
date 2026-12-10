@@ -69,6 +69,7 @@ export type {
   TuttiPlanIssueTaskSnapshot
 } from "./workspaceWorkflow";
 export type { AgentGUIComposerAppendRequest } from "./agent-gui/agentGuiNode/controller/useAgentGUIComposerAppendRequest";
+export { AgentTargetUsageTooltipContent } from "./agent-gui/agentGuiNode/view/AgentTargetUsageTooltipContent";
 export {
   createAgentStatusController,
   selectAgentStatusControllerSnapshot,

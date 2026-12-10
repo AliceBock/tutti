@@ -21,50 +21,51 @@ export function useDesktopAgentGUIComposerFooterAccessory(input: {
   sessionRecordingEnabled: boolean;
   sharingService: IWorkspaceAgentActivityService;
   workspaceId: string;
-}): ComposerFooterAccessory {
+}) {
   const runtimeApi = input.runtimeApi;
   const replayRuntimeActive =
     runtimeApi?.isAgentSessionReplayRuntime?.() === true;
   const replayUiEnabled = replayRuntimeActive || input.sessionRecordingEnabled;
-  return useCallback(
-    (composer) => (
-      <>
-        {composer.handoffGroupId &&
-        composer.agentSessionId &&
-        composer.appendDraftText &&
-        composer.isActive ? (
-          <DesktopHandoffSharedPanel
-            key={composer.agentSessionId}
-            agentSessionId={composer.agentSessionId}
+  const renderComposerToolbarAccessory = useCallback<ComposerFooterAccessory>(
+    (composer) =>
+      composer.handoffGroupId &&
+      composer.agentSessionId &&
+      composer.appendDraftText &&
+      composer.isActive ? (
+        <DesktopHandoffSharedPanel
+          key={composer.agentSessionId}
+          agentSessionId={composer.agentSessionId}
+          workspaceId={input.workspaceId}
+          service={input.sharingService}
+          onInsert={composer.appendDraftText}
+        />
+      ) : null,
+    [input.sharingService, input.workspaceId]
+  );
+  const renderComposerFooterAccessory = useCallback<ComposerFooterAccessory>(
+    (composer) =>
+      runtimeApi && replayUiEnabled ? (
+        <Suspense fallback={null}>
+          <AgentSessionReplayComposerFooterAccessory
+            composer={composer}
+            agentSessionReplayService={input.agentSessionReplayService}
+            nodeId={input.nodeId}
+            replayRuntimeActive={replayRuntimeActive}
+            runtimeApi={runtimeApi}
+            sessionRecordingEnabled={input.sessionRecordingEnabled}
             workspaceId={input.workspaceId}
-            service={input.sharingService}
-            onInsert={composer.appendDraftText}
           />
-        ) : null}
-        {runtimeApi && replayUiEnabled ? (
-          <Suspense fallback={null}>
-            <AgentSessionReplayComposerFooterAccessory
-              composer={composer}
-              agentSessionReplayService={input.agentSessionReplayService}
-              nodeId={input.nodeId}
-              replayRuntimeActive={replayRuntimeActive}
-              runtimeApi={runtimeApi}
-              sessionRecordingEnabled={input.sessionRecordingEnabled}
-              workspaceId={input.workspaceId}
-            />
-          </Suspense>
-        ) : null}
-      </>
-    ),
+        </Suspense>
+      ) : null,
     [
       input.agentSessionReplayService,
       input.nodeId,
       input.sessionRecordingEnabled,
-      input.sharingService,
       input.workspaceId,
       replayRuntimeActive,
       replayUiEnabled,
       runtimeApi
     ]
   );
+  return { renderComposerFooterAccessory, renderComposerToolbarAccessory };
 }

@@ -17,7 +17,7 @@ import type {
   AgentGUINodeViewProps,
   AgentGUIViewLabels
 } from "./AgentGUINodeView.types";
-import type { AgentGUIComposerFooterAccessoryRenderer } from "./AgentGUIComposerFooterAccessory.types";
+import type { AgentGUIComposerAccessoryRenderers } from "./AgentGUIComposerFooterAccessory.types";
 import type { AgentGUISideConversationPresentation } from "../../../agentSideConversationPresentation";
 
 type AgentGUIDetailExternalPromptProps = Pick<
@@ -83,5 +83,5 @@ export interface AgentGUIDetailPaneProps extends AgentGUIDetailExternalPromptPro
   onRequestGitBranches?: AgentComposerGitBranchLoader | null;
   onRequestComposerFocus: () => void;
   workspaceAppIcons?: readonly AgentMessageMarkdownWorkspaceAppIcon[];
-  renderComposerFooterAccessory?: AgentGUIComposerFooterAccessoryRenderer;
+  composerAccessories?: AgentGUIComposerAccessoryRenderers;
 }

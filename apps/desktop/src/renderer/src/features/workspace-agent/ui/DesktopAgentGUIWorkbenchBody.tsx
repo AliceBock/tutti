@@ -12,6 +12,8 @@ import {
 import { AgentGUI } from "@tutti-os/agent-gui/agent-gui";
 import {
   AgentHandoffDestinationLoader,
+  AgentTargetUsageTooltipContent,
+  type AgentGUIAgentTargetInfoRenderer,
   type AgentGUIProps,
   type AgentGUISessionLaunchMode,
   type AgentHostInputApi,
@@ -444,7 +446,10 @@ function DesktopAgentGUISurfaceImpl({
       stateOwner: surface.conversationRailStateOwner,
       updateNode: handleUpdateNode
     });
-  const agentStatusController = useDesktopAgentStatusController(
+  const {
+    controller: agentStatusController,
+    source: agentStatusTooltipSource
+  } = useDesktopAgentStatusController(
     {
       agentActivityRuntime,
       agents,
@@ -452,6 +457,27 @@ function DesktopAgentGUISurfaceImpl({
       workspaceId
     },
     agentStatusSource
+  );
+  const renderAgentTargetInfo = useCallback<AgentGUIAgentTargetInfoRenderer>(
+    ({ surface, target }) => {
+      const agentTargetId = target.agentTargetId?.trim();
+      if (
+        surface !== "provider-rail" ||
+        !agentTargetId ||
+        target.providerAccountUsageApplicable === false
+      ) {
+        return null;
+      }
+      return (
+        <AgentTargetUsageTooltipContent
+          key={agentTargetId}
+          agentTargetId={agentTargetId}
+          label={target.label}
+          source={agentStatusTooltipSource}
+        />
+      );
+    },
+    [agentStatusTooltipSource]
   );
   useEffect(() => {
     if (!provider) {
@@ -778,7 +804,7 @@ function DesktopAgentGUISurfaceImpl({
     desktopPreferencesState.changingFeatureFlags ??
       desktopPreferencesState.featureFlags
   );
-  const renderComposerFooterAccessory =
+  const { renderComposerFooterAccessory, renderComposerToolbarAccessory } =
     useDesktopAgentGUIComposerFooterAccessory({
       agentSessionReplayService,
       nodeId: surface.nodeId,
@@ -877,7 +903,9 @@ function DesktopAgentGUISurfaceImpl({
       )
         ? renderDesktopAgentConfigSystemActions
         : undefined,
+      agentTargetInfo: renderAgentTargetInfo,
       composerFooterAccessory: renderComposerFooterAccessory,
+      composerToolbarAccessory: renderComposerToolbarAccessory,
       sidebarFooter: renderSidebarFooter
     }
   });

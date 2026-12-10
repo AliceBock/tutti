@@ -160,6 +160,7 @@ export const AgentGUINode = memo(function AgentGUINode({
     agentConfigSystemActions: renderAgentConfigSystemActions,
     agentTargetInfo: renderAgentTargetInfo,
     composerFooterAccessory: renderComposerFooterAccessory,
+    composerToolbarAccessory: renderComposerToolbarAccessory,
     projectDirectoryPickerHeaderActions:
       renderProjectDirectoryPickerHeaderActions,
     projectSelectOptions,
@@ -612,8 +613,9 @@ export const AgentGUINode = memo(function AgentGUINode({
               renderReferencePickerSidebarActions={
                 renderReferencePickerSidebarActions
               }
-              renderComposerFooterAccessory={
-                accountSummary
+              composerAccessories={{
+                renderComposerToolbarAccessory,
+                renderComposerFooterAccessory: accountSummary
                   ? (context) => (
                       <>
                         <span
@@ -627,7 +629,7 @@ export const AgentGUINode = memo(function AgentGUINode({
                       </>
                     )
                   : renderComposerFooterAccessory
-              }
+              }}
             />
           );
         }}

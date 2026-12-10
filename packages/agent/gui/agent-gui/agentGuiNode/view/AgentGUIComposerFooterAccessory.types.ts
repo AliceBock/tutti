@@ -17,3 +17,8 @@ export type AgentGUIComposerFooterAccessoryContext = Pick<
 export type AgentGUIComposerFooterAccessoryRenderer = (
   context: AgentGUIComposerFooterAccessoryContext
 ) => ReactNode;
+
+export interface AgentGUIComposerAccessoryRenderers {
+  renderComposerFooterAccessory?: AgentGUIComposerFooterAccessoryRenderer;
+  renderComposerToolbarAccessory?: AgentGUIComposerFooterAccessoryRenderer;
+}

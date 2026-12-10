@@ -47,7 +47,7 @@ import type {
   TuttiPlanIssuePanelLabels
 } from "../../../workspaceWorkflow";
 import type { TuttiWorkflowDockLabels } from "../TuttiWorkflowDock";
-import type { AgentGUIComposerFooterAccessoryRenderer } from "./AgentGUIComposerFooterAccessory.types";
+import type { AgentGUIComposerAccessoryRenderers } from "./AgentGUIComposerFooterAccessory.types";
 import type { AgentGUISessionLaunchMode } from "../model/agentSessionLaunchMode";
 import type { AgentProjectDropdownOptions } from "../AgentComposerProjectMenu";
 import type { AgentGUISideConversationPresentation } from "../../../agentSideConversationPresentation";
@@ -782,7 +782,7 @@ export interface AgentGUINodeViewProps extends AgentGUIComposerExternalPromptPro
   resolveMentionReferenceTarget?: AgentMentionReferenceTargetResolver | null;
   resolveWorkspaceReferenceInitialTarget?: AgentWorkspaceReferenceInitialTargetResolver | null;
   workspaceAppIcons?: readonly AgentMessageMarkdownWorkspaceAppIcon[];
-  renderComposerFooterAccessory?: AgentGUIComposerFooterAccessoryRenderer;
+  composerAccessories?: AgentGUIComposerAccessoryRenderers;
 }
 export type { AgentGUIDetailPaneProps } from "./AgentGUIDetailPane.types";
 

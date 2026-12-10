@@ -62,7 +62,9 @@ export type DesktopAgentGUIHostProps = {
     AgentGUIProps["renderSlots"],
     | "agentConfigAccount"
     | "agentConfigSystemActions"
+    | "agentTargetInfo"
     | "composerFooterAccessory"
+    | "composerToolbarAccessory"
     | "sidebarFooter"
   >;
 };
@@ -157,7 +159,9 @@ export function useStableDesktopAgentGUIHostProps({
     renderSlots: {
       agentConfigAccount: nextRenderSlots.agentConfigAccount,
       agentConfigSystemActions: nextRenderSlots.agentConfigSystemActions,
+      agentTargetInfo: nextRenderSlots.agentTargetInfo,
       composerFooterAccessory: nextRenderSlots.composerFooterAccessory,
+      composerToolbarAccessory: nextRenderSlots.composerToolbarAccessory,
       sidebarFooter: nextRenderSlots.sidebarFooter
     }
   };

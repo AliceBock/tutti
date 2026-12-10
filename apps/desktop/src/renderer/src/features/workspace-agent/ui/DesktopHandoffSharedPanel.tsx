@@ -11,7 +11,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  Input
+  Input,
+  ShareLinedIcon
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
 import type { IWorkspaceAgentActivityService } from "../services/workspaceAgentActivityService.interface.ts";
@@ -163,16 +164,28 @@ export function DesktopHandoffSharedPanel({
   return (
     <>
       <Button
+        aria-label={t("workspace.handoffSharing.title")}
+        aria-haspopup="dialog"
+        title={t("workspace.handoffSharing.title")}
+        className="agent-gui-node__composer-menu-trigger nodrag w-auto !gap-1.5"
+        data-testid="agent-gui-handoff-sharing-trigger"
         size="sm"
         type="button"
-        variant="ghost"
+        variant="chrome"
         onClick={() => {
           setSnapshot(undefined);
           setErrorKey(undefined);
           setOpen(true);
         }}
       >
-        {t("workspace.handoffSharing.title")}
+        <ShareLinedIcon
+          aria-hidden="true"
+          className="size-4"
+          data-icon="inline-start"
+        />
+        <span className="hidden min-[900px]:inline">
+          {t("workspace.handoffSharing.title")}
+        </span>
       </Button>
       <Dialog
         open={open}
