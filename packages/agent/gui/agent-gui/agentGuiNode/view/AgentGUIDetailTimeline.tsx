@@ -67,7 +67,7 @@ interface AgentGUIDetailTimelineProps {
     selectionAskInSide: string;
   };
   onAuthLogin?: (provider?: string | null) => void;
-  onForkThroughTurn?: (turnId: string) => void;
+  onForkThroughTurn?: (turnId: string, rewindInPlace?: boolean) => void;
   onOpenForkSourceSession?: (agentSessionId: string) => void;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onAddSelectionToConversation: (text: string) => void;

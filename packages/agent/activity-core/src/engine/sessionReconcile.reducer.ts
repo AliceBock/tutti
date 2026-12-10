@@ -57,6 +57,7 @@ export function sessionReconcileReducer(
       }
       return requestReconcile(state, {
         agentSessionId: intent.agentSessionId,
+        authoritativeMessages: intent.historyReplaced === true,
         deferMessages:
           intent.eventType === "message_update" &&
           intent.hasCachedSession &&

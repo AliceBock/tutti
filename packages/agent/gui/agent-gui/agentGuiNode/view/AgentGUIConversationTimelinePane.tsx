@@ -35,7 +35,7 @@ interface AgentGUIConversationTimelinePaneProps {
   empty: React.JSX.Element;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onAuthLogin?: (provider?: string | null) => void;
-  onForkThroughTurn?: (turnId: string) => void;
+  onForkThroughTurn?: (turnId: string, rewindInPlace?: boolean) => void;
   availableSkills?: readonly AgentGUIProviderSkillOption[];
   workspaceAppIcons?: readonly AgentMessageMarkdownWorkspaceAppIcon[];
   labels: {

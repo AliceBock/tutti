@@ -36,7 +36,7 @@ export interface AgentConversationFlowProps {
   empty: ReactNode;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onAuthLogin?: (provider?: string | null) => void;
-  onForkThroughTurn?: (turnId: string) => void;
+  onForkThroughTurn?: (turnId: string, rewindInPlace?: boolean) => void;
   availableSkills?: readonly AgentGUIProviderSkillOption[];
   agentTargets?: readonly AgentMessageMarkdownAgentTarget[];
   workspaceAppIcons?: readonly AgentMessageMarkdownWorkspaceAppIcon[];

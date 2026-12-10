@@ -335,7 +335,7 @@ type ServerInterface interface {
 	// Reconcile or safely retry one durable edit-retry operation
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/edit-retry-operations/{operationID}/recover)
 	RecoverWorkspaceAgentEditRetry(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, operationID string)
-	// Fork one workspace agent session at an exact canonical boundary
+	// Fork or rewind one workspace agent session at an exact canonical boundary
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/fork)
 	ForkWorkspaceAgentSession(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
 	// List git branches for the agent session working directory
@@ -43190,7 +43190,7 @@ type StrictServerInterface interface {
 	// Reconcile or safely retry one durable edit-retry operation
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/edit-retry-operations/{operationID}/recover)
 	RecoverWorkspaceAgentEditRetry(ctx context.Context, request RecoverWorkspaceAgentEditRetryRequestObject) (RecoverWorkspaceAgentEditRetryResponseObject, error)
-	// Fork one workspace agent session at an exact canonical boundary
+	// Fork or rewind one workspace agent session at an exact canonical boundary
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/fork)
 	ForkWorkspaceAgentSession(ctx context.Context, request ForkWorkspaceAgentSessionRequestObject) (ForkWorkspaceAgentSessionResponseObject, error)
 	// List git branches for the agent session working directory

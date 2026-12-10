@@ -72,11 +72,12 @@ export function validForkResult(
   const targetAgentSessionId = result.targetAgentSessionId?.trim() ?? "";
   const turnId = result.turnId?.trim() ?? "";
   const status = result.status;
+  const inPlace = targetAgentSessionId === sourceAgentSessionId;
   if (
     !operationId ||
     !requestId ||
     !targetAgentSessionId ||
-    targetAgentSessionId === sourceAgentSessionId ||
+    inPlace !== (record.targetAgentSessionId === record.agentSessionIds[0]) ||
     sourceAgentSessionId !== record.agentSessionIds[0] ||
     turnId !== record.turnId ||
     (status !== "accepted" &&
@@ -89,7 +90,7 @@ export function validForkResult(
   const exactAttemptIdentity =
     requestId === record.requestId &&
     targetAgentSessionId === record.targetAgentSessionId;
-  if (status !== "committed" && !exactAttemptIdentity) {
+  if ((status !== "committed" || inPlace) && !exactAttemptIdentity) {
     return null;
   }
   const session = result.session;
@@ -98,10 +99,11 @@ export function validForkResult(
     if (
       session?.agentSessionId?.trim() !== targetAgentSessionId ||
       session.workspaceId?.trim() !== record.workspaceId ||
-      lineage?.operationId?.trim() !== operationId ||
-      lineage.sourceAgentSessionId?.trim() !== sourceAgentSessionId ||
-      lineage.sourceTurnId?.trim() !== turnId ||
-      !lineage.targetTurnId?.trim() ||
+      (!inPlace &&
+        (lineage?.operationId?.trim() !== operationId ||
+          lineage.sourceAgentSessionId?.trim() !== sourceAgentSessionId ||
+          lineage.sourceTurnId?.trim() !== turnId ||
+          !lineage.targetTurnId?.trim())) ||
       !Array.isArray(session.latestTurnInteractions) ||
       !Array.isArray(session.pendingInteractions)
     ) {

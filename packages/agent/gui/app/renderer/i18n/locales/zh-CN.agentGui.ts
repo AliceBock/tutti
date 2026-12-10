@@ -379,6 +379,8 @@ export const zhCNAgentGui = {
   forkThroughTurnPending: "正在进行会话 Fork",
   rewindBeforeTurn: "回撤到此消息之前（创建会话分支）",
   rewindBeforeTurnPending: "正在创建回撤分支",
+  rewindInPlace: "将当前会话回撤到此消息之前",
+  rewindInPlacePending: "正在回撤当前会话",
   continuedFromTask: "接续自任务",
   sourceConversationNotFound: "原会话无法找到",
   copyImage: "复制图片",

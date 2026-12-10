@@ -53,6 +53,7 @@ func (h *Host) GetSessionForkCapabilities(
 				runtimeSource.Provider,
 			),
 	}
+	capabilities.RewindInPlace = capabilities.ThroughTurn && supportsSessionRewind(descriptor)
 	return capabilities, nil
 }
 

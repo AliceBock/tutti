@@ -733,7 +733,8 @@ export interface AgentGUINodeViewProps extends AgentGUIComposerExternalPromptPro
     ) => Promise<void>;
     forkConversationThroughTurn: (
       agentSessionId: string,
-      turnId: string
+      turnId: string,
+      rewindInPlace?: boolean
     ) => Promise<void>;
     openForkSourceConversation: (agentSessionId: string) => Promise<void>;
     removeProject: (path: string) => Promise<boolean>;

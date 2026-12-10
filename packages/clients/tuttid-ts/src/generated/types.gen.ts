@@ -2664,6 +2664,10 @@ export type WorkspaceAgentSessionLifecycleCapabilities = {
    * Whether this exact session can fork through a provider-bound canonical Turn.
    */
   forkThroughTurn: boolean;
+  /**
+   * Whether this exact session can rewind without creating another canonical Session.
+   */
+  rewindInPlace?: boolean;
 };
 
 export type WorkspaceAgentSessionForkThroughTurnPoint = {
@@ -2725,7 +2729,7 @@ export type WorkspaceAgentSessionForkOperation = {
    */
   session: WorkspaceAgentSession | null;
   /**
-   * Durable lineage when status is committed.
+   * Durable lineage for a new Session. In-place rewinds have no fork lineage.
    */
   lineage: WorkspaceAgentSessionForkLineage | null;
   /**
@@ -2740,7 +2744,7 @@ export type WorkspaceAgentSessionForkOperationResponse = {
 
 export type ForkWorkspaceAgentSessionRequest = {
   /**
-   * Caller-stable identity reserved for the forked canonical session.
+   * Caller-stable identity of the forked canonical Session. Pass the source Session id to request an in-place rewind on a supporting provider.
    */
   targetAgentSessionId: string;
   /**

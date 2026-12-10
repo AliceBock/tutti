@@ -69,8 +69,7 @@ func (s *Service) Fork(
 	input.ThroughTurnID = strings.TrimSpace(input.ThroughTurnID)
 	if workspaceID == "" || sourceAgentSessionID == "" ||
 		input.TargetAgentSessionID == "" || input.RequestID == "" ||
-		input.ThroughTurnID == "" ||
-		sourceAgentSessionID == input.TargetAgentSessionID {
+		input.ThroughTurnID == "" {
 		return SessionForkOperation{}, ErrInvalidArgument
 	}
 
@@ -191,8 +190,10 @@ func (s *Service) projectSessionForkOperation(
 		// A committed operation owns an immutable lineage snapshot. The
 		// canonical lineage row may already have been cascade-deleted by hard
 		// purge, so it cannot be the authority for this response projection.
-		lineage := *operation.Lineage
-		session.ForkedFrom = &lineage
+		if operation.Lineage != nil {
+			lineage := *operation.Lineage
+			session.ForkedFrom = &lineage
+		}
 		operation.Session = &session
 	}
 	return operation, nil
@@ -219,6 +220,13 @@ func publicSessionForkOperationPhase(status string) string {
 
 func validateCommittedSessionForkResult(result agenthost.ForkSessionResult) error {
 	operation := result.Operation
+	if operation.InPlace() {
+		if result.Lineage != nil || result.Session.WorkspaceID != operation.WorkspaceID ||
+			result.Session.ID != operation.SourceAgentSessionID || operation.SourceTurnID != operation.TargetTurnID {
+			return fmt.Errorf("%w: committed rewind has inconsistent canonical identity", ErrSessionForkConflict)
+		}
+		return nil
+	}
 	if result.Lineage == nil {
 		return fmt.Errorf(
 			"%w: committed session fork operation %q omitted immutable lineage",
@@ -276,6 +284,7 @@ func (s *Service) withSessionForkCapabilities(
 ) Session {
 	session.LifecycleCapabilities.ForkThroughTurn = false
 	session.LifecycleCapabilities.Fork = false
+	session.LifecycleCapabilities.RewindInPlace = false
 	if s == nil || strings.TrimSpace(workspaceID) == "" ||
 		strings.TrimSpace(session.ID) == "" ||
 		strings.TrimSpace(session.Kind) != storesqlite.SessionKindRoot {
@@ -291,6 +300,7 @@ func (s *Service) withSessionForkCapabilities(
 	if err == nil {
 		session.LifecycleCapabilities.Fork = capabilities.FullSession
 		session.LifecycleCapabilities.ForkThroughTurn = capabilities.ThroughTurn
+		session.LifecycleCapabilities.RewindInPlace = capabilities.RewindInPlace
 	}
 	return session
 }

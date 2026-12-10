@@ -60,6 +60,10 @@ export function analyzeAgentActivityEventObservation(input: {
       hasCachedSession: input.hasCachedSession,
       hasInlineMessages: inlineMessages.length > 0,
       inlineApplied: input.hasCachedSession && canApplyInlineMessages,
+      ...(input.event.eventType === "session_reconcile_required" &&
+      input.event.data.historyReplaced === true
+        ? { historyReplaced: true }
+        : {}),
       ...(input.event.eventType === "turn_update" &&
       input.event.data.turn?.phase === "settled"
         ? { terminalTurn: true }

@@ -22,6 +22,7 @@ type sessionForkSnapshot struct {
 	TargetRuntimeContext map[string]any            `json:"targetRuntimeContext,omitempty"`
 	TargetSettings       map[string]any            `json:"targetSettings,omitempty"`
 	TargetTitle          string                    `json:"targetTitle,omitempty"`
+	RewindHistory        *sessionRewindCheckpoint  `json:"rewindHistory,omitempty"`
 	Session              Session                   `json:"session"`
 	Turns                []sessionForkTurnSnapshot `json:"turns"`
 	Messages             []Message                 `json:"messages"`
@@ -54,8 +55,7 @@ func (s *Store) PrepareSessionFork(ctx context.Context, input SessionForkPrepare
 		input.RequestHash == "" || input.SourceAgentSessionID == "" ||
 		input.TargetAgentSessionID == "" || input.SourceTurnID == "" ||
 		input.PointKind != SessionForkPointThroughTurn ||
-		input.DriverKind == "" || input.DriverVersion == "" || input.OccurredAtUnixMS <= 0 ||
-		input.SourceAgentSessionID == input.TargetAgentSessionID {
+		input.DriverKind == "" || input.DriverVersion == "" || input.OccurredAtUnixMS <= 0 {
 		return SessionForkOperation{}, false, errors.New("valid session fork prepare input is required")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -146,21 +146,26 @@ SELECT EXISTS(
 		SourceAgentSessionID: input.SourceAgentSessionID,
 		TargetAgentSessionID: input.TargetAgentSessionID,
 	}
-	if _, err := buildSessionForkCanonicalIdentityMap(identityOperation, snapshot); err != nil {
+	if identityOperation.InPlace() {
+		if input.DriverKind != SessionRewindDriverACPMessageFork {
+			return SessionForkOperation{}, false, ErrSessionForkSourceState
+		}
+		checkpoint, err := getSessionRewindCheckpoint(ctx, tx, source, selectedSequence)
+		if err != nil {
+			return SessionForkOperation{}, false, err
+		}
+		snapshot.RewindHistory, snapshot.TargetTitle = &checkpoint, source.Title
+	} else if _, err := buildSessionForkCanonicalIdentityMap(identityOperation, snapshot); err != nil {
 		return SessionForkOperation{}, false, errors.Join(ErrSessionForkTurnState, err)
 	}
 	snapshot.TargetCwd = strings.TrimSpace(input.TargetCwd)
 	snapshot.TargetRuntimeContext = cloneJSONMap(input.TargetRuntimeContext)
 	snapshot.TargetSettings = cloneJSONMap(input.TargetSettings)
-	snapshot.TargetTitle, err = nextSessionForkTargetTitleTx(
-		ctx,
-		tx,
-		input.WorkspaceID,
-		input.SourceAgentSessionID,
-		source.Title,
-	)
-	if err != nil {
-		return SessionForkOperation{}, false, err
+	if !identityOperation.InPlace() {
+		snapshot.TargetTitle, err = nextSessionForkTargetTitleTx(ctx, tx, input.WorkspaceID, input.SourceAgentSessionID, source.Title)
+		if err != nil {
+			return SessionForkOperation{}, false, err
+		}
 	}
 	snapshot.Version = 2
 	snapshotJSON, err := json.Marshal(snapshot)
@@ -175,8 +180,9 @@ SELECT EXISTS(
 		)
 	}
 
-	var targetExists int
-	if err := tx.QueryRowContext(ctx, `
+	if !identityOperation.InPlace() {
+		var targetExists int
+		if err := tx.QueryRowContext(ctx, `
 SELECT EXISTS(
   SELECT 1 FROM workspace_agent_sessions
   WHERE workspace_id = ? AND agent_session_id = ?
@@ -185,10 +191,11 @@ SELECT EXISTS(
   WHERE workspace_id = ? AND target_agent_session_id = ?
 )
 `, input.WorkspaceID, input.TargetAgentSessionID, input.WorkspaceID, input.TargetAgentSessionID).Scan(&targetExists); err != nil {
-		return SessionForkOperation{}, false, fmt.Errorf("read session fork target identity: %w", err)
-	}
-	if targetExists != 0 {
-		return SessionForkOperation{}, false, ErrSessionForkTargetReserved
+			return SessionForkOperation{}, false, fmt.Errorf("read session fork target identity: %w", err)
+		}
+		if targetExists != 0 {
+			return SessionForkOperation{}, false, ErrSessionForkTargetReserved
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO workspace_agent_session_fork_operations (
@@ -209,13 +216,15 @@ INSERT INTO workspace_agent_session_fork_operations (
 		input.OccurredAtUnixMS, input.OccurredAtUnixMS); err != nil {
 		return SessionForkOperation{}, false, fmt.Errorf("insert session fork operation: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `
+	if !identityOperation.InPlace() {
+		if _, err := tx.ExecContext(ctx, `
 INSERT INTO workspace_agent_session_fork_target_reservations (
   workspace_id, target_agent_session_id, operation_id, request_id, request_hash, created_at_unix_ms
 ) VALUES (?, ?, ?, ?, ?, ?)
 `, input.WorkspaceID, input.TargetAgentSessionID, input.OperationID,
-		input.RequestID, input.RequestHash, input.OccurredAtUnixMS); err != nil {
-		return SessionForkOperation{}, false, fmt.Errorf("reserve session fork target: %w", err)
+			input.RequestID, input.RequestHash, input.OccurredAtUnixMS); err != nil {
+			return SessionForkOperation{}, false, fmt.Errorf("reserve session fork target: %w", err)
+		}
 	}
 	op, _, err := getSessionForkOperationTx(ctx, tx, input.WorkspaceID, input.OperationID)
 	if err != nil {

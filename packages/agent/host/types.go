@@ -196,8 +196,9 @@ type SessionTurnForkabilityInput struct {
 }
 
 type SessionForkCapabilities struct {
-	FullSession bool
-	ThroughTurn bool
+	FullSession   bool
+	ThroughTurn   bool
+	RewindInPlace bool
 }
 
 // SessionForkTargetContext freezes the host-owned runtime context that the

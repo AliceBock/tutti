@@ -13,21 +13,27 @@ function AgentForkThroughTurnButton({
   pending = false,
   revealOnMessageHover = true,
   rewind = false,
+  inPlace = false,
   onFork
 }: {
   pending?: boolean;
   revealOnMessageHover?: boolean;
   rewind?: boolean;
+  inPlace?: boolean;
   onFork: () => void;
 }): JSX.Element {
   const label = translate(
-    rewind
+    inPlace
       ? pending
-        ? "agentHost.agentGui.rewindBeforeTurnPending"
-        : "agentHost.agentGui.rewindBeforeTurn"
-      : pending
-        ? "agentHost.agentGui.forkThroughTurnPending"
-        : "agentHost.agentGui.forkThroughTurn"
+        ? "agentHost.agentGui.rewindInPlacePending"
+        : "agentHost.agentGui.rewindInPlace"
+      : rewind
+        ? pending
+          ? "agentHost.agentGui.rewindBeforeTurnPending"
+          : "agentHost.agentGui.rewindBeforeTurn"
+        : pending
+          ? "agentHost.agentGui.forkThroughTurnPending"
+          : "agentHost.agentGui.forkThroughTurn"
   );
   const Icon = rewind ? Undo2 : GitFork;
   return (
@@ -93,7 +99,7 @@ export function createAgentTranscriptForkActions({
   canonicalTurnById: ReadonlyMap<string, AgentActivityTurn>;
   displayRows: Readonly<AgentConversationVM["rows"]>;
   pendingTurnIds: readonly string[];
-  onFork?: (turnId: string) => void;
+  onFork?: (turnId: string, rewindInPlace?: boolean) => void;
 }) {
   const enabled = Boolean(
     onFork &&
@@ -121,7 +127,7 @@ export function createAgentTranscriptForkActions({
     });
   }
 
-  function resolveAction(turnId: string | null | undefined) {
+  function resolveAction(turnId: string | null | undefined, inPlace = false) {
     if (!enabled || !onFork || !turnId) {
       return null;
     }
@@ -131,7 +137,7 @@ export function createAgentTranscriptForkActions({
     }
     return {
       pending: pendingTurnIds.includes(turnId),
-      onFork: () => onFork(turnId)
+      onFork: () => (inPlace ? onFork(turnId, true) : onFork(turnId))
     };
   }
 
@@ -146,8 +152,14 @@ export function createAgentTranscriptForkActions({
       );
     },
     renderRewindBeforePrompt(rowIndex: number) {
-      const action = resolveAction(rewindBoundaryByRowIndex.get(rowIndex));
-      return action ? <AgentForkThroughTurnButton {...action} rewind /> : null;
+      const inPlace = session.lifecycleCapabilities.rewindInPlace === true;
+      const action = resolveAction(
+        rewindBoundaryByRowIndex.get(rowIndex),
+        inPlace
+      );
+      return action ? (
+        <AgentForkThroughTurnButton {...action} rewind inPlace={inPlace} />
+      ) : null;
     }
   };
 }

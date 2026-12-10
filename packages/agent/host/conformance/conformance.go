@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
+	storesqlite "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 )
 
 type SessionSeed struct {
@@ -332,6 +333,7 @@ type SessionForkFixture struct {
 	RecoverProviderAccepted        bool
 	RecoverPermanentlyInconsistent bool
 	KeepSourceActive               bool
+	RewindInPlace                  bool
 }
 
 type SessionForkMetrics struct {
@@ -346,6 +348,7 @@ type SessionForkDriver interface {
 	ForkSession(context.Context, agenthost.ForkSessionInput) (agenthost.ForkSessionResult, error)
 	GetSessionForkOperation(context.Context, string, string) (agenthost.ForkSessionResult, bool, error)
 	RecoverSessionForks(context.Context) error
+	ReadSessionForkMessages(context.Context, agenthost.SessionRef) (storesqlite.MessagePage, bool, error)
 	SessionForkMetrics() SessionForkMetrics
 }
 

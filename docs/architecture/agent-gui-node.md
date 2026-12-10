@@ -933,11 +933,17 @@ earlier settled Turns. Only an in-flight Fork for that exact canonical Turn
 disables its button.
 
 The first user message of a Turn offers **Rewind** when its immediate
-predecessor in the canonical Session history is forkable. The action passes
-the predecessor's exact id to the same inclusive Fork command and opens the
-resulting branch for further prompts. The original Session stays available,
-and workspace files are shared with the branch. The first Turn has no
-predecessor and therefore has no Rewind action.
+predecessor in the effective canonical Session history is forkable. DSH with
+the exact message-fork capability rewinds the current Session. Tutti verifies
+the provider-side prefix, then atomically switches the provider binding and
+retracts later Turns from effective history. The canonical Session id, title,
+Handoff membership and retained message ids are preserved. The original
+provider-side history remains available for recovery. The client reloads an
+authoritative message snapshot after the commit. If the source history changes
+while the prefix is being verified, the rewind fails without applying the
+provider replacement. Other providers continue to
+open a separate branch. The first Turn has no predecessor and therefore has
+no Rewind action.
 
 The OpenMA DSH ACP bridge advertises the versioned inclusive message-fork
 extension. Tutti records the final assistant message ID on settled Turns and

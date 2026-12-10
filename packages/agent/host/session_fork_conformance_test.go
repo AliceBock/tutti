@@ -267,12 +267,15 @@ func (d *sqliteSessionForkConformanceDriver) ResetSessionFork(
 	if fixture.RecoverPermanentlyInconsistent {
 		turnCount = 29
 	}
+	if fixture.RewindInPlace {
+		turnCount = 2
+	}
 	lastSeededAt := int64(0)
 	for index := 0; index < turnCount; index++ {
 		turnID := fmt.Sprintf("turn-history-%02d", index+1)
 		providerTurnID := fmt.Sprintf("provider-turn-history-%02d", index+1)
 		messageID := fmt.Sprintf("message-history-%02d", index+1)
-		if index == turnCount-1 {
+		if (!fixture.RewindInPlace && index == turnCount-1) || (fixture.RewindInPlace && index == 0) {
 			turnID = "turn-boundary"
 			providerTurnID = "provider-turn"
 			messageID = "message-boundary"
@@ -387,8 +390,9 @@ func (d *sqliteSessionForkConformanceDriver) ResetSessionFork(
 		Store:          d.store,
 		failNextCommit: fixture.FailFirstLocalCommit,
 	}
-	d.runtime = &sessionForkConformanceRuntime{}
+	d.runtime = &sessionForkConformanceRuntime{rewindInPlace: fixture.RewindInPlace}
 	d.host = agenthost.New(agenthost.Config{
+		CanonicalStore:      &agenthost.SQLiteWorkspaceStore{StoreForWorkspace: func(string) *storesqlite.Store { return d.store }},
 		SessionForks:        forkStore,
 		SessionForkRecovery: forkStore,
 		SessionForkRuntime:  d.runtime,
@@ -522,16 +526,25 @@ func (s *failOnceSessionForkStore) CommitSessionFork(
 	return s.Store.CommitSessionFork(ctx, workspaceID, operationID, occurredAtUnixMS)
 }
 
-type sessionForkConformanceRuntime struct {
-	forkCalls int
+func (d *sqliteSessionForkConformanceDriver) ReadSessionForkMessages(ctx context.Context, ref agenthost.SessionRef) (storesqlite.MessagePage, bool, error) {
+	return d.host.ListSessionMessages(ctx, ref, agenthost.SessionMessageQuery{Limit: 20})
 }
 
-func (*sessionForkConformanceRuntime) ResolveSessionFork(
+type sessionForkConformanceRuntime struct {
+	forkCalls     int
+	rewindInPlace bool
+}
+
+func (r *sessionForkConformanceRuntime) ResolveSessionFork(
 	context.Context,
 	agenthost.ProviderRuntimeSession,
 ) (agenthost.SessionForkDriverDescriptor, error) {
+	kind := "codex-app-server"
+	if r.rewindInPlace {
+		kind = "acp-message-fork"
+	}
 	return agenthost.SessionForkDriverDescriptor{
-		Kind: "codex-app-server", Version: "1", ThroughTurn: true,
+		Kind: kind, Version: "1", ThroughTurn: true,
 		StateBindingMode: agenthost.SessionForkStateBindingProviderOwned,
 	}, nil
 }

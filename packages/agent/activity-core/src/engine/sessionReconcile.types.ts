@@ -73,6 +73,7 @@ export interface SessionActivityObservedIntent {
   hasCachedSession: boolean;
   hasInlineMessages: boolean;
   inlineApplied: boolean;
+  historyReplaced?: boolean;
   terminalTurn?: boolean;
   workspaceId: string;
 }

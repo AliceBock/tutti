@@ -3880,7 +3880,7 @@ export const archiveTuttiModeExecution = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Fork one workspace agent session at an exact canonical boundary
+ * Fork or rewind one workspace agent session at an exact canonical boundary
  */
 export const forkWorkspaceAgentSession = <ThrowOnError extends boolean = false>(
   options: Options<ForkWorkspaceAgentSessionData, ThrowOnError>

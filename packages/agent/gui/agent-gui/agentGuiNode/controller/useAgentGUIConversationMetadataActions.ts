@@ -315,7 +315,11 @@ export function useAgentGUIConversationMetadataActions(
   );
 
   const forkConversationThroughTurn = useCallback(
-    async (sourceAgentSessionId: string, turnId: string) => {
+    async (
+      sourceAgentSessionId: string,
+      turnId: string,
+      rewindInPlace?: boolean
+    ) => {
       const normalizedSourceAgentSessionId = sourceAgentSessionId.trim();
       const normalizedTurnId = turnId.trim();
       if (!normalizedSourceAgentSessionId || !normalizedTurnId) {
@@ -325,10 +329,12 @@ export function useAgentGUIConversationMetadataActions(
       try {
         const result = await dispatchSessionForkThroughTurn(sessionEngine, {
           sourceAgentSessionId: normalizedSourceAgentSessionId,
+          rewindInPlace,
           turnId: normalizedTurnId,
           workspaceId
         });
-        input.selectConversation?.(result.targetAgentSessionId);
+        if (!rewindInPlace)
+          input.selectConversation?.(result.targetAgentSessionId);
       } catch (error) {
         const message = getAgentGUIErrorMessage(error);
         reportAgentGUIRuntimeError({

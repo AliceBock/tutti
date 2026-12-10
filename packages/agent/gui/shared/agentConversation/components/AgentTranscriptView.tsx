@@ -82,7 +82,7 @@ export interface AgentTranscriptViewProps {
   ) => void;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onAuthLogin?: (provider?: string | null) => void;
-  onForkThroughTurn?: (turnId: string) => void;
+  onForkThroughTurn?: (turnId: string, rewindInPlace?: boolean) => void;
   availableSkills?: readonly AgentGUIProviderSkillOption[];
   workspaceAppIcons?: readonly AgentMessageMarkdownWorkspaceAppIcon[];
   showRawTimelineJson?: boolean;

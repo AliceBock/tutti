@@ -81,10 +81,13 @@ func (p *ActivityProjection) ObserveCommitted(ctx context.Context, delta agentho
 					"session_restored", activitySessionRestoredEventPayload(invalidated.WorkspaceID, invalidated.AgentSessionID))
 				continue
 			}
-			p.publishActivityUpdated(ctx, invalidated.WorkspaceID, invalidated.AgentSessionID,
-				"session_reconcile_required", activitySessionUpdateEventPayload(
-					invalidated.WorkspaceID, invalidated.AgentSessionID, committedSessionVersion(delta, invalidated),
-				))
+			payload := activitySessionUpdateEventPayload(
+				invalidated.WorkspaceID, invalidated.AgentSessionID, committedSessionVersion(delta, invalidated),
+			)
+			if canonicalSessionMutationMatches(delta, invalidated, "history_replace") {
+				payload["historyReplaced"] = true
+			}
+			p.publishActivityUpdated(ctx, invalidated.WorkspaceID, invalidated.AgentSessionID, "session_reconcile_required", payload)
 		}
 	}
 	for _, mutation := range delta.ProjectionDirty {

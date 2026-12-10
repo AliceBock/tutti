@@ -29,8 +29,7 @@ func (h *Host) ForkSession(
 		input.WorkspaceID == "" || input.SourceAgentSessionID == "" ||
 		input.TargetAgentSessionID == "" || input.RequestID == "" ||
 		input.Point.Kind != SessionForkPointThroughTurn ||
-		input.Point.TurnID == "" ||
-		input.SourceAgentSessionID == input.TargetAgentSessionID {
+		input.Point.TurnID == "" {
 		return ForkSessionResult{}, ErrInvalidArgument
 	}
 	return h.forkSessionSerialized(ctx, input)
@@ -183,6 +182,9 @@ func (h *Host) forkSessionSerialized(
 		) {
 		return ForkSessionResult{}, ErrSessionForkUnsupported
 	}
+	if input.SourceAgentSessionID == input.TargetAgentSessionID && !supportsSessionRewind(descriptor) {
+		return ForkSessionResult{}, ErrSessionForkUnsupported
+	}
 	targetContext, err := h.prepareSessionForkTargetContext(
 		ctx, boundary.Session, runtimeSource,
 	)
@@ -211,7 +213,7 @@ func (h *Host) forkSessionSerialized(
 	if err != nil {
 		return ForkSessionResult{}, fmt.Errorf("freeze session fork snapshot: %w", err)
 	}
-	if attachmentStore, ok := h.sessionForks.(SessionForkAttachmentStore); ok {
+	if attachmentStore, ok := h.sessionForks.(SessionForkAttachmentStore); ok && !operation.InPlace() {
 		bindings, bindingErr := attachmentStore.ListSessionForkAttachmentBindings(
 			ctx,
 			operation.WorkspaceID,
@@ -397,9 +399,7 @@ func (h *Host) processSessionForkOperationWithSource(
 			}
 		}
 		now := h.now().UnixMilli()
-		commit, err := h.sessionForks.CommitSessionFork(
-			ctx, operation.WorkspaceID, operation.OperationID, now,
-		)
+		commit, err := h.commitAcceptedSessionFork(ctx, operation, now)
 		if err != nil {
 			if errors.Is(err, storesqlite.ErrSessionForkMaterializationInconsistent) {
 				failed, _, failErr := h.sessionForks.FailAcceptedSessionFork(
@@ -426,10 +426,7 @@ func (h *Host) processSessionForkOperationWithSource(
 				err,
 			)
 		}
-		lineage := commit.Lineage
-		return ForkSessionResult{
-			Operation: commit.Operation, Session: commit.Session, Lineage: &lineage,
-		}, nil
+		return committedSessionForkResult(commit), nil
 	case storesqlite.SessionForkStatusDispatching:
 		return ForkSessionResult{Operation: operation}, ErrSessionForkInProgress
 	case storesqlite.SessionForkStatusFailed:
@@ -718,10 +715,7 @@ func (h *Host) sessionForkResult(
 	if err != nil {
 		return result, err
 	}
-	result.Session = committed.Session
-	lineage := committed.Lineage
-	result.Lineage = &lineage
-	return result, nil
+	return committedSessionForkResult(committed), nil
 }
 
 func (h *Host) sessionForkRuntimeSource(

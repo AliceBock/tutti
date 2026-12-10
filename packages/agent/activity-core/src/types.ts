@@ -59,6 +59,7 @@ export type AgentActivitySessionKind = "root" | "child";
 export interface AgentActivitySessionLifecycleCapabilities {
   fork: boolean;
   forkThroughTurn: boolean;
+  rewindInPlace?: boolean;
 }
 
 export interface AgentActivitySessionForkLineage {
@@ -254,6 +255,7 @@ export interface AgentActivitySessionReconcileRequiredEvent {
     agentSessionId: string;
     agentTargetId?: string;
     eventType: "session_reconcile_required";
+    historyReplaced?: boolean;
     lastEventUnixMs: number;
   };
 }

@@ -7992,7 +7992,7 @@ type ForkWorkspaceAgentSessionRequest struct {
 	// RequestId Caller-stable idempotency key for safe retries.
 	RequestId string `json:"requestId"`
 
-	// TargetAgentSessionId Caller-stable identity reserved for the forked canonical session.
+	// TargetAgentSessionId Caller-stable identity of the forked canonical Session. Pass the source Session id to request an in-place rewind on a supporting provider.
 	TargetAgentSessionId openapi_types.UUID `json:"targetAgentSessionId"`
 }
 
@@ -10075,7 +10075,7 @@ type WorkspaceAgentSessionForkOperation struct {
 	// Error Durable failure diagnostic for failed or unknown outcomes.
 	Error *string `json:"error"`
 
-	// Lineage Durable lineage when status is committed.
+	// Lineage Durable lineage for a new Session. In-place rewinds have no fork lineage.
 	Lineage     *WorkspaceAgentSessionForkLineage `json:"lineage"`
 	OperationId string                            `json:"operationId"`
 
@@ -10220,6 +10220,9 @@ type WorkspaceAgentSessionLifecycleCapabilities struct {
 
 	// ForkThroughTurn Whether this exact session can fork through a provider-bound canonical Turn.
 	ForkThroughTurn bool `json:"forkThroughTurn"`
+
+	// RewindInPlace Whether this exact session can rewind without creating another canonical Session.
+	RewindInPlace *bool `json:"rewindInPlace,omitempty"`
 }
 
 // WorkspaceAgentSessionListResponse defines model for WorkspaceAgentSessionListResponse.

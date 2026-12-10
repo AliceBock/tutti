@@ -11,6 +11,7 @@ import type { AgentSessionEngine } from "./types.ts";
 
 export interface DispatchSessionForkThroughTurnInput {
   sourceAgentSessionId: string;
+  rewindInPlace?: boolean;
   timeoutMs?: number;
   turnId: string;
   workspaceId: string;
@@ -97,6 +98,7 @@ export function dispatchSessionForkThroughTurn(
   const turnId = input.turnId.trim();
   const existing = selectSessionForkThroughTurnMutation(engine.getSnapshot(), {
     sourceAgentSessionId,
+    rewindInPlace: input.rewindInPlace,
     turnId,
     workspaceId
   });
@@ -111,7 +113,8 @@ export function dispatchSessionForkThroughTurn(
   const requestId =
     retryableExisting?.mutationId ?? createSessionForkIdentity();
   const targetAgentSessionId =
-    retryableExisting?.targetAgentSessionId ?? createSessionForkIdentity();
+    retryableExisting?.targetAgentSessionId ??
+    (input.rewindInPlace ? sourceAgentSessionId : createSessionForkIdentity());
   return dispatchSessionMutationWithCancellation(engine, {
     requestId,
     sourceAgentSessionId,

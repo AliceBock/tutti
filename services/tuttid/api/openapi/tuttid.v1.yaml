@@ -4910,7 +4910,7 @@ paths:
       operationId: forkWorkspaceAgentSession
       tags:
         - agent-session
-      summary: Fork one workspace agent session at an exact canonical boundary
+      summary: Fork or rewind one workspace agent session at an exact canonical boundary
       requestBody:
         required: true
         content:
@@ -13898,6 +13898,9 @@ components:
         forkThroughTurn:
           type: boolean
           description: Whether this exact session can fork through a provider-bound canonical Turn.
+        rewindInPlace:
+          type: boolean
+          description: Whether this exact session can rewind without creating another canonical Session.
     WorkspaceAgentSessionForkThroughTurnPoint:
       type: object
       additionalProperties: false
@@ -14010,7 +14013,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/WorkspaceAgentSessionForkLineage"
           nullable: true
-          description: Durable lineage when status is committed.
+          description: Durable lineage for a new Session. In-place rewinds have no fork lineage.
         error:
           type: string
           nullable: true
@@ -14034,7 +14037,9 @@ components:
         targetAgentSessionId:
           type: string
           format: uuid
-          description: Caller-stable identity reserved for the forked canonical session.
+          description: >-
+            Caller-stable identity of the forked canonical Session. Pass the source
+            Session id to request an in-place rewind on a supporting provider.
         requestId:
           type: string
           minLength: 1

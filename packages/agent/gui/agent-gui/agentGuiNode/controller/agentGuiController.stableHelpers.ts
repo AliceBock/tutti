@@ -211,6 +211,8 @@ export function conversationDetailSessionsEqual(
     left.lifecycleCapabilities.fork === right.lifecycleCapabilities.fork &&
     left.lifecycleCapabilities.forkThroughTurn ===
       right.lifecycleCapabilities.forkThroughTurn &&
+    left.lifecycleCapabilities.rewindInPlace ===
+      right.lifecycleCapabilities.rewindInPlace &&
     left.forkedFrom?.sourceAgentSessionId ===
       right.forkedFrom?.sourceAgentSessionId &&
     left.forkedFrom?.sourceTurnId === right.forkedFrom?.sourceTurnId &&

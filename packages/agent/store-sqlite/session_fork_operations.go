@@ -224,6 +224,9 @@ func (s *Store) CommitSessionFork(ctx context.Context, workspaceID, operationID 
 			"session fork provider state binding mode is invalid",
 		)
 	}
+	if op.InPlace() {
+		return s.commitSessionRewindTx(ctx, tx, op, snapshot, now)
+	}
 	if op.Status == SessionForkStatusCommitted {
 		materialized := materializeSessionForkSnapshot(snapshot)
 		session := sessionForkResultSession(op, materialized, op.CompletedAtUnixMS)

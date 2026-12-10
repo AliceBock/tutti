@@ -356,6 +356,7 @@ type SessionForkLineage struct {
 type SessionLifecycleCapabilities struct {
 	Fork            bool
 	ForkThroughTurn bool
+	RewindInPlace   bool
 }
 
 type SessionIsolation struct {

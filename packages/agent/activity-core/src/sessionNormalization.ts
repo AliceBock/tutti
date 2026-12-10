@@ -66,7 +66,11 @@ export function normalizeAgentActivitySession(
     lifecycleCapabilities: source.lifecycleCapabilities
       ? {
           fork: source.lifecycleCapabilities.fork === true,
-          forkThroughTurn: source.lifecycleCapabilities.forkThroughTurn === true
+          forkThroughTurn:
+            source.lifecycleCapabilities.forkThroughTurn === true,
+          ...(source.lifecycleCapabilities.rewindInPlace === true
+            ? { rewindInPlace: true }
+            : {})
         }
       : {
           fork: false,

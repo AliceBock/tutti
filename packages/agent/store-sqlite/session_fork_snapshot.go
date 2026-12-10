@@ -19,8 +19,11 @@ func loadSessionForkSnapshotTx(
 	snapshot := sessionForkSnapshot{Version: 1, Session: session}
 	rows, err := tx.QueryContext(ctx, `
 SELECT turn_id, turn_sequence
-FROM workspace_agent_turn_sequences
+FROM workspace_agent_turn_sequences sequence
 WHERE workspace_id = ? AND agent_session_id = ? AND turn_sequence <= ?
+AND NOT EXISTS (SELECT 1 FROM workspace_agent_turn_history history
+  WHERE history.workspace_id = sequence.workspace_id AND history.agent_session_id = sequence.agent_session_id
+    AND history.turn_id = sequence.turn_id AND history.history_state = 'retracted')
 ORDER BY turn_sequence
 `, session.WorkspaceID, session.ID, throughSequence)
 	if err != nil {
@@ -71,6 +74,9 @@ JOIN workspace_agent_turn_sequences sequence
 WHERE message.workspace_id = ?
   AND message.agent_session_id = ?
   AND message.deleted_at_unix_ms = 0
+  AND NOT EXISTS (SELECT 1 FROM workspace_agent_turn_history history
+    WHERE history.workspace_id = message.workspace_id AND history.agent_session_id = message.agent_session_id
+      AND history.turn_id = message.turn_id AND history.history_state = 'retracted')
   AND sequence.turn_sequence <= ?
 `, session.WorkspaceID, session.ID, throughSequence).Scan(&boundaryMessageID); err != nil {
 			return snapshot, fmt.Errorf("read session fork message boundary: %w", err)
@@ -86,6 +92,9 @@ SELECT message.id, message.agent_session_id, message.message_id, message.version
 FROM workspace_agent_messages message
 WHERE message.workspace_id = ? AND message.agent_session_id = ?
   AND message.deleted_at_unix_ms = 0
+  AND NOT EXISTS (SELECT 1 FROM workspace_agent_turn_history history
+    WHERE history.workspace_id = message.workspace_id AND history.agent_session_id = message.agent_session_id
+      AND history.turn_id = message.turn_id AND history.history_state = 'retracted')
   AND (
     (
       message.turn_id IS NULL
@@ -131,6 +140,9 @@ JOIN workspace_agent_turn_sequences sequence
 WHERE interaction.workspace_id = ?
   AND interaction.agent_session_id = ?
   AND sequence.turn_sequence <= ?
+  AND NOT EXISTS (SELECT 1 FROM workspace_agent_turn_history history
+    WHERE history.workspace_id = interaction.workspace_id AND history.agent_session_id = interaction.agent_session_id
+      AND history.turn_id = interaction.turn_id AND history.history_state = 'retracted')
 ORDER BY sequence.turn_sequence, interaction.created_at_unix_ms,
          interaction.request_id
 `, session.WorkspaceID, session.ID, throughSequence)

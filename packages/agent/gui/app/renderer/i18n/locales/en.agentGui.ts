@@ -339,6 +339,8 @@ export const enAgentGui = {
   forkThroughTurnPending: "Forking through this turn",
   rewindBeforeTurn: "Rewind to before this message in a new branch",
   rewindBeforeTurnPending: "Creating a rewind branch",
+  rewindInPlace: "Rewind this conversation to before this message",
+  rewindInPlacePending: "Rewinding this conversation",
   continuedFromTask: "Continued from task",
   sourceConversationNotFound: "Original conversation not found",
   copyImage: "Copy image",

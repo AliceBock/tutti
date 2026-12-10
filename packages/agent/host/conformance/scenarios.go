@@ -193,6 +193,7 @@ func GoalScenarios() []Scenario {
 func SessionForkScenarios() []SessionForkScenario {
 	return []SessionForkScenario{
 		{Name: "settled through-turn binding can fork while source is active", run: runActiveSourceFork},
+		{Name: "in-place rewind preserves canonical session identity", run: runSessionRewindInPlace},
 		{Name: "through-turn fork replay does not redispatch provider", run: runThroughTurnForkReplay},
 		{Name: "provider-accepted fork recovers local commit", run: runProviderAcceptedForkRecovery},
 		{Name: "permanently inconsistent provider-accepted fork is quarantined", run: runPermanentlyInconsistentForkRecovery},

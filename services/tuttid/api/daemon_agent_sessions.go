@@ -784,6 +784,7 @@ func generatedAgentSession(session agentservice.Session) (tuttigenerated.Workspa
 		LifecycleCapabilities: tuttigenerated.WorkspaceAgentSessionLifecycleCapabilities{
 			Fork:            session.LifecycleCapabilities.Fork,
 			ForkThroughTurn: session.LifecycleCapabilities.ForkThroughTurn,
+			RewindInPlace:   &session.LifecycleCapabilities.RewindInPlace,
 		},
 		ParentAgentSessionId:         optionalStringPointer(strings.TrimSpace(session.ParentAgentSessionID)),
 		ParentToolCallId:             optionalStringPointer(strings.TrimSpace(session.ParentToolCallID)),

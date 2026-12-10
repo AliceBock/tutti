@@ -3,6 +3,7 @@ import type { SessionForkThroughTurnMutationRecord } from "./sessionMutations.ty
 
 export interface SessionForkThroughTurnMutationSelectorInput {
   sourceAgentSessionId: string;
+  rewindInPlace?: boolean;
   turnId: string;
   workspaceId: string;
 }
@@ -44,6 +45,8 @@ export function selectSessionForkThroughTurnMutation(
       record?.kind === "forkThroughTurn" &&
       record.workspaceId === workspaceId &&
       record.agentSessionIds[0] === sourceAgentSessionId &&
+      (record.targetAgentSessionId === sourceAgentSessionId) ===
+        (input.rewindInPlace === true) &&
       record.turnId === turnId
     ) {
       return record.status === "succeeded" &&

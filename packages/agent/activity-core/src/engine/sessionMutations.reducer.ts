@@ -168,6 +168,33 @@ export function sessionMutationsReducer(
     }
     const session = result.session;
     if (!session) return invalidResult(state, record);
+    if (result.targetAgentSessionId === result.sourceAgentSessionId) {
+      const command = sessionForkObservationAckCommand(
+        record,
+        result.operationId
+      );
+      return {
+        commands: [command],
+        followUpIntents: [
+          { session, type: "session/upserted" },
+          {
+            type: "session/reconcileRequested",
+            agentSessionId: result.sourceAgentSessionId,
+            workspaceId: record.workspaceId,
+            needsState: true,
+            needsMessages: true,
+            authoritativeMessages: true
+          }
+        ],
+        state: withRecord(state, {
+          ...record,
+          ackCommandId: command.commandId,
+          ackStatus: "inFlight",
+          operationId: result.operationId,
+          status: "succeeded"
+        })
+      };
+    }
     return {
       commands: NO_COMMANDS,
       followUpIntents: [{ session, type: "session/upserted" }],
@@ -215,6 +242,7 @@ function requestForkThroughTurn(
 ): EngineReducerResult<SessionMutationsState> {
   const sourceAgentSessionId = intent.sourceAgentSessionId.trim();
   const targetAgentSessionId = intent.targetAgentSessionId.trim();
+  const inPlace = sourceAgentSessionId === targetAgentSessionId;
   const requestId = intent.requestId.trim();
   const turnId = intent.turnId.trim();
   const workspaceId = intent.workspaceId.trim();
@@ -234,7 +262,8 @@ function requestForkThroughTurn(
     }
     if (
       existing.status === "succeeded" ||
-      context.sessionsById[targetAgentSessionId]?.workspaceId === workspaceId
+      (!inPlace &&
+        context.sessionsById[targetAgentSessionId]?.workspaceId === workspaceId)
     ) {
       return replaceRecord(state, { ...existing, status: "succeeded" });
     }
@@ -275,7 +304,9 @@ function requestForkThroughTurn(
     sourceSession.lifecycleCapabilities.forkThroughTurn !== true ||
     !turn ||
     !providerForkBindingAllowsAttempt(turn) ||
-    context.sessionsById[targetAgentSessionId] !== undefined ||
+    (inPlace
+      ? sourceSession.lifecycleCapabilities.rewindInPlace !== true
+      : context.sessionsById[targetAgentSessionId] !== undefined) ||
     Object.values(state.byMutationId).some(
       (record) =>
         record.kind === "forkThroughTurn" &&

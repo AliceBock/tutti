@@ -151,13 +151,13 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
     viewModel
   });
   const slashStatus = slashStatusOverride ?? derivedSlashStatus;
-  const handleForkThroughTurn = useStableEventCallback((turnId: string) => {
-    const agentSessionId =
-      conversation?.sourceDetail.session.agentSessionId.trim() ?? "";
-    if (agentSessionId) {
-      void actions.forkConversationThroughTurn(agentSessionId, turnId);
+  const forkConversation = actions.forkConversationThroughTurn;
+  const handleForkThroughTurn = useStableEventCallback(
+    (turnId: string, rewind?: boolean) => {
+      const agentSessionId = conversation?.sourceDetail.session.agentSessionId;
+      if (agentSessionId) void forkConversation(agentSessionId, turnId, rewind);
     }
-  });
+  );
   const openForkSourceSession = useStableEventCallback(
     actions.openForkSourceConversation
   );

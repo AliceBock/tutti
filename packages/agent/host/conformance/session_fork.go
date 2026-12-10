@@ -139,3 +139,36 @@ func runActiveSourceFork(
 	}
 	return nil
 }
+
+func runSessionRewindInPlace(ctx context.Context, driver SessionForkDriver) error {
+	if err := driver.ResetSessionFork(ctx, SessionForkFixture{RewindInPlace: true}); err != nil {
+		return err
+	}
+	input := sessionForkInput()
+	input.TargetAgentSessionID = input.SourceAgentSessionID
+	ref := agenthost.SessionRef{WorkspaceID: input.WorkspaceID, AgentSessionID: input.SourceAgentSessionID}
+	before, found, err := driver.ReadSessionForkMessages(ctx, ref)
+	if err != nil || !found || len(before.Messages) != 2 {
+		return fmt.Errorf("read original rewind history: found %t, messages %d, error %v", found, len(before.Messages), err)
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		result, err := driver.ForkSession(ctx, input)
+		if err != nil {
+			return fmt.Errorf("in-place rewind attempt %d: %w", attempt+1, err)
+		}
+		if result.Operation.Status != storesqlite.SessionForkStatusCommitted ||
+			result.Session.ID != input.SourceAgentSessionID ||
+			result.Session.ProviderSessionID != "provider-target" ||
+			result.Lineage != nil {
+			return fmt.Errorf("in-place rewind did not keep the original session: %#v", result)
+		}
+	}
+	after, found, err := driver.ReadSessionForkMessages(ctx, ref)
+	if err != nil || !found || len(after.Messages) != 1 || after.Messages[0].MessageID != "message-boundary" {
+		return fmt.Errorf("rewound history should retain the same prefix message: found %t, messages %v, error %v", found, after.Messages, err)
+	}
+	if calls := driver.SessionForkMetrics().ProviderForkCalls; calls != 1 {
+		return fmt.Errorf("in-place rewind calls = %d, want 1", calls)
+	}
+	return nil
+}
