@@ -1607,7 +1607,8 @@ the source group. A new destination receives a distinct reservation and a
 stable number for its Agent Target. The upgrade backfills stable numbers for
 existing duplicate targets in each live group. The rail appends this number to the
 canonical title. Both handoff actions reuse the selected session's editable
-composer draft and keep their existing context and quote formats.
+composer draft. Whole Handoff records the origin Agent and Session. Reply
+transfer stages an attributed excerpt alongside the recipient's own prompt.
 A title inherited when creating a Handoff destination is protected from
 provider title events like a manual rename. Detail responses use an
 established canonical title even when their other fields come from newer live
@@ -2342,7 +2343,8 @@ and exact Agent target in the workspace catalog. Desktop creates the empty
 destination through the normal Agent Host session API on first use, and later
 handoffs open that same session across restarts. If the destination was deleted,
 the next handoff creates a replacement. The composer receives the source chat
-mention and any source draft text with inline file mentions. The user decides
+mention, the source Agent label, and any source draft text with inline file
+mentions. The user decides
 when to send the draft.
 For an empty reserved ACP extension destination, the daemon can apply remembered
 model and reasoning preferences from the destination's own `session/new` catalog.
@@ -2351,8 +2353,15 @@ destination. The provider's current settings apply if it no longer advertises
 the remembered values. Explicit selections still follow create-time validation.
 The action below a settled assistant reply opens the same target menu and
 uses the same paired-session launch. AgentGUI stages only that reply as a
-removable quote in the destination draft. The quote preserves the reply text
-and the destination's existing draft, and reaches the model only on submit.
+removable quote in the destination draft. The quote names the original Agent
+and links to the source Session. Its editable excerpt starts with the full
+reply. In the quote preview, users can select and remove text and review the
+original reply after trimming. Trimming changes the destination draft only.
+On submit, Tutti sends the user's prompt and the attributed quote in separate
+text blocks. The provider quote identifies its contents as the source Agent's
+words. Only the retained excerpt is sent. Staging and trimming require no
+model call or history reload. The source link also remains available in the
+sent transcript.
 AgentGUI DOM surfaces render the target's owner badge through the shared UI
 System Avatar primitive. A failed owner image falls back to the supplied owner
 label initial instead of exposing a browser broken-image glyph.

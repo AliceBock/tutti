@@ -1,3 +1,5 @@
+import { translate } from "../../../i18n";
+import { createAgentSessionMarkdownLink } from "../agentRichText/agentMentionMarkdown";
 import type { AgentPromptContentBlock } from "../../../shared/contracts/dto";
 import type {
   AgentComposerDraft,
@@ -18,10 +20,12 @@ export function appendAgentComposerDraftQuote(
   draft: AgentComposerDraft,
   quote: AgentComposerQuoteBlock
 ): AgentComposerDraft {
-  const text = quote.text.trim();
+  const text = quote.source ? quote.text : quote.text.trim();
   if (
-    !text ||
-    agentComposerDraftQuotes(draft).some((item) => item.text === text)
+    !text.trim() ||
+    agentComposerDraftQuotes(draft).some((item) =>
+      quote.source ? item.id === quote.id : !item.source && item.text === text
+    )
   ) {
     return draft;
   }
@@ -32,19 +36,31 @@ export function appendAgentComposerDraftQuote(
 }
 
 export function agentComposerQuotePromptContent(
-  quotes: readonly AgentComposerQuoteBlock[]
+  quotes: readonly AgentComposerQuoteBlock[],
+  forDisplay = false
 ): AgentPromptContentBlock[] {
   return quotes.flatMap((quote) => {
-    const text = quote.text.trim();
-    if (!text) return [];
-    return [
-      {
-        type: "text" as const,
-        text: text
-          .split(/\r?\n/u)
-          .map((line) => `> ${line}`)
-          .join("\n")
-      }
-    ];
+    const text = quote.source ? quote.text : quote.text.trim();
+    if (!text.trim()) return [];
+    const excerpt = text
+      .split(/\r\n?|[\n\u2028\u2029]/u)
+      .map((line) => `> ${line}`)
+      .join("\n");
+    const source = quote.source;
+    if (!source) return [{ type: "text" as const, text: excerpt }];
+    const link = createAgentSessionMarkdownLink({
+      ...source,
+      label: source.title,
+      withAtPrefix: true
+    });
+    const attribution = translate(
+      "agentHost.agentGui.handoffReplyAttribution",
+      { agent: source.agentLabel }
+    );
+    const heading = `${attribution} ${link}`;
+    const context = forDisplay
+      ? heading
+      : `${heading}\n${translate("agentHost.agentGui.handoffReplyContext")}`;
+    return [{ type: "text" as const, text: [context, excerpt].join("\n\n") }];
   });
 }

@@ -135,6 +135,7 @@ export function AgentComposerView(
     removeDraftImage,
     removeDraftLargeText,
     removeDraftQuotes,
+    trimDraftQuote,
     setDraftConnectorSelected
   } = input.attachments;
   const {
@@ -391,6 +392,8 @@ export function AgentComposerView(
                   onRemoveLargeText={removeDraftLargeText}
                   onExpandLargeText={expandDraftLargeTextToPrompt}
                   onRemoveQuotes={removeDraftQuotes}
+                  onTrimQuote={trimDraftQuote}
+                  onLinkAction={onLinkAction}
                 />
                 <div
                   className={cn(

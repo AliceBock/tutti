@@ -1,5 +1,8 @@
 import { useCallback } from "react";
-import { updateAgentComposerDraft } from "../model/agentComposerDraft";
+import {
+  agentComposerDraftQuotes,
+  updateAgentComposerDraft
+} from "../model/agentComposerDraft";
 import type { AgentComposerDraft } from "../model/agentGuiNodeTypes";
 
 export function useComposerDraftQuoteActions(
@@ -15,5 +18,27 @@ export function useComposerDraftQuoteActions(
     );
   }, [draftScopeKey, updateScopedDraft]);
 
-  return { removeDraftQuotes };
+  const trimDraftQuote = useCallback(
+    (id: string, text: string) => {
+      updateScopedDraft(draftScopeKey, (currentDraft) =>
+        updateAgentComposerDraft(currentDraft, {
+          quotes: agentComposerDraftQuotes(currentDraft).flatMap((quote) => {
+            if (quote.id !== id || !quote.source) return [quote];
+            return text.trim()
+              ? [
+                  {
+                    ...quote,
+                    originalText: quote.originalText ?? quote.text,
+                    text
+                  }
+                ]
+              : [];
+          })
+        })
+      );
+    },
+    [draftScopeKey, updateScopedDraft]
+  );
+
+  return { removeDraftQuotes, trimDraftQuote };
 }

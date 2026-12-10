@@ -42,7 +42,7 @@ describe("buildAgentConversationHandoffPrompt", () => {
         workspaceId: "room-1"
       })
     ).toBe(
-      `[@Session 1](mention://agent-session/session-1?agentTargetId=local%3Aclaude-code&workspaceId=room-1)\n\n${sourceDraftPrompt}`
+      `Handoff from a Claude Code conversation [@Session 1](mention://agent-session/session-1?agentTargetId=local%3Aclaude-code&workspaceId=room-1)\n\n${sourceDraftPrompt}`
     );
   });
 });

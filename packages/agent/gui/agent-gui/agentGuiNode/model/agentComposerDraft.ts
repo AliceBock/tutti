@@ -597,9 +597,11 @@ export function agentComposerDraftDisplayPrompt(
     (item) =>
       Boolean(item.path || item.url) && !item.uploading && !item.uploadError
   );
-  const quoteText = agentPromptContentDisplayText(
-    agentComposerQuotePromptContent(agentComposerDraftQuotes(draft))
-  );
+  const quotes = agentComposerDraftQuotes(draft);
+  const separator = quotes.some((quote) => quote.source) ? "\n\n" : "\n";
+  const quoteText = agentComposerQuotePromptContent(quotes, true)
+    .map((block) => (block.type === "text" ? block.text : ""))
+    .join(separator);
   if (!largeTexts.length && !quoteText) {
     return prompt.includes("](mention://") ? prompt : undefined;
   }
@@ -609,7 +611,7 @@ export function agentComposerDraftDisplayPrompt(
       .map((item, index) => pastedTextMentionMarkdown(item, index))
       .filter(Boolean)
   );
-  return parts.join("\n");
+  return parts.join(separator);
 }
 
 export function projectAgentComposerDraftSubmission(input: {

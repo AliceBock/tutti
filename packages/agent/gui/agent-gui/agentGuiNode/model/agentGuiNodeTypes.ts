@@ -209,11 +209,21 @@ export interface AgentComposerPastedTextBlock extends AgentComposerFileBlockBase
   text: string;
 }
 
+export interface AgentComposerQuoteSource {
+  agentLabel: string;
+  title: string;
+  workspaceId: string;
+  agentSessionId: string;
+  agentTargetId?: string | null;
+}
+
 /** Transcript text retained as visible, unsent composer context. */
 export interface AgentComposerQuoteBlock {
   type: "quote";
   id: string;
   text: string;
+  source?: AgentComposerQuoteSource;
+  originalText?: string;
 }
 
 export type AgentComposerFileBlock =

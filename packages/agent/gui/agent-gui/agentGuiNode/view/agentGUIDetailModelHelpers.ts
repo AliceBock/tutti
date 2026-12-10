@@ -1,4 +1,6 @@
 import { useRef } from "react";
+import { translate } from "../../../i18n";
+import { resolveAgentGUIProviderDisplayLabel } from "../model/agentGuiProviderIdentity";
 import { normalizeOptionalWorkspaceAgentStatus } from "../../../shared/workspaceAgentStatusNormalizer";
 import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings";
 import type { AgentMessageMarkdownWorkspaceAppIcon } from "../../../shared/AgentMessageMarkdown";
@@ -12,6 +14,7 @@ import type {
   AgentComposerSlashStatusLimit
 } from "../AgentComposer";
 import type {
+  AgentComposerQuoteSource,
   AgentGUINodeViewModel,
   AgentGUISessionChrome
 } from "../model/agentGuiNodeTypes";
@@ -341,32 +344,54 @@ export function resolveAgentGUITuttiStopTargets(input: {
   };
 }
 
-export function buildAgentConversationHandoffPrompt(input: {
+interface HandoffSourceInput {
   activeConversation: AgentGUINodeViewModel["rail"]["activeConversation"];
-  sourceDraftPrompt?: string;
   labels: Pick<AgentGUIViewLabels, "untitledConversationTitle">;
   selectedAgentTarget: AgentGUIAgentTarget | null;
   uiLanguage: UiLanguage;
   workspaceId: string;
-}): string {
+}
+
+export function describeAgentHandoffSource(
+  input: HandoffSourceInput
+): AgentComposerQuoteSource | null {
   const conversation = input.activeConversation;
-  if (!conversation) {
-    return "";
-  }
-  const sourceAgentLabel =
-    input.selectedAgentTarget?.label?.trim() || conversation.provider;
+  if (!conversation) return null;
+  const target = input.selectedAgentTarget;
+  const targetMatches =
+    target &&
+    (target.agentTargetId ?? target.targetId) === conversation.agentTargetId;
+  const agentLabel = (
+    (targetMatches && target.label.trim()) ||
+    resolveAgentGUIProviderDisplayLabel(
+      conversation.provider,
+      conversation.provider
+    )
+  ).replace(/[\r\n\u2028\u2029]+/gu, " ");
   const title = conversationPlainTitle(
     conversation,
     input.labels,
     input.uiLanguage
   );
-  const mentionLabel = title || sourceAgentLabel;
-  const sessionMention = createAgentSessionHandoffPrompt({
+  return {
     agentTargetId: conversation.agentTargetId,
     agentSessionId: conversation.id,
-    label: mentionLabel,
+    agentLabel,
+    title: title.replace(/[\r\n\u2028\u2029]+/gu, " ") || agentLabel,
     workspaceId: input.workspaceId
+  };
+}
+
+export function buildAgentConversationHandoffPrompt(
+  input: HandoffSourceInput & { sourceDraftPrompt?: string }
+): string {
+  const source = describeAgentHandoffSource(input);
+  if (!source) return "";
+  const mention = createAgentSessionHandoffPrompt({
+    ...source,
+    label: source.title
   });
+  const sessionMention = `${translate("agentHost.agentGui.handoffConversationSource", { agent: source.agentLabel })} ${mention}`;
   const sourceDraftPrompt = input.sourceDraftPrompt?.trim();
   return sourceDraftPrompt
     ? `${sessionMention.trimEnd()}\n\n${sourceDraftPrompt}`

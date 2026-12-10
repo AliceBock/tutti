@@ -5,6 +5,8 @@ import {
   Spinner
 } from "@tutti-os/ui-system";
 import { FileText, MessageSquareText, X } from "lucide-react";
+import type { WorkspaceLinkAction } from "../../../actions/workspaceLinkActions";
+import { AgentHandoffQuoteDraft } from "./AgentHandoffQuoteDraft";
 import { cn } from "../../../app/renderer/lib/utils";
 import { translate } from "../../../i18n/index";
 import { pastedTextPreview } from "../model/agentComposerDraft";
@@ -25,6 +27,8 @@ interface Props {
   onRemoveLargeText: (id: string) => void;
   onExpandLargeText: (id: string) => void;
   onRemoveQuotes: () => void;
+  onTrimQuote?: (id: string, text: string) => void;
+  onLinkAction?: (action: WorkspaceLinkAction) => void;
 }
 
 export function ComposerDraftAttachments({
@@ -35,15 +39,23 @@ export function ComposerDraftAttachments({
   onRemoveImage: removeDraftImage,
   onRemoveLargeText: removeDraftLargeText,
   onExpandLargeText: expandDraftLargeTextToPrompt,
-  onRemoveQuotes
+  onRemoveQuotes,
+  onTrimQuote,
+  onLinkAction
 }: Props) {
   const labels = { removeMention: removeLabel };
-  const quoteCountLabel = translate(
-    draftQuotes.length === 1
-      ? "agentHost.agentGui.selectionReferenceCountOne"
-      : "agentHost.agentGui.selectionReferenceCountMany",
-    { count: draftQuotes.length }
-  );
+  const onlySource =
+    draftQuotes.length === 1 ? draftQuotes[0]?.source : undefined;
+  const quoteCountLabel = onlySource
+    ? translate("agentHost.agentGui.handoffReplyAttribution", {
+        agent: onlySource.agentLabel
+      })
+    : translate(
+        draftQuotes.length === 1
+          ? "agentHost.agentGui.selectionReferenceCountOne"
+          : "agentHost.agentGui.selectionReferenceCountMany",
+        { count: draftQuotes.length }
+      );
   const hasAttachments =
     draftQuotes.length > 0 ||
     draftImages.length > 0 ||
@@ -90,13 +102,23 @@ export function ComposerDraftAttachments({
               side="top"
               align="start"
               aria-label={quoteCountLabel}
-              className="max-h-[min(320px,var(--radix-popover-content-available-height))] w-auto max-w-[min(520px,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain text-left text-sm leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
+              className="nodrag max-h-[min(320px,var(--radix-popover-content-available-height))] w-auto max-w-[min(520px,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain text-left text-sm leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
               data-testid="agent-gui-composer-quote-preview"
               tabIndex={0}
             >
-              {draftQuotes.map((quote) => (
-                <p key={quote.id}>“{quote.text.trim()}”</p>
-              ))}
+              {draftQuotes.map((quote) =>
+                quote.source && onTrimQuote ? (
+                  <AgentHandoffQuoteDraft
+                    key={quote.id}
+                    quote={quote}
+                    source={quote.source}
+                    onTrim={onTrimQuote}
+                    onLinkAction={onLinkAction}
+                  />
+                ) : (
+                  <p key={quote.id}>“{quote.text.trim()}”</p>
+                )
+              )}
             </PopoverContent>
           </Popover>
         </div>

@@ -2,6 +2,19 @@
 
 [Back to troubleshooting index](./README.md)
 
+### Controls in a Workbench popover ignore clicks
+
+- Symptom. A popover opens and its controls appear enabled. Clicking a control
+  leaves the draft or setting unchanged.
+- Quick check. Inspect the clicked element's DOM ancestors for `.nodrag` and
+  trace `WorkspaceNodeWindow`'s React click capture.
+- Root cause. A portal keeps its React ancestors but renders outside the
+  Workbench window's DOM subtree. The window treats clicks whose DOM path
+  lacks `.nodrag` as interactions with the window and stops propagation.
+- Fix. Apply `nodrag` to the interactive popover content.
+- Validation. Open the popover inside a Workbench window, click the control,
+  and check the resulting draft or setting.
+
 ### Renderer Vite cannot resolve a workspace package subpath
 
 - Symptom:

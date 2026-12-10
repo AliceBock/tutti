@@ -19,6 +19,7 @@ import type {
 } from "./AgentGUINodeView.types";
 import {
   buildAgentConversationHandoffPrompt,
+  describeAgentHandoffSource,
   handoffProjectPathForConversation
 } from "./agentGUIDetailModelHelpers";
 import { useOptionalStableEventCallback } from "./agentGUIViewUtils";
@@ -39,27 +40,51 @@ export function useAgentGUIDetailHandoff({
   const { activeConversation, activeConversationId } = viewModel.rail;
   return useOptionalStableEventCallback(
     onHandoffConversation && activeConversationId !== null
-      ? (target: AgentHandoffTarget, draftQuote?: AgentComposerQuoteBlock) =>
-          onHandoffConversation({
+      ? (target: AgentHandoffTarget, draftQuote?: AgentComposerQuoteBlock) => {
+          const sourceInput = {
+            activeConversation,
+            labels,
+            selectedAgentTarget: sourceTarget,
+            uiLanguage,
+            workspaceId: viewModel.shell.workspaceId
+          };
+          const source = draftQuote
+            ? describeAgentHandoffSource(sourceInput)
+            : null;
+          if (
+            draftQuote &&
+            (!source || source.agentSessionId !== activeConversationId)
+          )
+            return;
+          return onHandoffConversation({
             agentTargetId: target.agentTargetId ?? target.targetId,
             destinationSessionId: target.destinationSessionId,
             createNewHandoffSession: target.createNewHandoffSession,
             draftPrompt: draftQuote
               ? ""
               : buildAgentConversationHandoffPrompt({
-                  activeConversation,
-                  sourceDraftPrompt: viewModel.composer.draftPrompt,
-                  labels,
-                  selectedAgentTarget: sourceTarget,
-                  uiLanguage,
-                  workspaceId: viewModel.shell.workspaceId
+                  ...sourceInput,
+                  sourceDraftPrompt: viewModel.composer.draftPrompt
                 }),
-            ...(draftQuote ? { draftQuote } : {}),
+            ...(draftQuote && source
+              ? {
+                  draftQuote: {
+                    ...draftQuote,
+                    id: JSON.stringify([
+                      source.workspaceId,
+                      source.agentSessionId,
+                      draftQuote.id
+                    ]),
+                    source
+                  }
+                }
+              : {}),
             provider: target.provider,
             sourceAgentSessionId: activeConversationId,
             userProjectPath:
               handoffProjectPathForConversation(activeConversation)
-          })
+          });
+        }
       : undefined
   );
 }
