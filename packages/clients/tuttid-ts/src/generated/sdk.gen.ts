@@ -811,6 +811,9 @@ import type {
   UpdateWorkspaceAgentSessionVisibilityData,
   UpdateWorkspaceAgentSessionVisibilityErrors,
   UpdateWorkspaceAgentSessionVisibilityResponses,
+  UpdateWorkspaceAgentSideConversationModelData,
+  UpdateWorkspaceAgentSideConversationModelErrors,
+  UpdateWorkspaceAgentSideConversationModelResponses,
   UpdateWorkspaceData,
   UpdateWorkspaceErrors,
   UpdateWorkspaceIssueData,
@@ -4310,6 +4313,28 @@ export const closeWorkspaceAgentSideConversation = <
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}",
     ...options
+  });
+
+/**
+ * Change the model of an idle Side conversation
+ */
+export const updateWorkspaceAgentSideConversationModel = <
+  ThrowOnError extends boolean = false
+>(
+  options: Options<UpdateWorkspaceAgentSideConversationModelData, ThrowOnError>
+) =>
+  (options.client ?? client).patch<
+    UpdateWorkspaceAgentSideConversationModelResponses,
+    UpdateWorkspaceAgentSideConversationModelErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
   });
 
 /**

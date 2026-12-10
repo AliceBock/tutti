@@ -16,6 +16,10 @@ import {
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
 import type { IWorkspaceAgentActivityService } from "../services/workspaceAgentActivityService.interface.ts";
+import {
+  desktopHandoffSharedContext,
+  type DesktopHandoffSharedContext
+} from "./desktopHandoffSharedContext.ts";
 
 type SharingService = Pick<
   IWorkspaceAgentActivityService,
@@ -40,7 +44,7 @@ export function DesktopHandoffSharedPanel({
   workspaceId: string;
   agentSessionId: string;
   service: SharingService;
-  onInsert: (text: string) => void;
+  onInsert: (context: DesktopHandoffSharedContext) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -145,18 +149,9 @@ export function DesktopHandoffSharedPanel({
   }
 
   function insertCommit() {
-    if (!record) return;
-    onInsert(
-      [
-        t("workspace.handoffSharing.commitTitle"),
-        `${t("workspace.handoffSharing.repository")} ${record.commit.repository}`,
-        `${t("workspace.handoffSharing.branch")} ${record.commit.branch}`,
-        `${t("workspace.handoffSharing.sha")} ${record.commit.sha}`,
-        ...(record.note
-          ? [`${t("workspace.handoffSharing.note")} ${record.note}`]
-          : [])
-      ].join("\n")
-    );
+    const context = desktopHandoffSharedContext(snapshot, t, true);
+    if (!context) return;
+    onInsert(context);
     setOpen(false);
   }
 

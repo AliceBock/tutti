@@ -12,8 +12,11 @@ import type {
   AgentComposerQuoteBlock
 } from "../model/agentGuiNodeTypes";
 import { resolveAgentComposerDraftScopeKey } from "../model/agentComposerDraftScope";
+import { setAgentComposerSharedContext } from "../model/agentComposerDraftQuotes";
 
-export type AgentGUIComposerAppendRequest =
+export type AgentGUIComposerAppendRequest = {
+  sharedContext?: AgentComposerQuoteBlock | null;
+} & (
   | {
       agentSessionId?: string;
       connectorKey: string;
@@ -45,7 +48,8 @@ export type AgentGUIComposerAppendRequest =
       prompt?: never;
       quote: AgentComposerQuoteBlock;
       sequence: number;
-    };
+    }
+);
 
 export function appendAgentGUIComposerConnector(
   draft: AgentComposerDraft,
@@ -128,17 +132,21 @@ export function resolveAgentGUIComposerAppendRequest(input: {
     agentSessionId: activeConversationId
   });
   const currentDraft = draftByScopeKey[draftKey] ?? emptyAgentComposerDraft();
+  const nextDraft = request.quote
+    ? appendAgentComposerDraftQuote(currentDraft, request.quote)
+    : appendAgentGUIComposerConnector(
+        appendAgentGUIComposerFiles(
+          appendAgentGUIComposerPrompt(currentDraft, request.prompt ?? ""),
+          request.files ?? []
+        ),
+        request.connectorKey ?? ""
+      );
   return {
     draftKey,
-    nextDraft: request.quote
-      ? appendAgentComposerDraftQuote(currentDraft, request.quote)
-      : appendAgentGUIComposerConnector(
-          appendAgentGUIComposerFiles(
-            appendAgentGUIComposerPrompt(currentDraft, request.prompt ?? ""),
-            request.files ?? []
-          ),
-          request.connectorKey ?? ""
-        ),
+    nextDraft:
+      request.sharedContext === undefined
+        ? nextDraft
+        : setAgentComposerSharedContext(nextDraft, request.sharedContext),
     sequence: request.sequence
   };
 }

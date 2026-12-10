@@ -140,10 +140,16 @@ export function tuttiSendWorkspaceAgentSessionInputRequestFromActivity(
   const capabilityRefs = tuttiCapabilityReferencesFromActivity(
     input.capabilityRefs
   );
+  const sharedContext = input.content.find(
+    (block) => block.handoffSharedContext
+  )?.handoffSharedContext;
   return {
     ...(capabilityRefs.length > 0 ? { capabilityRefs } : {}),
     clientSubmitId: input.clientSubmitId,
-    content: tuttiPromptContentBlocksFromActivity(input.content),
+    content: tuttiPromptContentBlocksFromActivity(
+      input.content.filter((block) => !block.handoffSharedContext)
+    ),
+    ...(sharedContext ? { handoffSharedContext: sharedContext } : {}),
     displayPrompt: input.displayPrompt ?? null,
     ...(input.guidance === true ? { guidance: true } : {}),
     ...(input.guidance === true && input.targetTurnId?.trim()

@@ -1,4 +1,5 @@
 import {
+  Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -27,6 +28,7 @@ interface Props {
   onRemoveLargeText: (id: string) => void;
   onExpandLargeText: (id: string) => void;
   onRemoveQuotes: () => void;
+  onRemoveSharedContext?: () => void;
   onTrimQuote?: (id: string, text: string) => void;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
 }
@@ -34,16 +36,23 @@ interface Props {
 export function ComposerDraftAttachments({
   draftImages,
   draftLargeTexts: visibleDraftLargeTexts,
-  draftQuotes,
+  draftQuotes: allDraftQuotes,
   removeLabel,
   onRemoveImage: removeDraftImage,
   onRemoveLargeText: removeDraftLargeText,
   onExpandLargeText: expandDraftLargeTextToPrompt,
   onRemoveQuotes,
+  onRemoveSharedContext,
   onTrimQuote,
   onLinkAction
 }: Props) {
   const labels = { removeMention: removeLabel };
+  const sharedContext = allDraftQuotes.find(
+    (quote) => quote.handoffSharedContext
+  );
+  const draftQuotes = allDraftQuotes.filter(
+    (quote) => !quote.handoffSharedContext
+  );
   const onlySource =
     draftQuotes.length === 1 ? draftQuotes[0]?.source : undefined;
   const quoteCountLabel = onlySource
@@ -57,7 +66,7 @@ export function ComposerDraftAttachments({
         { count: draftQuotes.length }
       );
   const hasAttachments =
-    draftQuotes.length > 0 ||
+    allDraftQuotes.length > 0 ||
     draftImages.length > 0 ||
     visibleDraftLargeTexts.length > 0;
   if (!hasAttachments) return null;
@@ -121,6 +130,35 @@ export function ComposerDraftAttachments({
               )}
             </PopoverContent>
           </Popover>
+        </div>
+      ) : null}
+      {sharedContext ? (
+        <div className="flex max-w-full items-center gap-1">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" size="sm" variant="secondary">
+                {translate("agentHost.agentGui.handoffSharedContextTitle")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              side="top"
+              align="start"
+              className="nodrag max-h-[min(320px,var(--radix-popover-content-available-height))] max-w-[min(520px,calc(100vw-32px))] overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]"
+            >
+              {sharedContext.text}
+            </PopoverContent>
+          </Popover>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={translate(
+              "agentHost.agentGui.handoffSharedContextRemove"
+            )}
+            onClick={onRemoveSharedContext}
+          >
+            <X size={12} aria-hidden />
+          </Button>
         </div>
       ) : null}
       {draftImages.length > 0 ? (

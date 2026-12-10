@@ -178,7 +178,7 @@ func (h *Host) ReprepareRuntimeSessionAndSendInput(
 	if h == nil || ref.WorkspaceID == "" || ref.AgentSessionID == "" || input.Send.Guidance {
 		return SendInputResult{}, ErrInvalidArgument
 	}
-	normalized, promptText, err := normalizePromptContent(input.Send.Content)
+	normalized, promptText, err := normalizeSendPromptContent(input.Send)
 	if err != nil {
 		return SendInputResult{}, err
 	}

@@ -1067,10 +1067,12 @@ describe("useAgentGUIDetailSideConversation lifecycle", () => {
     await act(async () => undefined);
 
     expect(transport.close).not.toHaveBeenCalled();
-    expect(runtime.getSnapshot("workspace-1").active).toMatchObject({
-      sideAgentSessionId: opened.sideAgentSessionId,
-      sourceAgentSessionId: "source-1"
-    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        sideAgentSessionId: opened.sideAgentSessionId,
+        sourceAgentSessionId: "source-1"
+      }
+    );
 
     rendered.unmount();
     runtime.dispose();

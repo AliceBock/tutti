@@ -25,6 +25,43 @@ import {
 import { createAgentComposerFileMentionMarkdown } from "../agentRichText/agentMentionMarkdown";
 
 describe("agentComposerDraft", () => {
+  it("retains the latest shared revision as a removable block through queue editing", () => {
+    const first = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: first",
+      handoffSharedContext: { sharedId: "shared-record", revision: 1 }
+    };
+    const latest = {
+      ...first,
+      text: "Repository: example\nCommit SHA: second",
+      handoffSharedContext: { sharedId: "shared-record", revision: 2 }
+    };
+    const draft = appendAgentComposerDraftQuote(
+      appendAgentComposerDraftQuote(
+        buildAgentComposerDraft({ prompt: "Continue" }),
+        first
+      ),
+      latest
+    );
+    const submitted = projectAgentComposerDraftSubmission({
+      draft,
+      skills: []
+    });
+    expect(submitted.content[1]).toEqual({
+      type: "text",
+      text: latest.text,
+      handoffSharedContext: latest.handoffSharedContext
+    });
+    expect(submitted.displayPrompt).not.toContain("Commit SHA");
+    const restored = agentPromptContentToComposerDraft(
+      submitted.content,
+      "queue"
+    );
+    expect(agentComposerDraftPrompt(restored)).toBe("Continue");
+    expect(agentComposerDraftQuotes(restored)).toEqual([latest]);
+  });
+
   it("keeps transcript selections as visible draft quotes and submits blockquotes", () => {
     const draft = appendAgentComposerDraftQuote(
       buildAgentComposerDraft({ prompt: "Why does this happen?" }),

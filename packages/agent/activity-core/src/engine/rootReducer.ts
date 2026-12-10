@@ -1,3 +1,4 @@
+import { scheduleTurnSettings } from "./sessionSettings.reducer.ts";
 import {
   createInitialEngineRuntimeState,
   engineRuntimeReducer
@@ -359,7 +360,7 @@ export function rootEngineReducer(
       turnsById: state.sessionLifecycle.turnsById
     }
   );
-  const sessionLifecycle = sessionLifecycleReducer(
+  const lifecycleUpdate = sessionLifecycleReducer(
     state.sessionLifecycle,
     intent,
     {
@@ -375,8 +376,8 @@ export function rootEngineReducer(
     }
   );
   const goalControl = sessionGoalControlReducer(state.goalControl, intent, {
-    deletedSessionIds: sessionLifecycle.state.deletedSessionIds,
-    sessionsById: sessionLifecycle.state.sessionsById
+    deletedSessionIds: lifecycleUpdate.state.deletedSessionIds,
+    sessionsById: lifecycleUpdate.state.sessionsById
   });
   const promptExecutions = promptExecutionReducer(
     state.promptExecutions,
@@ -385,9 +386,9 @@ export function rootEngineReducer(
   );
   const promptQueue = promptQueueReducer(state.promptQueue, intent, {
     cancelResultValidation,
-    deletedSessionIds: sessionLifecycle.state.deletedSessionIds,
+    deletedSessionIds: lifecycleUpdate.state.deletedSessionIds,
     interactionResultValidation,
-    lifecycle: sessionLifecycle.state,
+    lifecycle: lifecycleUpdate.state,
     planFeedbackAccepted: feedbackAccepted,
     sendResultValidation,
     submitRequestAccepted,
@@ -396,6 +397,10 @@ export function rootEngineReducer(
       promptSettingsExecution?.promptCommand.commandId ?? null,
     settingsResultValidation
   });
+  const sessionLifecycle = scheduleTurnSettings(
+    lifecycleUpdate,
+    promptQueue.state
+  );
   const attentionReadState = attentionReadStateReducer(
     state.attentionReadState,
     intent,

@@ -5,11 +5,88 @@ import { type WorkspaceAgentSessionDetailToolCall } from "../../../workspaceAgen
 import { projectAgentToolCall } from "../../projection/agentToolProjection";
 import { AgentExpandedToolContent } from "./AgentExpandedToolContent";
 import { AgentSubAgentCard } from "../AgentSubAgentCards";
+import { AgentUnifiedPatchViewer } from "./file-diff/AgentUnifiedPatchViewer";
+
+vi.mock("./file-diff/agentUnifiedDiff", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./file-diff/agentUnifiedDiff")>();
+  return {
+    ...actual,
+    parseAgentUnifiedDiffLines(patch: string) {
+      if (patch.includes("+test-only-failed-preview")) {
+        throw new Error("injected patch rendering failure");
+      }
+      return actual.parseAgentUnifiedDiffLines(patch);
+    }
+  };
+});
 
 describe("AgentExpandedToolContent", () => {
   afterEach(async () => {
     vi.useRealTimers();
     setAgentGuiI18nTestLocale("zh-CN");
+  });
+
+  it("renders a text edit as a patch with its unchanged context only once", () => {
+    render(
+      <AgentExpandedToolContent
+        call={projectAgentToolCall(
+          toolCall({
+            callType: "edit",
+            toolName: "Edit",
+            payload: {
+              input: {
+                filePath: "/workspace/example.ts",
+                oldString: "const shared = true;\nconst value = 1;\n",
+                newString: "const shared = true;\nconst value = 2;\n"
+              }
+            }
+          })
+        )}
+      />
+    );
+
+    expect(screen.getByText("const value = 1;")).toBeTruthy();
+    expect(screen.getByText("const value = 2;")).toBeTruthy();
+    expect(screen.getAllByText("const shared = true;")).toHaveLength(1);
+  });
+
+  it("keeps other patches and the composer available when a patch render fails", () => {
+    setAgentGuiI18nTestLocale("en");
+    const renderPreview = (line: string) => (
+      <>
+        <AgentUnifiedPatchViewer
+          diffText={"@@ -1 +1 @@\n-original\n+" + line}
+          path="broken.ts"
+          flat
+        />
+        <AgentUnifiedPatchViewer
+          diffText={"@@ -1 +1 @@\n-old neighbor\n+new neighbor"}
+          path="neighbor.ts"
+          flat
+        />
+        <textarea aria-label="Composer" />
+      </>
+    );
+    const screenTree = render(renderPreview("test-only-failed-preview"), {
+      onCaughtError: () => {}
+    });
+
+    expect(screen.getByRole("status").textContent).toContain(
+      "Preview unavailable"
+    );
+    expect(screen.getByText("new neighbor")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Composer" }), {
+      target: { value: "still writable" }
+    });
+    screenTree.rerender(renderPreview("corrected preview"));
+
+    expect(screen.getByText("corrected preview")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(
+      screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Composer" })
+        .value
+    ).toBe("still writable");
   });
 
   it("does not render inline approval options without a file preview payload", async () => {
@@ -575,6 +652,33 @@ describe("AgentExpandedToolContent", () => {
     );
 
     expect(screen.getAllByText("First line")).toHaveLength(1);
+  });
+
+  it("renders a write operation that modifies a file with before and after text", () => {
+    render(
+      <AgentExpandedToolContent
+        call={projectAgentToolCall(
+          toolCall({
+            toolName: "Write",
+            payload: {
+              output: {
+                changes: {
+                  "/workspace/src/app.ts": {
+                    type: "modify",
+                    oldString: "const ready = false\nkeep this line",
+                    newString: "const ready = true\nkeep this line"
+                  }
+                }
+              }
+            }
+          })
+        )}
+      />
+    );
+
+    expect(screen.getByText("const ready = false")).toBeTruthy();
+    expect(screen.getByText("const ready = true")).toBeTruthy();
+    expect(screen.getAllByText("keep this line")).toHaveLength(1);
   });
 
   it("renders multiple write patches as separate file cards", async () => {

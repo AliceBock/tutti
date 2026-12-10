@@ -2,6 +2,7 @@ package hostadapter
 
 import (
 	"context"
+	"errors"
 
 	agentruntime "github.com/tutti-os/tutti/packages/agent/daemon/runtime"
 	host "github.com/tutti-os/tutti/packages/agent/host"
@@ -45,6 +46,7 @@ func (a *RuntimeController) OpenSideConversation(
 			SourceAgentSessionID: input.Source.ID,
 			SideAgentSessionID:   input.SideAgentSessionID,
 			RequestID:            input.RequestID,
+			Model:                input.Model,
 			Source:               runtimeSession(input.Source),
 		},
 	)
@@ -67,4 +69,11 @@ func hostSideCapabilities(
 		HideInheritedTurns:    capabilities.HideInheritedTurns,
 		ModelBoundaryInjected: capabilities.ModelBoundaryInjected,
 	}
+}
+
+func mapRuntimeSettingsError(err error) error {
+	if errors.Is(err, agentruntime.ErrSessionSettingsRequireNewSession) {
+		return errors.Join(host.ErrSideModelRequiresReopen, err)
+	}
+	return mapRuntimeError(err)
 }

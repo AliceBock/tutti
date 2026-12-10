@@ -342,7 +342,13 @@ export function normalizeAgentPromptContentBlocks(
     if (block.type === "text") {
       const text = block.text?.trim() ?? "";
       if (text) {
-        result.push({ type: "text", text });
+        result.push({
+          type: "text",
+          text,
+          ...(block.handoffSharedContext
+            ? { handoffSharedContext: block.handoffSharedContext }
+            : {})
+        });
       }
       continue;
     }
@@ -489,7 +495,22 @@ export function agentPromptContentToComposerDraft(
     agentPreparedPromptFileToDraftFile(file, idPrefix, index)
   );
   return buildAgentComposerDraft({
-    prompt: agentPromptContentToComposerPrompt(normalizedContent, files),
+    prompt: agentPromptContentToComposerPrompt(
+      normalizedContent.filter((block) => !block.handoffSharedContext),
+      files
+    ),
+    quotes: normalizedContent.flatMap((block) =>
+      block.handoffSharedContext && block.text
+        ? [
+            {
+              type: "quote" as const,
+              id: "group-context",
+              text: block.text,
+              handoffSharedContext: block.handoffSharedContext
+            }
+          ]
+        : []
+    ),
     images: agentPromptContentImageBlocks(normalizedContent)
       .slice(0, MAX_AGENT_COMPOSER_DRAFT_IMAGES)
       .map((image, index) =>
@@ -577,7 +598,11 @@ export function agentComposerDraftSubmittedText(
   return agentPromptContentDisplayText(
     normalizeAgentPromptContentBlocks([
       ...textPromptContent(agentComposerDraftPrompt(draft)),
-      ...agentComposerQuotePromptContent(agentComposerDraftQuotes(draft)),
+      ...agentComposerQuotePromptContent(
+        agentComposerDraftQuotes(draft).filter(
+          (quote) => !quote.handoffSharedContext
+        )
+      ),
       ...largeTextPromptContent(agentComposerDraftLargeTexts(draft))
     ])
   );

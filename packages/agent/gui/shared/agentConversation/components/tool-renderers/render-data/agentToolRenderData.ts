@@ -20,6 +20,7 @@ import type {
 } from "./agentToolRenderDataTypes";
 export type * from "./agentToolRenderDataTypes";
 export {
+  getFileChangePatchSource,
   getFileChangeRenderData,
   type AgentFileChangeRenderData
 } from "./agentToolFileChangeRenderData";

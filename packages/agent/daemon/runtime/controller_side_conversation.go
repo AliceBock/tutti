@@ -155,6 +155,11 @@ func (c *Controller) OpenSide(
 
 	timestamp := unixMS(now())
 	side := source
+	if model := strings.TrimSpace(input.Model); model != "" {
+		settings := side.SettingsValue()
+		settings.Model = model
+		side.Settings = &settings
+	}
 	side.AgentSessionID = sideID
 	side.RootAgentSessionID = sideID
 	side.ProviderSessionID = ""

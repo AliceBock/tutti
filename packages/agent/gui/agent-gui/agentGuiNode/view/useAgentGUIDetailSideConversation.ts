@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { AgentActivitySlashCommandPolicy } from "@tutti-os/agent-activity-core";
 import {
   useAgentSideConversationSnapshot,
@@ -103,7 +103,10 @@ export function useAgentGUIDetailSideConversation({
     },
     capabilityRevision
   );
-  const runtimeActive = useAgentSideConversationSnapshot(workspaceId).active;
+  const runtimeActive = useAgentSideConversationSnapshot(
+    workspaceId,
+    sourceAgentSessionId ?? ""
+  ).active;
   const active = useMemo(
     () => projectAgentSideConversationViewState(runtimeActive),
     [runtimeActive]
@@ -132,20 +135,18 @@ export function useAgentGUIDetailSideConversation({
   const emptyDraft = useMemo(emptyAgentComposerDraft, [
     activeSideAgentSessionId
   ]);
-  const [draftState, setDraftState] = useState<{
-    sideAgentSessionId: string | null;
-    content: AgentComposerDraft;
-  }>(() => ({
-    sideAgentSessionId: null,
-    content: emptyAgentComposerDraft()
-  }));
+  const [drafts, setDrafts] = useState<Record<string, AgentComposerDraft>>({});
   const draftContent =
-    draftState.sideAgentSessionId === activeSideAgentSessionId
-      ? draftState.content
-      : emptyDraft;
+    (activeSideAgentSessionId ? drafts[activeSideAgentSessionId] : undefined) ??
+    emptyDraft;
   const setDraftContent = useCallback(
-    (content: AgentComposerDraft) =>
-      setDraftState({ sideAgentSessionId: activeSideAgentSessionId, content }),
+    (content: AgentComposerDraft) => {
+      if (!activeSideAgentSessionId) return;
+      setDrafts((current) => ({
+        ...current,
+        [activeSideAgentSessionId]: content
+      }));
+    },
     [activeSideAgentSessionId]
   );
   const setFocused = useCallback(
@@ -161,7 +162,10 @@ export function useAgentGUIDetailSideConversation({
       if (!enabled || !runtime || !sourceAgentSessionId) return null;
       setEntryErrorState(null);
       try {
-        const existing = runtime.getSnapshot(workspaceId).active;
+        const existing = runtime.getSnapshot(
+          workspaceId,
+          sourceAgentSessionId
+        ).active;
         if (existing?.sourceAgentSessionId === sourceAgentSessionId) {
           if (
             existing.status === "error" &&
@@ -182,12 +186,11 @@ export function useAgentGUIDetailSideConversation({
                   displayPrompt: prompt
                 });
               } else {
-                setDraftState((current) => ({
-                  sideAgentSessionId: existing.sideAgentSessionId,
-                  content: appendAgentComposerDraftText(
-                    current.sideAgentSessionId === existing.sideAgentSessionId
-                      ? current.content
-                      : emptyAgentComposerDraft(),
+                setDrafts((current) => ({
+                  ...current,
+                  [existing.sideAgentSessionId]: appendAgentComposerDraftText(
+                    current[existing.sideAgentSessionId] ??
+                      emptyAgentComposerDraft(),
                     prompt
                   )
                 }));
@@ -284,25 +287,112 @@ export function useAgentGUIDetailSideConversation({
 
   const submitSide = useCallback<NonNullable<AgentComposerProps["onSubmit"]>>(
     (content, displayPrompt) => {
-      if (!runtime || !active || active.status !== "idle") return;
+      if (
+        !runtime ||
+        !active ||
+        !sourceAgentSessionId ||
+        active.status !== "idle" ||
+        active.modelUpdating
+      )
+        return;
       const draftPrompt = agentComposerDraftPrompt(draftContent);
+      const sideId = active.sideAgentSessionId;
       void runtime
         .send({
           workspaceId,
-          sideAgentSessionId: active.sideAgentSessionId,
+          sideAgentSessionId: sideId,
           content,
-          // Quotes are provider context, not the user's visible message. The
-          // Composer's generic display prompt includes quote Markdown so main
-          // conversations can preserve their historical representation; Side
-          // keeps that full content on the wire while projecting only the
-          // typed question into its transient timeline.
-          displayPrompt: draftPrompt.trim() ? draftPrompt : displayPrompt
+          displayPrompt: draftPrompt.trim() ? draftPrompt : displayPrompt,
+          onCompleted: () => {
+            setDrafts((current) => {
+              if (current[sideId] !== draftContent) return current;
+              const next = { ...current };
+              delete next[sideId];
+              return next;
+            });
+          }
         })
-        .then(() => setDraftContent(emptyAgentComposerDraft()))
         .catch(() => {});
     },
-    [active, draftContent, runtime, setDraftContent, workspaceId]
+    [active, draftContent, runtime, sourceAgentSessionId, workspaceId]
   );
+
+  const [requestedModels, setRequestedModels] = useState<
+    Record<string, string>
+  >({});
+  const changeModel = useCallback(
+    (model: string) => {
+      if (
+        !runtime?.updateModel ||
+        !active ||
+        active.model === model ||
+        active.status !== "idle"
+      )
+        return;
+      setRequestedModels((current) => ({
+        ...current,
+        [active.sideAgentSessionId]: model
+      }));
+      void runtime
+        .updateModel({
+          workspaceId,
+          sideAgentSessionId: active.sideAgentSessionId,
+          model
+        })
+        .catch(() => {});
+    },
+    [active, runtime, workspaceId]
+  );
+
+  const recovering = useRef(new Set<string>());
+  const recover = useCallback(async () => {
+    if (!runtime || !active || !sourceAgentSessionId) return;
+    const sideId = active.sideAgentSessionId;
+    if (recovering.current.has(sideId)) return;
+    recovering.current.add(sideId);
+    const model =
+      active.error === "side_model_requires_reopen"
+        ? requestedModels[sideId]
+        : active.model;
+    let closed = false;
+    try {
+      await runtime.close({ workspaceId, sideAgentSessionId: sideId });
+      closed = true;
+      await runtime.open({
+        workspaceId,
+        sourceAgentSessionId,
+        provider,
+        cwd,
+        model
+      });
+    } finally {
+      recovering.current.delete(sideId);
+      if (closed) {
+        const replacement = runtime.getSnapshot(
+          workspaceId,
+          sourceAgentSessionId
+        ).active;
+        if (replacement)
+          setDrafts((current) => {
+            const next = {
+              ...current,
+              [replacement.sideAgentSessionId]: current[sideId] ?? draftContent
+            };
+            delete next[sideId];
+            return next;
+          });
+      }
+    }
+  }, [
+    active,
+    cwd,
+    draftContent,
+    provider,
+    requestedModels,
+    runtime,
+    sourceAgentSessionId,
+    workspaceId
+  ]);
 
   const stageSelection = useCallback(
     async (text: string) => {
@@ -310,18 +400,19 @@ export function useAgentGUIDetailSideConversation({
       if (!normalizedText || !enabled || !runtime || !sourceAgentSessionId) {
         return;
       }
-      const existing = runtime.getSnapshot(workspaceId).active;
+      const existing = runtime.getSnapshot(
+        workspaceId,
+        sourceAgentSessionId
+      ).active;
       if (existing && existing.sourceAgentSessionId !== sourceAgentSessionId) {
         return;
       }
       const target = existing ?? (await open());
       if (!target) return;
-      setDraftState((current) => ({
-        sideAgentSessionId: target.sideAgentSessionId,
-        content: appendAgentComposerDraftQuote(
-          current.sideAgentSessionId === target.sideAgentSessionId
-            ? current.content
-            : emptyAgentComposerDraft(),
+      setDrafts((current) => ({
+        ...current,
+        [target.sideAgentSessionId]: appendAgentComposerDraftQuote(
+          current[target.sideAgentSessionId] ?? emptyAgentComposerDraft(),
           {
             type: "quote",
             id: crypto.randomUUID(),
@@ -383,6 +474,11 @@ export function useAgentGUIDetailSideConversation({
     await runtime.close({
       workspaceId,
       sideAgentSessionId: active.sideAgentSessionId
+    });
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[active.sideAgentSessionId];
+      return next;
     });
   }, [active, runtime, workspaceId]);
 
@@ -498,6 +594,8 @@ export function useAgentGUIDetailSideConversation({
       sideAvailable &&
       (!active || active.sourceAgentSessionId === sourceAgentSessionId)
     ),
+    canChangeModel: Boolean(runtime?.updateModel),
+    changeModel,
     close,
     commands,
     draftContent,
@@ -508,6 +606,7 @@ export function useAgentGUIDetailSideConversation({
     interactivePrompt,
     interrupt,
     open,
+    recover,
     setFocused,
     setDraftContent,
     slashCommandPolicy: projectedSlashCommandPolicy,

@@ -6,6 +6,7 @@ import {
   cancelWorkspaceAgentTurn,
   cancelWorkspaceAgentSideConversationTurn,
   closeWorkspaceAgentSideConversation,
+  updateWorkspaceAgentSideConversationModel,
   clearWorkspaceAgentSessions,
   completeAgentSessionRecording,
   createWorkspaceAgentSession,
@@ -81,6 +82,7 @@ type WorkspaceAgentClient = Pick<
   | "cancelWorkspaceAgentTurn"
   | "cancelWorkspaceAgentSideConversationTurn"
   | "closeWorkspaceAgentSideConversation"
+  | "updateWorkspaceAgentSideConversationModel"
   | "clearWorkspaceAgentSessions"
   | "completeAgentSessionRecording"
   | "createWorkspaceAgentSession"
@@ -154,11 +156,17 @@ export function createWorkspaceAgentClient(
         "List agent handoff destinations request failed."
       );
     },
-    async getHandoffShared(workspaceID, agentSessionID, signal) {
+    async getHandoffShared(
+      workspaceID,
+      agentSessionID,
+      signal,
+      targetSessionId
+    ) {
       return unwrapData(
         await getHandoffShared({
           client,
           path: { workspaceID, agentSessionID },
+          query: targetSessionId ? { targetSessionId } : undefined,
           signal
         }),
         "Read Handoff shared record failed."
@@ -386,6 +394,20 @@ export function createWorkspaceAgentClient(
         }),
         "Open workspace agent Side conversation request failed."
       ).side;
+    },
+    async updateWorkspaceAgentSideConversationModel(
+      workspaceID,
+      sideAgentSessionID,
+      request
+    ) {
+      return unwrapData(
+        await updateWorkspaceAgentSideConversationModel({
+          client,
+          body: request,
+          path: { sideAgentSessionID: sideAgentSessionID, workspaceID }
+        }),
+        "Update workspace agent Side model request failed."
+      );
     },
     async closeWorkspaceAgentSideConversation(workspaceID, sideAgentSessionID) {
       unwrapData(

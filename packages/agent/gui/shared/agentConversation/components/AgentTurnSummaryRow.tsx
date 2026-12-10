@@ -33,7 +33,6 @@ import {
 } from "../rules/agentTurnSummaryPatchRuntime";
 import { AgentCodeBlock } from "./tool-renderers/code/AgentCodeBlock";
 import { CollapsibleReveal } from "./CollapsibleReveal";
-import { AgentMonacoDiffViewer } from "./tool-renderers/file-diff/AgentMonacoDiffViewer";
 import {
   agentFileChangeStats,
   isAgentUnifiedDiff
@@ -533,6 +532,7 @@ function filePreview(file: AgentTurnSummaryFileVM): JSX.Element | null {
         path={file.path}
         diffText={file.unifiedDiff}
         showHeader={false}
+        collapsible
         flat
       />
     );
@@ -559,10 +559,11 @@ function filePreview(file: AgentTurnSummaryFileVM): JSX.Element | null {
     (file.newString !== null && file.newString !== undefined)
   ) {
     return (
-      <AgentMonacoDiffViewer
+      <AgentUnifiedPatchViewer
         path={file.path}
         oldValue={file.oldString ?? ""}
         newValue={file.newString ?? ""}
+        collapsible
         flat
         showHeader={false}
       />
@@ -575,10 +576,11 @@ function filePreview(file: AgentTurnSummaryFileVM): JSX.Element | null {
       (file.unifiedDiff !== null && file.unifiedDiff !== undefined))
   ) {
     return (
-      <AgentMonacoDiffViewer
+      <AgentUnifiedPatchViewer
         path={file.path}
         oldValue={file.oldString ?? file.content ?? file.unifiedDiff ?? ""}
         newValue=""
+        collapsible
         flat
         showHeader={false}
       />

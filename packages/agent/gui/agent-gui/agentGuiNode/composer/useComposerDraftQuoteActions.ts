@@ -14,7 +14,21 @@ export function useComposerDraftQuoteActions(
 ) {
   const removeDraftQuotes = useCallback(() => {
     updateScopedDraft(draftScopeKey, (currentDraft) =>
-      updateAgentComposerDraft(currentDraft, { quotes: [] })
+      updateAgentComposerDraft(currentDraft, {
+        quotes: agentComposerDraftQuotes(currentDraft).filter(
+          (quote) => quote.handoffSharedContext
+        )
+      })
+    );
+  }, [draftScopeKey, updateScopedDraft]);
+
+  const removeSharedContext = useCallback(() => {
+    updateScopedDraft(draftScopeKey, (currentDraft) =>
+      updateAgentComposerDraft(currentDraft, {
+        quotes: agentComposerDraftQuotes(currentDraft).filter(
+          (quote) => !quote.handoffSharedContext
+        )
+      })
     );
   }, [draftScopeKey, updateScopedDraft]);
 
@@ -40,5 +54,5 @@ export function useComposerDraftQuoteActions(
     [draftScopeKey, updateScopedDraft]
   );
 
-  return { removeDraftQuotes, trimDraftQuote };
+  return { removeDraftQuotes, removeSharedContext, trimDraftQuote };
 }

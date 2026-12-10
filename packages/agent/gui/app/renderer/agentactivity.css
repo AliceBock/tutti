@@ -2309,8 +2309,7 @@ aside.workspace-agents-status-panel
 }
 
 .workspace-agents-status-panel__detail-tool-code--flat,
-.workspace-agents-status-panel__detail-tool-diff--flat,
-.workspace-agents-status-panel__detail-tool-monaco--flat {
+.workspace-agents-status-panel__detail-tool-diff--flat {
   box-shadow: none;
   border: 0;
   border-radius: 0;

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AgentComposerProps } from "../AgentComposer";
+import type { AgentComposerQuoteBlock } from "../model/agentGuiNodeTypes";
 
 export type AgentGUIComposerFooterAccessoryContext = Pick<
   AgentComposerProps,
@@ -12,6 +13,7 @@ export type AgentGUIComposerFooterAccessoryContext = Pick<
 > & {
   handoffGroupId?: string | null;
   appendDraftText?: (text: string) => void;
+  appendSharedContext?: (context: AgentComposerQuoteBlock) => void;
 };
 
 export type AgentGUIComposerFooterAccessoryRenderer = (

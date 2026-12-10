@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,84 @@ import (
 	agentstore "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 	"github.com/tutti-os/tutti/services/tuttid/biz/handoffsharing"
 )
+
+func TestHandoffSharedContextFollowsAcceptedEffectiveHistory(t *testing.T) {
+	ctx, store := openHandoffSharingFixture(t)
+	const ws = "handoff"
+	ids := buildHandoffSharingChain(t, ctx, store, ws)
+	sharedID := saveHandoffFixtureRecord(t, ctx, store, ws, ids[0], "shared commit")
+	target := ids[1]
+	read := func(targetID string) handoffsharing.Snapshot {
+		t.Helper()
+		snapshot, err := store.GetHandoffSharedContext(ctx, ws, ids[0], targetID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	if got := read(target); got.Commit == nil || got.Commit.Revision != 1 {
+		t.Fatalf("new recipient must receive revision 1, got %+v", got)
+	}
+	content, err := json.Marshal([]map[string]any{{
+		"type": "text", "text": "group shared context",
+		"source": map[string]any{"kind": "handoff-shared-context", "id": sharedID, "revision": 1},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(query string, args ...any) {
+		t.Helper()
+		if _, err := store.writeDB.ExecContext(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(`INSERT INTO workspace_agent_turns
+	  (workspace_id, agent_session_id, turn_id, phase, outcome, created_at_unix_ms, updated_at_unix_ms, settled_at_unix_ms)
+	  VALUES (?, ?, 'turn1', 'settled', 'failed', 1, 1, 1)`, ws, target)
+	if _, _, err := agentstore.New(store.writeDB, agentstore.Options{}).RecordTurnSubmission(ctx, agentstore.TurnSubmission{
+		WorkspaceID: ws, AgentSessionID: target, TurnID: "turn1",
+		ContentJSON: string(content), CapabilityRefsJSON: "null", TuttiModeSnapshotJSON: "null",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if read(target).Commit == nil {
+		t.Fatal("a persisted prompt without provider acceptance must not suppress the revision")
+	}
+	run(`UPDATE workspace_agent_turns SET root_provider_turn_id = 'provider-turn1'
+	  WHERE workspace_id = ? AND agent_session_id = ? AND turn_id = 'turn1'`, ws, target)
+	if got := read(target); got.Commit != nil || !got.Delivered {
+		t.Fatal("a revision accepted by the provider must not be offered again to its recipient")
+	}
+	if read(ids[2]).Commit == nil {
+		t.Fatal("acceptance in one session must not suppress delivery to another member")
+	}
+	ref := handoffsharing.ContextReference{SharedID: sharedID, Revision: 1}
+	auto, err := store.ResolveHandoffSharedContext(ctx, ws, target, ref)
+	if err != nil || !auto.Delivered || auto.Commit != nil {
+		t.Fatalf("auto send after delivery = %+v, %v", auto, err)
+	}
+	ref.Manual = true
+	manual, err := store.ResolveHandoffSharedContext(ctx, ws, target, ref)
+	if err != nil || manual.Commit == nil {
+		t.Fatalf("explicit resend = %+v, %v", manual, err)
+	}
+	run(`UPDATE workspace_agent_turn_history SET history_state = 'retracted'
+	  WHERE workspace_id = ? AND agent_session_id = ? AND turn_id = 'turn1'`, ws, target)
+	if read(target).Commit == nil {
+		t.Fatal("a retracted submission must not suppress the revision")
+	}
+	updated, err := store.SaveHandoffSharedCommit(ctx, ws, ids[0], handoffsharing.CommitRecord{Note: "updated"}, 1)
+	if err != nil || updated.Commit == nil || updated.Commit.Revision != 2 {
+		t.Fatalf("updated revision = %+v, %v", updated, err)
+	}
+	if _, err := store.ResolveHandoffSharedContext(ctx, ws, target, ref); !errors.Is(err, handoffsharing.ErrConflict) {
+		t.Fatalf("stale queued reference resolved: %v", err)
+	}
+	seedTerminalAnalyticsSession(t, store, ws, "unrelated", "root", "", "")
+	if _, err := store.GetHandoffSharedContext(ctx, ws, ids[0], "unrelated"); !errors.Is(err, handoffsharing.ErrGroupNotFound) {
+		t.Fatalf("an unrelated target read the shared record: %v", err)
+	}
+}
 
 func TestSQLiteStoreHandoffSharedRecordAfterGroupSplit(t *testing.T) {
 	for _, recorded := range []bool{false, true} {

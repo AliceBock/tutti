@@ -2,6 +2,23 @@
 
 [Agent runtime index](./agent-runtime.md) · [All troubleshooting](./README.md)
 
+### Reasoning level reverts and sending is disabled
+
+Compare the settings request, its timeout, and the exact Turn's settlement.
+An ACP prompt can already own the provider connection while the desktop is
+still waiting for the active Turn to appear. User model and reasoning changes
+wait in the Engine until that Turn settles. Their timeout starts on dispatch.
+A queued follow-up drains after the settings result arrives.
+
+### Switching sessions clears the chat after expanding file changes
+
+In older builds, the desktop log can show `InstantiationService has been
+disposed` while a Monaco diff card unmounts. This exception can leave the
+renderer root empty after session navigation. The chat uses the read-only
+patch viewer with per-file error isolation. Verify by expanding multiple
+patches, switching sessions repeatedly, and checking the transcript and
+composer after each switch.
+
 ### A newly opened Agent window shows processing but no transcript
 
 - **Symptom:** A Session is already running, but opening it in another window

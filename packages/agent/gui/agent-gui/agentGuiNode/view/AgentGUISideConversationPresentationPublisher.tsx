@@ -7,8 +7,6 @@ import type {
 interface AgentGUISideConversationPresentationPublisherProps {
   presentation: AgentGUISideConversationPresentation;
   projection: AgentGUISideConversationProjection | null;
-  sourceMismatch: boolean;
-  onClose(): Promise<void>;
 }
 
 export class AgentGUISideConversationPresentationPublisher extends Component<AgentGUISideConversationPresentationPublisherProps> {
@@ -27,8 +25,6 @@ export class AgentGUISideConversationPresentationPublisher extends Component<Age
       previous.projection !== this.props.projection
     ) {
       this.publish();
-    } else if (!previous.sourceMismatch && this.props.sourceMismatch) {
-      this.closeMismatchedSide();
     }
   }
 
@@ -42,12 +38,5 @@ export class AgentGUISideConversationPresentationPublisher extends Component<Age
 
   private publish(): void {
     this.props.presentation.publish(this.props.projection);
-    this.closeMismatchedSide();
-  }
-
-  private closeMismatchedSide(): void {
-    if (this.props.sourceMismatch) {
-      void this.props.onClose().catch(() => {});
-    }
   }
 }

@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
@@ -31,6 +32,12 @@ func runActiveParentSideStaysTransient(
 		!opened.Capabilities.ActiveSourceTurn ||
 		!opened.Capabilities.Ephemeral {
 		return fmt.Errorf("opened side = %#v", opened)
+	}
+	if model, err := driver.UpdateSideConversationModel(ctx, "workspace-side", "side-1", "alternate-model"); err != nil || model != "alternate-model" {
+		return fmt.Errorf("UpdateSideConversationModel(side) = %q, %v", model, err)
+	}
+	if _, err := driver.UpdateSideConversationModel(ctx, "workspace-side", "parent", "alternate-model"); !errors.Is(err, agenthost.ErrSideConversationExpired) {
+		return fmt.Errorf("UpdateSideConversationModel(parent) = %v, want side expired", err)
 	}
 	if _, err := driver.SendSideConversation(
 		ctx,

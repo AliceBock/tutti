@@ -24,6 +24,21 @@ export interface AgentFileChangeRenderData {
   removed: number;
 }
 
+export function getFileChangePatchSource({
+  path,
+  unifiedDiff,
+  oldString,
+  newString
+}: AgentFileChangeRenderData) {
+  if (unifiedDiff !== null) {
+    return { path, diffText: unifiedDiff };
+  }
+  if (oldString !== null && newString !== null) {
+    return { path, oldValue: oldString, newValue: newString };
+  }
+  return null;
+}
+
 export function getFileChangeRenderData(
   call: AgentToolCallVM
 ): AgentFileChangeRenderData[] {
@@ -262,6 +277,7 @@ function normalizeFileChangeRenderData({
 
   const normalizedUnifiedDiff =
     allowSyntheticDiff &&
+    (changeType === "created" || changeType === "deleted") &&
     unifiedDiff === null &&
     oldString !== null &&
     newString !== null
@@ -443,7 +459,7 @@ function fileChangeStats(
 
 function syntheticUnifiedDiff(
   path: string,
-  changeType: AgentFileChangeRenderData["changeType"],
+  changeType: "created" | "deleted",
   oldString: string,
   newString: string
 ): string {
@@ -467,15 +483,6 @@ function syntheticUnifiedDiff(
         "+++ /dev/null",
         `@@ -1,${oldLines.length} +0,0 @@`,
         ...oldLines.map((line) => `-${line}`)
-      ].join("\n");
-    default:
-      return [
-        `diff --git a/${path} b/${path}`,
-        `--- a/${path}`,
-        `+++ b/${path}`,
-        `@@ -1,${oldLines.length} +1,${newLines.length} @@`,
-        ...oldLines.map((line) => `-${line}`),
-        ...newLines.map((line) => `+${line}`)
       ].join("\n");
   }
 }

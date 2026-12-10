@@ -110,6 +110,11 @@ export interface AgentHostExecAgentSessionInput {
 export interface AgentPromptContentBlock {
   type: "text" | "image" | "file" | "skill" | "mention" | "connector";
   text?: string;
+  handoffSharedContext?: {
+    sharedId: string;
+    revision: number;
+    manual?: boolean;
+  };
   mimeType?: "image/png" | "image/jpeg" | "image/webp" | string;
   data?: string;
   url?: string;

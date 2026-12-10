@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -65,6 +66,68 @@ func (s *SQLiteStore) GetHandoffShared(ctx context.Context, workspaceID, session
 		return handoffsharing.Snapshot{}, err
 	}
 	return readHandoffShared(ctx, tx, workspaceID, id)
+}
+
+func (s *SQLiteStore) GetHandoffSharedContext(ctx context.Context, workspaceID, sourceID, targetID string) (handoffsharing.Snapshot, error) {
+	return s.readHandoffContext(ctx, workspaceID, sourceID, targetID, nil)
+}
+
+func (s *SQLiteStore) ResolveHandoffSharedContext(ctx context.Context, workspaceID, targetID string, ref handoffsharing.ContextReference) (handoffsharing.Snapshot, error) {
+	return s.readHandoffContext(ctx, workspaceID, targetID, targetID, &ref)
+}
+
+// Resolve membership, the current record, and delivery against the same read snapshot.
+func (s *SQLiteStore) readHandoffContext(ctx context.Context, workspaceID, sourceID, targetID string, ref *handoffsharing.ContextReference) (handoffsharing.Snapshot, error) {
+	tx, err := s.readDB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return handoffsharing.Snapshot{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	id, members, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sourceID)
+	if err != nil {
+		return handoffsharing.Snapshot{}, err
+	}
+	if !slices.Contains(members, targetID) {
+		return handoffsharing.Snapshot{}, handoffsharing.ErrGroupNotFound
+	}
+	snapshot, err := readHandoffShared(ctx, tx, workspaceID, id)
+	if err != nil {
+		return handoffsharing.Snapshot{}, err
+	}
+	if ref != nil {
+		if snapshot.Commit == nil || snapshot.ID != ref.SharedID || snapshot.Commit.Revision != ref.Revision {
+			return handoffsharing.Snapshot{}, handoffsharing.ErrConflict
+		}
+		if ref.Manual {
+			return snapshot, nil
+		}
+	}
+	if snapshot.Commit == nil {
+		return snapshot, nil
+	}
+	var delivered bool
+	err = tx.QueryRowContext(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM workspace_agent_turn_submissions AS submission
+  JOIN workspace_agent_turn_history AS history
+    USING (workspace_id, agent_session_id, turn_id)
+  JOIN workspace_agent_turns AS turn USING (workspace_id, agent_session_id, turn_id)
+  JOIN json_each(submission.content_json) AS block
+  WHERE submission.workspace_id = ? AND submission.agent_session_id = ?
+    AND history.history_state = 'effective'
+    AND length(trim(coalesce(turn.root_provider_turn_id, ''))) > 0
+    AND block.type = 'object'
+    AND json_extract(block.value, '$.source.kind') = ?
+    AND json_extract(block.value, '$.source.id') = ?
+    AND json_extract(block.value, '$.source.revision') = ?
+)`, workspaceID, targetID, handoffsharing.ContextSourceKind, snapshot.ID, snapshot.Commit.Revision).Scan(&delivered)
+	if err != nil {
+		return handoffsharing.Snapshot{}, err
+	}
+	if delivered {
+		return handoffsharing.Snapshot{ID: snapshot.ID, Delivered: true}, nil
+	}
+	return snapshot, nil
 }
 
 func (s *SQLiteStore) SaveHandoffSharedCommit(ctx context.Context, workspaceID, sessionID string, record handoffsharing.CommitRecord, revision int) (handoffsharing.Snapshot, error) {

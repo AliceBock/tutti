@@ -18,7 +18,10 @@ export function projectAgentSideComposerGate(
   const transitioning =
     active.status === "opening" || active.status === "closing";
   const pendingInteraction = active.pendingInteraction !== null;
-  const busy = active.activeTurnId !== null || active.status === "running";
+  const busy =
+    active.modelUpdating === true ||
+    active.activeTurnId !== null ||
+    active.status === "running";
   return {
     conversationBusy: busy,
     runtime: terminal
@@ -50,12 +53,15 @@ export function projectAgentSideComposerGate(
 }
 
 export function projectAgentSideComposerSettings(
-  parent: AgentGUIComposerSettingsVM
+  parent: AgentGUIComposerSettingsVM,
+  side: { model?: string; modelUpdating?: boolean; canChangeModel: boolean }
 ): AgentGUIComposerSettingsVM {
+  const supportsModel = side.canChangeModel && parent.supportsModel;
+  const model = side.model ?? parent.selectedModelValue;
   return {
-    sessionSettings: parent.sessionSettings,
+    sessionSettings: { ...parent.sessionSettings, model },
     draftSettings: {
-      model: parent.draftSettings.model,
+      model: model ?? null,
       reasoningEffort: parent.draftSettings.reasoningEffort,
       speed: parent.draftSettings.speed,
       planMode: parent.draftSettings.planMode,
@@ -63,21 +69,21 @@ export function projectAgentSideComposerSettings(
       computerUse: parent.draftSettings.computerUse,
       permissionModeId: parent.draftSettings.permissionModeId
     },
-    supportsModel: false,
+    supportsModel,
     supportsReasoningEffort: false,
     supportsSpeed: false,
     supportsPermissionMode: false,
     supportsPlanMode: false,
     supportsBrowser: false,
     supportsComputerUse: false,
-    isSettingsLoading: false,
+    isSettingsLoading: side.modelUpdating === true,
     isCapabilityOptionsLoading: false,
     isModelOptionsLoading: false,
     modelUnavailable: false,
     reasoningUnavailable: false,
     speedUnavailable: false,
     permissionModeUnavailable: false,
-    selectedModelValue: parent.selectedModelValue,
+    selectedModelValue: model,
     selectedReasoningEffortValue: parent.selectedReasoningEffortValue,
     selectedSpeedValue: parent.selectedSpeedValue,
     selectedPermissionModeValue: parent.selectedPermissionModeValue,
@@ -86,7 +92,7 @@ export function projectAgentSideComposerSettings(
     selectedProjectSectionKey: parent.selectedProjectSectionKey,
     projectLocked: true,
     projectPathIsRemote: parent.projectPathIsRemote,
-    availableModels: [],
+    availableModels: supportsModel ? parent.availableModels : [],
     availableReasoningEfforts: [],
     availableSpeeds: [],
     availablePermissionModes: []

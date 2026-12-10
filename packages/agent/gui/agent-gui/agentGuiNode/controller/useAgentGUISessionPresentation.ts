@@ -554,6 +554,7 @@ export function useAgentGUISessionPresentation(
   const settingsUpdatePending =
     settingsUpdateStatus === "inFlight" ||
     settingsUpdateStatus === "waitingForRuntime" ||
+    settingsUpdateStatus === "waitingForTurn" ||
     settingsUpdateStatus === "unknown" ||
     settingsUpdateStatus === "failed";
   const composerGate = useMemo(

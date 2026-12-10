@@ -682,7 +682,7 @@ export const zhCN = {
         contentTruncated: "内容已截断",
         summaryTruncated: "摘要已截断",
         rawPayload: "原始载荷",
-        loadingDiff: "正在加载差异…",
+        diffPreviewUnavailable: "无法预览此差异",
         imagePreviewAlt: "图片生成预览",
         showFullContent: "展开完整内容（{{count}} 行）",
         collapseContent: "收起内容",

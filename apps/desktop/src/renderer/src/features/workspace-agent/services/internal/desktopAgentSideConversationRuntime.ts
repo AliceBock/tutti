@@ -36,13 +36,24 @@ export function createDesktopAgentSideConversationRuntime(input: {
       workspaceId,
       sourceAgentSessionId,
       sideAgentSessionId,
-      requestId
+      requestId,
+      model
     }) =>
       sideClient.openWorkspaceAgentSideConversation!(
         workspaceId,
         sourceAgentSessionId,
-        { sideAgentSessionId, requestId }
+        { sideAgentSessionId, requestId, ...(model ? { model } : {}) }
       ),
+    ...(sideClient.updateWorkspaceAgentSideConversationModel
+      ? {
+          updateModel: ({ workspaceId, sideAgentSessionId, model }) =>
+            sideClient.updateWorkspaceAgentSideConversationModel!(
+              workspaceId,
+              sideAgentSessionId,
+              { model }
+            )
+        }
+      : {}),
     send: async ({
       workspaceId,
       sideAgentSessionId,
@@ -54,7 +65,7 @@ export function createDesktopAgentSideConversationRuntime(input: {
       if (content.some((block) => block.type === "file")) {
         throw new Error("content_unsupported");
       }
-      await sideClient.sendWorkspaceAgentSideConversationInput!(
+      const result = await sideClient.sendWorkspaceAgentSideConversationInput!(
         workspaceId,
         sideAgentSessionId,
         {
@@ -64,6 +75,14 @@ export function createDesktopAgentSideConversationRuntime(input: {
           displayPrompt
         }
       );
+      if (!result.accepted) {
+        throw Object.assign(new Error("Side turn rejected"), {
+          reason:
+            result.status === "rejected"
+              ? "agent_side_send_rejected"
+              : undefined
+        });
+      }
     },
     cancel: async ({ workspaceId, sideAgentSessionId, turnId }) => {
       await sideClient.cancelWorkspaceAgentSideConversationTurn!(

@@ -482,6 +482,7 @@ type SideConversationOpenInput struct {
 	SourceAgentSessionID string  `json:"sourceAgentSessionId"`
 	SideAgentSessionID   string  `json:"sideAgentSessionId"`
 	RequestID            string  `json:"requestId"`
+	Model                string  `json:"model,omitempty"`
 	Source               Session `json:"-"`
 }
 

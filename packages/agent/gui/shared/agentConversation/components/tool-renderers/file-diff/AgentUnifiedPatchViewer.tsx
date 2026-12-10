@@ -1,4 +1,5 @@
-import { useMemo, useState, type JSX } from "react";
+import { Component, useState, type JSX, type ReactNode } from "react";
+import { createPatch } from "diff";
 import { translate } from "../../../../../i18n/index";
 import { workspaceFilePathBasename } from "../../../../../actions/workspaceFilePathCandidate";
 import { AgentToolScrollArea } from "../AgentToolScrollArea";
@@ -10,80 +11,120 @@ import {
 
 const MAX_VISIBLE_LINES = 120;
 
-export function AgentUnifiedPatchViewer({
-  path,
-  diffText,
-  showHeader = true,
-  collapsible = false,
-  compact = false,
-  flat = false
-}: {
+type PatchSource =
+  | { diffText: string; oldValue?: never; newValue?: never }
+  | { diffText?: never; oldValue: string; newValue: string };
+
+type PatchViewerProps = PatchSource & {
   path?: string | null;
-  diffText: string;
   showHeader?: boolean;
   collapsible?: boolean;
   compact?: boolean;
   flat?: boolean;
-}): JSX.Element | null {
+};
+
+export function AgentUnifiedPatchViewer(props: PatchViewerProps): JSX.Element {
+  return (
+    <PatchPreviewBoundary {...props}>
+      <PatchPreview {...props} />
+    </PatchPreviewBoundary>
+  );
+}
+
+class PatchPreviewBoundary extends Component<
+  PatchViewerProps & { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidUpdate(previous: PatchViewerProps): void {
+    if (
+      this.state.failed &&
+      (previous.path !== this.props.path ||
+        previous.diffText !== this.props.diffText ||
+        previous.oldValue !== this.props.oldValue ||
+        previous.newValue !== this.props.newValue)
+    ) {
+      this.setState({ failed: false });
+    }
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? (
+      <PatchPreviewStatus
+        path={this.props.showHeader === false ? null : this.props.path}
+      />
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+function PatchPreviewStatus({ path }: { path?: string | null }): JSX.Element {
+  return (
+    <div
+      role="status"
+      className="px-3 py-2 text-[11px] text-[var(--text-secondary)]"
+    >
+      {path ? <AgentPathTailLabel path={path} fallback="" /> : null}
+      <div>
+        {translate("agentHost.agentTool.details.diffPreviewUnavailable")}
+      </div>
+    </div>
+  );
+}
+
+function PatchPreview({
+  path,
+  diffText,
+  oldValue,
+  newValue,
+  showHeader = true,
+  collapsible = false,
+  compact = false,
+  flat = false
+}: PatchViewerProps): JSX.Element | null {
   "use memo";
   const [expanded, setExpanded] = useState(false);
-  const normalized = diffText.trimEnd();
-  const lines = useMemo(
-    () => (normalized ? visiblePatchLines(normalized, compact) : []),
-    [compact, normalized]
-  );
-  const diffLines = useMemo(
-    () => (flat && normalized ? parseAgentUnifiedDiffLines(normalized) : []),
-    [flat, normalized]
-  );
-  const stats = useMemo(
-    () =>
-      normalized
-        ? parseAgentUnifiedDiffStats(normalized)
-        : { added: 0, removed: 0 },
-    [normalized]
-  );
-  const fileLabel = fileNameFromPath(path) ?? path ?? "Patch";
-  const truncated =
-    collapsible && !expanded && lines.length > MAX_VISIBLE_LINES;
-  const visibleLines = useMemo(
-    () =>
-      (truncated ? lines.slice(0, MAX_VISIBLE_LINES) : lines).map(
-        (line, lineIndex) => ({
-          key: `${lineIndex + 1}:${line}`,
-          line
-        })
-      ),
-    [lines, truncated]
-  );
-  const visibleDiffLines = useMemo(
-    () =>
-      (collapsible && !expanded && diffLines.length > MAX_VISIBLE_LINES
-        ? diffLines.slice(0, MAX_VISIBLE_LINES)
-        : diffLines
-      ).map((line) => ({
-        key: `${line.kind}:${line.oldLineNumber ?? "x"}:${line.newLineNumber ?? "x"}:${line.text}`,
-        line
-      })),
-    [collapsible, diffLines, expanded]
-  );
+  const normalized =
+    diffText === undefined
+      ? patchFromSnapshots(path, oldValue, newValue)
+      : diffText.replace(/\r?\n$/u, "");
+  if (normalized === undefined) {
+    return <PatchPreviewStatus path={showHeader ? path : null} />;
+  }
   if (!normalized) {
     return null;
   }
-  const disclosureButton =
-    collapsible && lines.length > MAX_VISIBLE_LINES ? (
-      <button
-        type="button"
-        className="flex w-full items-center px-3 py-2 text-left text-[11px] font-medium text-[var(--tutti-purple)] transition-colors"
-        onClick={() => setExpanded((value) => !value)}
-      >
-        {expanded
-          ? translate("agentHost.agentTool.details.collapseContent")
-          : translate("agentHost.agentTool.details.showFullDiff", {
-              count: lines.length
-            })}
-      </button>
-    ) : null;
+
+  const lines = flat ? [] : visiblePatchLines(normalized, compact);
+  const diffLines = flat ? parseAgentUnifiedDiffLines(normalized) : [];
+  const stats = flat && showHeader ? parseAgentUnifiedDiffStats(normalized) : null;
+  const fileLabel = fileNameFromPath(path) ?? path ?? "Patch";
+  const lineCount = flat ? diffLines.length : lines.length;
+  const showDisclosure = collapsible && lineCount > MAX_VISIBLE_LINES;
+  const truncated = showDisclosure && !expanded;
+  const visibleLines = truncated ? lines.slice(0, MAX_VISIBLE_LINES) : lines;
+  const visibleDiffLines = truncated
+    ? diffLines.slice(0, MAX_VISIBLE_LINES)
+    : diffLines;
+  const disclosureButton = showDisclosure ? (
+    <button
+      type="button"
+      className="flex w-full items-center px-3 py-2 text-left text-[11px] font-medium text-[var(--tutti-purple)] transition-colors"
+      onClick={() => setExpanded((value) => !value)}
+    >
+      {expanded
+        ? translate("agentHost.agentTool.details.collapseContent")
+        : translate("agentHost.agentTool.details.showFullDiff", {
+            count: lineCount
+          })}
+    </button>
+  ) : null;
   return (
     <div
       className={`workspace-agents-status-panel__detail-tool-diff overflow-hidden rounded-[8px] border border-[var(--line-2)] bg-[var(--background-panel)] ${
@@ -92,7 +133,7 @@ export function AgentUnifiedPatchViewer({
     >
       {flat ? (
         <>
-          {showHeader ? (
+          {stats ? (
             <div
               className="flex items-center justify-between gap-3 border-b border-[var(--line-2)] bg-[var(--transparency-block)] px-3 py-1.5 text-[11px]"
               data-agent-diff-header="true"
@@ -114,8 +155,11 @@ export function AgentUnifiedPatchViewer({
             </div>
           ) : null}
           <AgentToolScrollArea viewportClassName="agent-tool-diff__viewport">
-            {visibleDiffLines.map(({ key, line }) => (
-              <div key={key} className={flatLineClassName(line.kind)}>
+            {visibleDiffLines.map((line) => (
+              <div
+                key={`${line.kind}:${line.oldLineNumber ?? "x"}:${line.newLineNumber ?? "x"}:${line.text}`}
+                className={flatLineClassName(line.kind)}
+              >
                 <div className="select-none px-2.5 text-right text-[var(--text-tertiary)]">
                   {line.newLineNumber ?? line.oldLineNumber ?? ""}
                 </div>
@@ -142,8 +186,8 @@ export function AgentUnifiedPatchViewer({
             </div>
           ) : null}
           <AgentToolScrollArea viewportClassName="agent-tool-diff__viewport px-4 py-3 text-[11px] leading-5">
-            {visibleLines.map(({ key, line }) => (
-              <div key={key} className={lineClassName(line)}>
+            {visibleLines.map((line, lineIndex) => (
+              <div key={`${lineIndex + 1}:${line}`} className={lineClassName(line)}>
                 {line || " "}
               </div>
             ))}
@@ -153,6 +197,20 @@ export function AgentUnifiedPatchViewer({
       )}
     </div>
   );
+}
+
+function patchFromSnapshots(
+  path: string | null | undefined,
+  oldValue: string,
+  newValue: string
+): string | undefined {
+  const before = oldValue.replace(/\r\n?/gu, "\n");
+  const after = newValue.replace(/\r\n?/gu, "\n");
+  if (before === after) return "";
+  return createPatch(path || "file", before, after, undefined, undefined, {
+    context: 3,
+    timeout: 75
+  });
 }
 
 function fileNameFromPath(path: string | null | undefined): string | null {

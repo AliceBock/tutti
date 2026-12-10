@@ -13,6 +13,7 @@ export function isSettingsUpdateBlockingDrain(
   return (
     status === "inFlight" ||
     status === "waitingForRuntime" ||
+    status === "waitingForTurn" ||
     status === "unknown" ||
     status === "failed"
   );

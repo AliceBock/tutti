@@ -1273,7 +1273,7 @@ describe("AgentTurnSummaryRow", () => {
     });
   });
 
-  it("renders created edit-file content without falling back to monaco loading", async () => {
+  it("renders the contents of a created file when its row is expanded", async () => {
     render(
       <AgentTurnSummaryRow
         row={{
@@ -1322,9 +1322,57 @@ describe("AgentTurnSummaryRow", () => {
     await waitFor(() => {
       expect(screen.getByText("2026-05-19")).toBeTruthy();
     });
-    expect(
-      screen.queryByText("agentHost.agentTool.details.loadingDiff")
-    ).toBeNull();
+  });
+
+  it("opens snapshot edits and deleted file content as separate patches", async () => {
+    render(
+      <AgentTurnSummaryRow
+        row={{
+          kind: "turn-summary",
+          id: "turn-summary:snapshot-previews",
+          turnId: "turn-snapshot-previews",
+          fileCount: 2,
+          modifiedCount: 1,
+          createdCount: 0,
+          occurredAtUnixMs: 40,
+          files: [
+            {
+              fileName: "edited.ts",
+              label: "edited.ts",
+              path: "/workspace/edited.ts",
+              directory: "/workspace",
+              changeType: "modified",
+              messageId: "call:edited",
+              toolName: "Edit",
+              oldString: "const before = true;",
+              newString: "const after = true;",
+              occurredAtUnixMs: 40
+            },
+            {
+              fileName: "deleted.ts",
+              label: "deleted.ts",
+              path: "/workspace/deleted.ts",
+              directory: "/workspace",
+              changeType: "deleted",
+              messageId: "call:deleted",
+              toolName: "Edit",
+              content: "const removed = true;",
+              occurredAtUnixMs: 40
+            }
+          ]
+        }}
+        workspaceRoot="/workspace"
+        label="Changed files"
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /edited\.ts/i }));
+    fireEvent.click(screen.getByRole("button", { name: /deleted\.ts/i }));
+    await waitFor(() => {
+      expect(screen.getByText("const before = true;")).toBeTruthy();
+      expect(screen.getByText("const after = true;")).toBeTruthy();
+      expect(screen.getByText("const removed = true;")).toBeTruthy();
+    });
   });
 
   it("counts raw created content as additions instead of deletions", () => {

@@ -2,6 +2,8 @@ package handoffsharing
 
 import "errors"
 
+const ContextSourceKind = "handoff-shared-context"
+
 var (
 	ErrGroupNotFound     = errors.New("session does not belong to an active Handoff group")
 	ErrConflict          = errors.New("shared handoff record changed or the group membership is ambiguous")
@@ -23,6 +25,13 @@ type CommitRecord struct {
 }
 
 type Snapshot struct {
-	ID     string
-	Commit *CommitRecord
+	ID        string
+	Commit    *CommitRecord
+	Delivered bool
+}
+
+type ContextReference struct {
+	SharedID string
+	Revision int
+	Manual   bool
 }

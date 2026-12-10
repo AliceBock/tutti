@@ -20,6 +20,9 @@ export function appendAgentComposerDraftQuote(
   draft: AgentComposerDraft,
   quote: AgentComposerQuoteBlock
 ): AgentComposerDraft {
+  if (quote.handoffSharedContext) {
+    return setAgentComposerSharedContext(draft, quote);
+  }
   const text = quote.source ? quote.text : quote.text.trim();
   if (
     !text.trim() ||
@@ -35,11 +38,46 @@ export function appendAgentComposerDraftQuote(
   return [draft[0], ...supplementaryBlocks, { ...quote, text }];
 }
 
+export function setAgentComposerSharedContext(
+  draft: AgentComposerDraft,
+  next: AgentComposerQuoteBlock | null
+): AgentComposerDraft {
+  const current = agentComposerDraftQuotes(draft).find(
+    (quote) => quote.handoffSharedContext
+  );
+  if (
+    current?.handoffSharedContext?.manual &&
+    !next?.handoffSharedContext?.manual
+  ) {
+    return draft;
+  }
+  if (!current && !next) return draft;
+  const [text, ...blocks] = draft;
+  return [
+    text,
+    ...blocks.filter(
+      (block) => block.type !== "quote" || !block.handoffSharedContext
+    ),
+    ...(next ? [next] : [])
+  ];
+}
+
 export function agentComposerQuotePromptContent(
   quotes: readonly AgentComposerQuoteBlock[],
   forDisplay = false
 ): AgentPromptContentBlock[] {
   return quotes.flatMap((quote) => {
+    if (quote.handoffSharedContext) {
+      return forDisplay
+        ? []
+        : [
+            {
+              type: "text" as const,
+              text: quote.text,
+              handoffSharedContext: quote.handoffSharedContext
+            }
+          ];
+    }
     const text = quote.source ? quote.text : quote.text.trim();
     if (!text.trim()) return [];
     const excerpt = text

@@ -9,6 +9,7 @@ import {
   type AgentToolRendererProps
 } from "./agentToolContentShared";
 import {
+  getFileChangePatchSource,
   getFileChangeRenderData,
   getToolCallFailureText
 } from "./render-data/agentToolRenderData";
@@ -28,10 +29,10 @@ export function AgentWriteContent({
     null;
   const contentFiles = files.filter((candidate) => candidate.content !== null);
   const contentPaths = new Set(contentFiles.map((candidate) => candidate.path));
-  const patchFiles = files.filter(
-    (candidate) =>
-      candidate.unifiedDiff !== null && !contentPaths.has(candidate.path)
-  );
+  const patches = files.flatMap((candidate) => {
+    const patch = getFileChangePatchSource(candidate);
+    return patch && !contentPaths.has(patch.path) ? [patch] : [];
+  });
   const fallbackContent =
     files.length === 0 ? call.summary.trim() || null : null;
   const failureText = getToolCallFailureText(call);
@@ -39,7 +40,7 @@ export function AgentWriteContent({
   const hasRenderableContent =
     Boolean(failureText) ||
     Boolean(path && files.length === 0) ||
-    patchFiles.length > 0 ||
+    patches.length > 0 ||
     contentFiles.length > 0 ||
     Boolean(fallbackContent);
 
@@ -61,11 +62,10 @@ export function AgentWriteContent({
       {path && files.length === 0 ? (
         <ToolMarkdownBlock content={path} onLinkClick={onLinkClick} />
       ) : null}
-      {patchFiles.map((candidate) => (
+      {patches.map((patch) => (
         <AgentUnifiedPatchViewer
-          key={`patch:${candidate.path}`}
-          path={candidate.path}
-          diffText={candidate.unifiedDiff!}
+          key={`patch:${patch.path}`}
+          {...patch}
           showHeader={showFileHeaders}
           compact
           flat

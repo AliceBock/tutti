@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	agentstore "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 	"github.com/tutti-os/tutti/services/tuttid/biz/handoffsharing"
 )
@@ -15,10 +16,36 @@ type HandoffSharingStore interface {
 	GetSession(context.Context, string, string) (agentstore.Session, bool, error)
 	GetHandoffShared(context.Context, string, string) (handoffsharing.Snapshot, error)
 	SaveHandoffSharedCommit(context.Context, string, string, handoffsharing.CommitRecord, int) (handoffsharing.Snapshot, error)
+	GetHandoffSharedContext(context.Context, string, string, string) (handoffsharing.Snapshot, error)
+	ResolveHandoffSharedContext(context.Context, string, string, handoffsharing.ContextReference) (handoffsharing.Snapshot, error)
 }
 
 type HandoffSharing struct {
 	Store HandoffSharingStore
+}
+
+func (s HandoffSharing) ReadContext(ctx context.Context, workspaceID, sourceID, targetID string) (handoffsharing.Snapshot, error) {
+	return s.Store.GetHandoffSharedContext(ctx, workspaceID, sourceID, targetID)
+}
+
+func (s HandoffSharing) ResolveContext(ctx context.Context, workspaceID, sessionID string, ref handoffsharing.ContextReference) (*agenthost.PromptContentBlock, error) {
+	if s.Store == nil {
+		return nil, fmt.Errorf("handoff shared context store is unavailable")
+	}
+	snapshot, err := s.Store.ResolveHandoffSharedContext(ctx, workspaceID, sessionID, ref)
+	if err != nil || snapshot.Commit == nil {
+		return nil, err
+	}
+	record := snapshot.Commit
+	text := fmt.Sprintf("Group shared Git commit\nRepository: %s\nBranch: %s\nCommit SHA: %s",
+		record.Repository, record.Branch, record.SHA)
+	if record.Note != "" {
+		text += "\nNote: " + record.Note
+	}
+	return &agenthost.PromptContentBlock{
+		Type: "text", Text: text,
+		Source: &agenthost.PromptContentSource{Kind: handoffsharing.ContextSourceKind, ID: snapshot.ID, Revision: record.Revision},
+	}, nil
 }
 
 func (s HandoffSharing) Read(ctx context.Context, workspaceID, sessionID string) (handoffsharing.Snapshot, error) {

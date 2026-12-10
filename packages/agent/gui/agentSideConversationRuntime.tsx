@@ -48,6 +48,8 @@ export interface AgentSideConversationState {
   sideAgentSessionId: string;
   status: "idle" | "opening" | "running" | "closing" | "expired" | "error";
   activeTurnId: string | null;
+  model?: string;
+  modelUpdating?: boolean;
   projection: AgentActivityEphemeralConversationProjection;
   pendingInteraction: AgentSideInteraction | null;
   error: string | null;
@@ -64,6 +66,7 @@ export interface AgentSideConversationOpenInput {
   sourceAgentSessionId: string;
   provider?: string | null;
   cwd?: string | null;
+  model?: string;
 }
 
 export interface AgentSideConversationSendInput {
@@ -71,6 +74,7 @@ export interface AgentSideConversationSendInput {
   sideAgentSessionId: string;
   content: readonly AgentPromptContentBlock[];
   displayPrompt?: string;
+  onCompleted?: () => void;
 }
 
 export interface AgentSideConversationRuntime {
@@ -80,6 +84,11 @@ export interface AgentSideConversationRuntime {
   open(
     input: AgentSideConversationOpenInput
   ): Promise<AgentSideConversationState>;
+  updateModel?(input: {
+    workspaceId: string;
+    sideAgentSessionId: string;
+    model: string;
+  }): Promise<void>;
   send(input: AgentSideConversationSendInput): Promise<void>;
   cancel(input: {
     workspaceId: string;
@@ -99,7 +108,10 @@ export interface AgentSideConversationRuntime {
     workspaceId: string;
     sideAgentSessionId: string;
   }): Promise<void>;
-  getSnapshot(workspaceId: string): AgentSideConversationSnapshot;
+  getSnapshot(
+    workspaceId: string,
+    sourceAgentSessionId: string
+  ): AgentSideConversationSnapshot;
   subscribe(workspaceId: string, listener: () => void): () => void;
   subscribeConnectionState(
     listener: (
@@ -172,7 +184,8 @@ function emptySnapshot(workspaceId: string): AgentSideConversationSnapshot {
 
 function sideConversationStore(
   runtime: AgentSideConversationRuntime | null,
-  workspaceId: string
+  workspaceId: string,
+  sourceAgentSessionId: string
 ): EngineStateStore<AgentSideConversationSnapshot> {
   if (!runtime) {
     let store = EMPTY_STORES.get(workspaceId);
@@ -191,24 +204,26 @@ function sideConversationStore(
     stores = new Map();
     RUNTIME_STORES.set(runtime, stores);
   }
-  let store = stores.get(workspaceId);
+  const key = JSON.stringify([workspaceId, sourceAgentSessionId]);
+  let store = stores.get(key);
   if (!store) {
     store = {
-      getSnapshot: () => runtime.getSnapshot(workspaceId),
+      getSnapshot: () => runtime.getSnapshot(workspaceId, sourceAgentSessionId),
       subscribe: (listener) => runtime.subscribe(workspaceId, listener)
     };
-    stores.set(workspaceId, store);
+    stores.set(key, store);
   }
   return store;
 }
 
 export function useAgentSideConversationSnapshot(
-  workspaceId: string
+  workspaceId: string,
+  sourceAgentSessionId: string
 ): AgentSideConversationSnapshot {
   const runtime = useOptionalAgentSideConversationRuntime();
   const normalizedWorkspaceId = workspaceId.trim();
   return useEngineSelector(
-    sideConversationStore(runtime, normalizedWorkspaceId),
+    sideConversationStore(runtime, normalizedWorkspaceId, sourceAgentSessionId),
     (snapshot) => snapshot
   );
 }

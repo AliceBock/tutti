@@ -18,6 +18,7 @@ import {
   appendAgentComposerDraftQuote,
   appendAgentComposerDraftText
 } from "../model/agentComposerDraft";
+import type { AgentComposerQuoteBlock } from "../model/agentGuiNodeTypes";
 import { AgentGUISideConversationPresentationPublisher } from "./AgentGUISideConversationPresentationPublisher";
 
 const EMPTY_WORKSPACE_APP_ICONS: NonNullable<
@@ -60,6 +61,8 @@ export function useAgentGUIDetailSideChrome({
   const { t } = useTranslation();
   const {
     active,
+    canChangeModel,
+    changeModel,
     close,
     draftContent,
     entryError,
@@ -68,6 +71,7 @@ export function useAgentGUIDetailSideChrome({
     interactionSubmitting,
     interactivePrompt,
     interrupt,
+    recover,
     setDraftContent,
     setFocused,
     sourceAgentSessionId,
@@ -83,11 +87,19 @@ export function useAgentGUIDetailSideChrome({
     },
     [mainDraft, onDraftContentChange, onRequestComposerFocus]
   );
+  const appendSharedContext = useCallback(
+    (context: AgentComposerQuoteBlock) => {
+      onDraftContentChange(appendAgentComposerDraftQuote(mainDraft, context));
+      onRequestComposerFocus();
+    },
+    [mainDraft, onDraftContentChange, onRequestComposerFocus]
+  );
   const composerAccessoryContext = useMemo(
     () => ({
       agentSessionId: baseComposerProps.agentSessionId,
       handoffGroupId,
       appendDraftText,
+      appendSharedContext,
       isActive: baseComposerProps.isActive,
       isSendingTurn: baseComposerProps.isSendingTurn,
       isSubmittingPrompt: baseComposerProps.isSubmittingPrompt,
@@ -102,7 +114,8 @@ export function useAgentGUIDetailSideChrome({
       baseComposerProps.isSubmittingPrompt,
       baseComposerProps.selectedAgentTarget,
       handoffGroupId,
-      appendDraftText
+      appendDraftText,
+      appendSharedContext
     ]
   );
   const { renderComposerFooterAccessory, renderComposerToolbarAccessory } =
@@ -186,7 +199,12 @@ export function useAgentGUIDetailSideChrome({
       presentationSubmitDisabled: false,
       placeholder: t("agentHost.agentGui.sideInputPlaceholder"),
       composerSettings: projectAgentSideComposerSettings(
-        baseComposerProps.composerSettings
+        baseComposerProps.composerSettings,
+        {
+          model: active.model,
+          modelUpdating: active.modelUpdating,
+          canChangeModel
+        }
       ),
       queuedPrompts: [],
       drainingQueuedPromptId: null,
@@ -225,7 +243,9 @@ export function useAgentGUIDetailSideChrome({
       ),
       capabilityControlsReadOnly: true,
       onDraftContentChange: setDraftContent,
-      onSettingsChange: () => {},
+      onSettingsChange: ({ model }) => {
+        if (typeof model === "string" && model) changeModel(model);
+      },
       onSubmit: submitSide,
       onSendQueuedPromptNext: () => {},
       onRemoveQueuedPrompt: () => {},
@@ -243,6 +263,8 @@ export function useAgentGUIDetailSideChrome({
   }, [
     active,
     baseComposerProps,
+    canChangeModel,
+    changeModel,
     draftContent,
     focused,
     focusRequestSequence,
@@ -270,6 +292,7 @@ export function useAgentGUIDetailSideChrome({
             workspaceAppIcons:
               baseComposerProps.workspaceAppIcons ?? EMPTY_WORKSPACE_APP_ICONS,
             onFocusChange: setFocused,
+            onRecover: recover,
             onLinkAction: baseComposerProps.onLinkAction
           }
         : null,
@@ -280,6 +303,7 @@ export function useAgentGUIDetailSideChrome({
       baseComposerProps.workspaceAppIcons,
       conversationFlowLabels,
       isVisible,
+      recover,
       setFocused,
       sideComposerProps,
       sideMatchesSource,
@@ -302,8 +326,6 @@ export function useAgentGUIDetailSideChrome({
     <AgentGUISideConversationPresentationPublisher
       presentation={presentation}
       projection={projection}
-      sourceMismatch={active !== null && !sideMatchesSource}
-      onClose={close}
     />
   ) : sideSurfaceProps ? (
     <AgentGUISideConversationPane {...sideSurfaceProps} onClose={close} />

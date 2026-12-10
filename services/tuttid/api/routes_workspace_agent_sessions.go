@@ -231,11 +231,14 @@ func registerWorkspaceAgentSessionRoutes(
 	})
 
 	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodDelete {
+		switch r.Method {
+		case http.MethodPatch:
+			wrapper.UpdateWorkspaceAgentSideConversationModel(w, r)
+		case http.MethodDelete:
+			wrapper.CloseWorkspaceAgentSideConversation(w, r)
+		default:
 			tuttitypes.WriteMethodNotAllowed(w)
-			return
 		}
-		wrapper.CloseWorkspaceAgentSideConversation(w, r)
 	})
 
 	mux.HandleFunc("/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns", func(w http.ResponseWriter, r *http.Request) {

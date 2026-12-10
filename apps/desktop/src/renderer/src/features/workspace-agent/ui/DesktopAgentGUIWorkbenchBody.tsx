@@ -79,6 +79,7 @@ import { shouldShowDesktopAgentConfigSystemActions } from "./desktopAgentConfigS
 import { hasDesktopLocalTuttiAgent } from "./desktopAgentConfigCommerceContext.ts";
 import { useDesktopAgentGUIComposerFooterAccessory } from "./useDesktopAgentGUIComposerFooterAccessory.tsx";
 import { useDesktopHandoffDestinationLoader } from "./useDesktopHandoffDestinationLoader.ts";
+import { desktopHandoffSharedContext } from "./desktopHandoffSharedContext.ts";
 import { useDesktopAgentGUIOpenSessionComposerRequest } from "./useDesktopAgentGUIOpenSessionComposerRequest.ts";
 import { useDesktopAgentGUIProviderAuthAccountLabels } from "./useDesktopAgentGUIProviderAuthAccountLabels.ts";
 import {
@@ -738,6 +739,19 @@ function DesktopAgentGUISurfaceImpl({
             userProjectPath: request.userProjectPath,
             workspaceId
           });
+        let sharedContextReadFailed = false;
+        const sharedContext = await workspaceAgentActivityService
+          .getHandoffShared(
+            workspaceId,
+            request.sourceAgentSessionId,
+            undefined,
+            agentSessionId
+          )
+          .then((snapshot) => desktopHandoffSharedContext(snapshot, t))
+          .catch(() => {
+            sharedContextReadFailed = true;
+            return null;
+          });
         const targetProvider = request.provider
           ? normalizeDesktopAgentGUIProvider(request.provider)
           : null;
@@ -770,6 +784,7 @@ function DesktopAgentGUISurfaceImpl({
             ? {
                 agentSessionId,
                 draftPrompt: normalizedDraftPrompt,
+                sharedContext,
                 ...(request.draftQuote
                   ? { draftQuote: request.draftQuote }
                   : {}),
@@ -779,7 +794,13 @@ function DesktopAgentGUISurfaceImpl({
               }
             : null
         );
-        toast.resolve(t("workspace.agentHandoff.ready"));
+        toast.resolve(
+          t(
+            sharedContextReadFailed
+              ? "workspace.agentHandoff.readyWithoutSharedContext"
+              : "workspace.agentHandoff.ready"
+          )
+        );
       } catch {
         toast.reject(t("workspace.agentHandoff.failed"));
       } finally {
@@ -839,6 +860,7 @@ function DesktopAgentGUISurfaceImpl({
       composerAppend: openSessionComposerRequest
         ? {
             agentSessionId: openSessionComposerRequest.agentSessionId,
+            sharedContext: openSessionComposerRequest.sharedContext,
             ...(openSessionComposerRequest.draftQuote
               ? { quote: openSessionComposerRequest.draftQuote }
               : { prompt: openSessionComposerRequest.draftPrompt }),

@@ -122,6 +122,7 @@ export function StandaloneAgentToolSidebar({
   const [activePanel, setActivePanel] = useState<AgentToolPanelId | null>(null);
   const [mountedTabs, setMountedTabs] = useState<readonly AgentToolTab[]>([]);
   const sideTabRef = useRef<StandaloneAgentSideTabIdentity | null>(null);
+  const hiddenSideSelection = useRef(new Map<string, boolean>());
   const lastHandledAppOpenIdRef = useRef<string | null>(null);
   const lastHandledFileOpenRequestRef = useRef<string | null>(null);
   const fileOpenRequestTabIdRef = useRef<string | null>(null);
@@ -487,23 +488,35 @@ export function StandaloneAgentToolSidebar({
       next: sideIdentity
     });
     if (reconciliation.closeTabId) {
+      const current = sideTabRef.current;
+      if (current) {
+        hiddenSideSelection.current.set(
+          current.sideAgentSessionId,
+          activePanel === "side"
+        );
+      }
       sidebarRef.current?.closeTab(reconciliation.closeTabId);
     }
     if (!reconciliation.open) {
       if (!sideIdentity) sideTabRef.current = null;
       return;
     }
-    const tabId = sidebarRef.current?.addPanel(
-      "side",
-      reconciliation.open.sourceAgentSessionId
+    const opened = reconciliation.open;
+    const wasSelected = hiddenSideSelection.current.get(
+      opened.sideAgentSessionId
     );
+    hiddenSideSelection.current.delete(opened.sideAgentSessionId);
+    const tabId =
+      wasSelected === false
+        ? sidebarRef.current?.ensurePanel("side", opened.sourceAgentSessionId)
+        : sidebarRef.current?.addPanel("side", opened.sourceAgentSessionId);
     sideTabRef.current = tabId
       ? {
           ...reconciliation.open,
           tabId
         }
       : null;
-  }, [sideIdentity]);
+  }, [activePanel, sideIdentity]);
   useEffect(() => {
     if (appCenterState.catalogStatus !== "ready") return;
     const availableAppIds = new Set(

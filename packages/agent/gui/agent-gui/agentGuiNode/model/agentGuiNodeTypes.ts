@@ -224,6 +224,11 @@ export interface AgentComposerQuoteBlock {
   text: string;
   source?: AgentComposerQuoteSource;
   originalText?: string;
+  handoffSharedContext?: {
+    sharedId: string;
+    revision: number;
+    manual?: boolean;
+  };
 }
 
 export type AgentComposerFileBlock =

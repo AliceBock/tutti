@@ -9,6 +9,7 @@ import (
 )
 
 var (
+	ErrSideModelRequiresReopen       = errors.New("side model change requires reopening")
 	ErrInvalidArgument               = errors.New("invalid agent session request")
 	ErrRailPlacementConflict         = errors.New("agent session rail placement conflicts with canonical state")
 	ErrSessionNotFound               = errors.New("workspace agent session not found")

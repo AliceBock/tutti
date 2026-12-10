@@ -81,7 +81,7 @@ describe("useAgentGUIDetailSideChrome", () => {
     expect(onRequestComposerFocus).toHaveBeenCalledOnce();
   });
 
-  it("publishes Side externally and closes it when the canonical Session changes", () => {
+  it("restores the external Side after switching back to its source", () => {
     const presentation = createAgentGUISideConversationPresentation();
     const close = vi.fn(async () => {});
     const baseComposerProps = {
@@ -175,8 +175,13 @@ describe("useAgentGUIDetailSideChrome", () => {
       <SideChromeHarness sourceAgentSessionId="other-session" />
     );
 
-    expect(close).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
     expect(presentation.getSnapshot()).toBeNull();
+
+    rendered.rerender(
+      <SideChromeHarness sourceAgentSessionId="main-session" />
+    );
+    expect(presentation.getSnapshot()?.sideAgentSessionId).toBe("side-session");
 
     rendered.unmount();
     expect(presentation.getSnapshot()).toBeNull();

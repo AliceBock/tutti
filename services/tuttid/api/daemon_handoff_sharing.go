@@ -20,6 +20,9 @@ func handoffSharedAPISnapshot(snapshot handoffsharing.Snapshot) tuttigenerated.H
 	if snapshot.ID != "" {
 		response.SharedId = &snapshot.ID
 	}
+	if snapshot.Delivered {
+		response.Delivered = &snapshot.Delivered
+	}
 	if record := snapshot.Commit; record != nil {
 		response.Commit = &tuttigenerated.HandoffSharedCommitRecord{
 			Commit: handoffSharedAPICommit(record.Commit), Note: record.Note,
@@ -35,7 +38,13 @@ func (api DaemonAPI) GetHandoffShared(ctx context.Context, request tuttigenerate
 	}
 	workspaceID := strings.TrimSpace(string(request.WorkspaceID))
 	sessionID := strings.TrimSpace(string(request.AgentSessionID))
-	value, err := api.AgentHandoffSharing.Read(ctx, workspaceID, sessionID)
+	var value handoffsharing.Snapshot
+	var err error
+	if targetID := strings.TrimSpace(stringPtrValue(request.Params.TargetSessionId)); targetID != "" {
+		value, err = api.AgentHandoffSharing.ReadContext(ctx, workspaceID, sessionID, targetID)
+	} else {
+		value, err = api.AgentHandoffSharing.Read(ctx, workspaceID, sessionID)
+	}
 	switch {
 	case err == nil:
 		return tuttigenerated.GetHandoffShared200JSONResponse(handoffSharedAPISnapshot(value)), nil

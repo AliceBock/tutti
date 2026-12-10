@@ -32,7 +32,11 @@ func (s *Service) SendInput(ctx context.Context, workspaceID string, agentSessio
 	}
 	logAgentSubmitTrace("service.send.entered", workspaceID, agentSessionID, input.ClientSubmitID, input.Metadata, nil)
 	nodeStartedAt := time.Now()
-	normalizedContent, _, err := normalizePromptContent(input.Content)
+	var normalizedContent []PromptContentBlock
+	var err error
+	if len(input.Content) > 0 || input.ResolveSupplement == nil {
+		normalizedContent, _, err = normalizePromptContent(input.Content)
+	}
 	if err != nil {
 		s.reportAgentServiceNodeFailure(ctx, agentSessionID, "message_send", "content_normalized", "", nodeStartedAt, err)
 		return SendInputResult{}, err
@@ -49,7 +53,7 @@ func (s *Service) SendInput(ctx context.Context, workspaceID string, agentSessio
 		CapabilityRefs: append([]CapabilityReference(nil), input.CapabilityRefs...),
 		Content:        normalizedContent, DisplayPrompt: input.DisplayPrompt,
 		Metadata: cloneMetadata(input.Metadata), ClientSubmitID: input.ClientSubmitID, Guidance: input.Guidance,
-		TurnID: input.TurnID,
+		TurnID: input.TurnID, ResolveSupplement: input.ResolveSupplement,
 	}
 	connectorRoutingUpdate, connectorRoutingChanged := "", false
 	if !input.Guidance {

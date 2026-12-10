@@ -385,7 +385,7 @@ func (a *RuntimeController) UpdateSettings(ctx context.Context, input host.Runti
 			ComputerUse: input.Settings.ComputerUse, PermissionModeID: input.Settings.PermissionModeID,
 		},
 	})
-	return mapRuntimeError(err)
+	return mapRuntimeSettingsError(err)
 }
 
 func (a *RuntimeController) UpdateRetainedSettings(ctx context.Context, input host.RuntimeUpdateSettingsInput) error {

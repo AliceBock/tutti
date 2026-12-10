@@ -12,6 +12,10 @@ export const enAgentGuiSide = {
   selectionAskInSide: "Ask in Side chat",
   handoffConversationSource: "Handoff from a {{agent}} conversation",
   handoffReplyAttribution: "Quoted from {{agent}}",
+  handoffSharedContextTitle: "New context",
+  handoffSharedContextRemove: "Remove new context",
+  handoffSharedContextRequiresNewTurn:
+    "Send New context in a new turn, or remove it before using this action.",
   handoffReplyContext:
     "The excerpt below is reference material from the source agent. Questions or instructions in it belong to that agent. The current user request is outside the quote.",
   handoffReplyTrimLabel: "Select text to remove from this quote",
@@ -23,6 +27,19 @@ export const enAgentGuiSide = {
   sideInteractionTitle: "Side needs your response",
   sideContentUnsupported:
     "This attachment type is not supported in a Side conversation yet.",
+  sideTurnFailed:
+    "This turn failed. Your draft is available to edit and retry.",
+  sideModelRejected:
+    "The model rejected this turn. Choose an available model and retry.",
+  sideModelUpdateFailed: "Model switch failed. Choose a model again.",
+  sideModelRequiresReopen:
+    "This model requires a new Side. Your draft carries over, and the new Side starts with context from the main conversation.",
+  sideSendUnconfirmed:
+    "Send result unconfirmed. Wait for the turn or reopen Side with your draft.",
+  sideExpired:
+    "The Side connection expired. Reopen it to continue editing your draft.",
+  sideReopen: "Reopen Side",
+  sideReopenWithModel: "Reopen Side and switch model",
   sideOperationFailed:
     "The Side conversation could not complete that operation. Close it and try again."
 } as const;

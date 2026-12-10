@@ -527,12 +527,15 @@ func (h *Host) sendInput(ctx context.Context, ref SessionRef, input SendInput) (
 		})
 		return SendInputResult{}, err
 	}
-	normalized, promptText, err := normalizePromptContent(input.Content)
+	normalized, promptText, err := normalizeSendPromptContent(input)
 	if err != nil {
 		return SendInputResult{}, err
 	}
 	metadata := submissionMetadata(input.Metadata, input.ClientSubmitID)
 	if typedGoal, ok := ParseTypedGoalControl(normalized, input.Guidance); ok {
+		if input.ResolveSupplement != nil {
+			return SendInputResult{}, ErrInvalidArgument
+		}
 		goalResult, goalErr := h.goalControl(ctx, GoalControlInput{
 			WorkspaceID: ref.WorkspaceID, AgentSessionID: ref.AgentSessionID,
 			Action: typedGoal.Action, Objective: typedGoal.Objective,
@@ -602,6 +605,29 @@ func (h *Host) sendInputSerialized(
 		return SendInputResult{}, err
 	}
 	h.observeStep(ctx, "message_send", "runtime_session_ready", ref.WorkspaceID, ref.AgentSessionID, session.Provider, startedAt, nil)
+	if input.ResolveSupplement != nil {
+		if input.Guidance {
+			return SendInputResult{}, ErrInvalidArgument
+		}
+		supplement, err := input.ResolveSupplement(ctx)
+		if err != nil {
+			return SendInputResult{}, err
+		}
+		if supplement != nil {
+			display := firstNonEmpty(input.DisplayPrompt, promptText)
+			if display != "" {
+				display += "\n\n"
+			}
+			input.DisplayPrompt = display + supplement.Text
+			normalized = append(append([]PromptContentBlock(nil), normalized...), *supplement)
+			normalized, promptText, err = normalizePromptContent(normalized)
+			if err != nil {
+				return SendInputResult{}, err
+			}
+		} else if len(normalized) == 0 {
+			return SendInputResult{}, ErrInvalidArgument
+		}
+	}
 	startedAt = h.now()
 	if err := h.runtime.ValidatePromptContent(ctx, RuntimeExecInput{WorkspaceID: ref.WorkspaceID, AgentSessionID: ref.AgentSessionID, Content: normalized}); err != nil {
 		h.observeStep(ctx, "message_send", "prompt_validated", ref.WorkspaceID, ref.AgentSessionID, session.Provider, startedAt, err)

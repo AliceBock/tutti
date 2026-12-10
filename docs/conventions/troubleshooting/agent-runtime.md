@@ -4,6 +4,18 @@
 
 Open only the area that matches the symptom:
 
+## Side message fails or Side hides on conversation switch
+
+Side uses its own runtime session. Check the model in the Side composer and
+the exact Side Turn outcome. A rejected turn keeps the draft available.
+An unconfirmed send waits for that turn's stream evidence. The reopen
+action starts a fresh Side while retaining the unsent draft. A switch to
+another main conversation hides the previous Side and keeps its turn running.
+
+For an attributed handoff that appears as text after editing a queue item,
+verify the exact queued client submit ID carries a structured draft snapshot.
+Previously stored plain text is displayed as text.
+
 ## [Agent Providers And Setup](./agent-provider-setup.md)
 
 Provider discovery, installation, authentication, models, configuration, and runtime reachability.

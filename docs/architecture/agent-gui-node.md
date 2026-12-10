@@ -18,6 +18,15 @@ Scope:
 
 Implementation progress belongs in Git history or an active spec. Debugging procedures belong in [Agent Runtime Troubleshooting](../conventions/troubleshooting/agent-runtime.md).
 
+## Chat file diff previews
+
+Tool details and Turn file summaries share the read-only patch viewer. The
+viewer renders provider-supplied patches and builds display patches from text
+snapshots when only before/after values are available. Preview generation
+runs inside a per-file error boundary, so a failed preview can show a local
+fallback while the transcript and composer stay mounted. Patch execution for
+undo and reapply continues to use the canonical Turn change payload.
+
 ## 1. Architectural taste
 
 ### 1.1 One fact, one owner
@@ -408,14 +417,12 @@ which emits the same `AgentActivitySnapshot`/Turn vocabulary consumed by the
 shared conversation projection. This reuse is projection-only: it does not
 load, retain, reconcile, or persist a workspace Session.
 
-The controller retains only the selected surface's active Side identity,
-ephemeral projection, pending Interaction, sequence, and error. Embedded
-AgentGUI keeps Side attached to its source identity when the selected source
-changes and shows it again when that source is reselected. A host that injects
-the optional external Side presentation bridge opts into fail-closed source
-switching: changing the selected canonical Session closes the old Side. The
-owning AgentGUI surface otherwise closes it only through the explicit Side
-close action or when the surface-owned runtime is destroyed. Its external-store
+The controller retains one transient Side per source Session on each owning
+surface. Switching the selected Session changes which Side is visible. Turns,
+event sequences and unsent drafts remain scoped to the original Side while
+another Session is visible. Returning to the source restores its Side and
+Desktop restores the matching contextual tab. The owning surface releases the
+Side on explicit close or runtime disposal. Its external-store
 subscription owns the transient event and connection subscriptions. Once the
 last surface subscriber is gone, those subscriptions are released. Disconnect,
 source-identity mismatch, or a sequence gap expires local state and prevents
@@ -431,10 +438,18 @@ shared right tool sidebar and suppresses the inline wrapper. The bridge carries
 only exact source/Side identity, surface props, and the close intent. It owns no
 Side lifecycle or durable state. Each surface instance owns its own draft,
 scroll-follow state, focus/shortcut scope, Turn gate, and interrupt action. The
-Side composer inherits the provider/model/cwd boundary captured at open time
-and presents those settings read-only. A normal main-composer submission always
+Side composer inherits its provider, model, and working directory at open time.
+An idle Side can change models using its own runtime session identity. If the
+provider requires a new session, the user can reopen Side with the selected
+model and preserve the unsent draft. A confirmed rejection allows an explicit
+retry. Unconfirmed delivery remains tied to the original Turn until stream
+settlement or an explicit reopen. A normal main-composer submission always
 stays on the main Session; only the explicit `/side` command opens or targets
 the Side lane.
+
+Handed-off replies keep their structured quote in the submitted-draft snapshot.
+Editing a queued handoff restores that snapshot, including attribution and the
+extra user instructions. The provider still receives the normal text projection.
 
 The transcript selection toolbar stages selected text as a removable quote in
 the target composer. **Add to conversation** updates only the main draft.
@@ -1667,6 +1682,18 @@ the saved snapshot into a member's editable draft and send it through the normal
 composer path. Sections, project directories and Agent filters are independent
 of access to the shared record. Future capabilities use the same membership
 and panel while defining their own typed data and write operations.
+
+Both Desktop handoff actions resolve shared context for the exact destination
+session after it exists. A non-empty revision missing from that session's
+effective history appears as its own removable draft attachment. A newer
+handoff refreshes the automatic attachment. An explicit insertion takes
+precedence and may resend a revision. Empty groups omit the attachment.
+Normal sends and queued drafts preserve the record reference, and the daemon
+checks live membership and resolves the approved revision before provider
+dispatch. The canonical submission records its source only if it contains
+the shared context. A provider-accepted effective turn serves as evidence of
+delivery, so retries, restart, and rewind use the same history. The provider
+receives the snapshot as ordinary prompt text.
 
 The public headless snapshot contains query and membership state only.
 Desktop-localized conversation summaries are projected from the snapshot plus

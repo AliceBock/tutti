@@ -18,6 +18,8 @@ import type {
 import type { AgentRichTextEditorHandle } from "../agentRichText/AgentRichTextEditor";
 import { agentComposerFileMentionReferences } from "../agentRichText/agentMentionMarkdown";
 import { useOptionalAgentGUIRuntime } from "../../../agentActivityRuntime";
+import { useOptionalAgentHostApi } from "../../../agentActivityHost";
+import { translate } from "../../../i18n/index";
 import type { AgentSlashPaletteEntry } from "../AgentSlashCommandPalette";
 import type {
   AgentSlashCommand,
@@ -37,6 +39,7 @@ import { moveSlashCommandHighlight } from "../model/agentSlashCommands";
 import {
   agentComposerDraftHasContent,
   agentComposerDraftPreservingConnectors,
+  agentComposerDraftQuotes,
   projectAgentComposerDraftSubmission,
   textPromptContent,
   updateAgentComposerDraft
@@ -46,6 +49,7 @@ import {
   resolvePermissionModeControlsDisabled
 } from "../model/composerModeSelection";
 import { GOAL_MODE_SLASH_COMMAND } from "./AgentComposerChrome";
+import { goalDraftObjectiveFromPrompt } from "./composerDraftUtils";
 import type { AgentComposerProps } from "./AgentComposer.types";
 import { reportAgentComposerDiagnostic } from "./agentComposerDiagnostics";
 
@@ -117,6 +121,7 @@ function useStableEventCallback<Args extends unknown[], Result>(
 
 export function useComposerSlashActions(input: UseComposerSlashActionsInput) {
   const agentActivityRuntime = useOptionalAgentGUIRuntime();
+  const agentHostApi = useOptionalAgentHostApi();
   const {
     workspaceId,
     provider,
@@ -514,6 +519,18 @@ export function useComposerSlashActions(input: UseComposerSlashActionsInput) {
         files: currentDraftFiles,
         largeTexts: currentDraftLargeTexts
       });
+      if (
+        (options?.guidance === true ||
+          goalDraftObjectiveFromPrompt(nextPrompt) !== null) &&
+        agentComposerDraftQuotes(nextDraftContent).some(
+          (quote) => quote.handoffSharedContext
+        )
+      ) {
+        agentHostApi?.toast?.error(
+          translate("agentHost.agentGui.handoffSharedContextRequiresNewTurn")
+        );
+        return;
+      }
       if (!agentComposerDraftHasContent(nextDraftContent)) {
         // Empty-send override (e.g. plan review accept): only for a plain
         // send, never for guidance, and only after the guards above agreed

@@ -22,12 +22,14 @@ type OpenSideConversationInput struct {
 	SourceAgentSessionID string
 	SideAgentSessionID   string
 	RequestID            string
+	Model                string
 }
 
 type RuntimeOpenSideConversationInput struct {
 	Source             ProviderRuntimeSession
 	SideAgentSessionID string
 	RequestID          string
+	Model              string
 }
 
 type OpenSideConversationResult struct {

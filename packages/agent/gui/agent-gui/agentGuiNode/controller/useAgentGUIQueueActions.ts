@@ -9,9 +9,14 @@ import {
   type AgentSessionEngine
 } from "@tutti-os/agent-activity-core";
 import type { AgentGUIRuntime } from "../../../agentActivityRuntime";
-import type { AgentComposerDraft } from "../model/agentGuiNodeTypes";
+import type {
+  AgentComposerDraft,
+  SubmittedDraftSnapshot
+} from "../model/agentGuiNodeTypes";
 import {
   agentComposerDraftImages,
+  agentComposerDraftQuotes,
+  snapshotAgentComposerDraft,
   agentPromptContentToComposerDraft,
   updateAgentComposerDraft
 } from "../model/agentComposerDraft";
@@ -26,6 +31,9 @@ export interface UseAgentGUIQueueActionsInput {
   setDraftByScopeKey: Dispatch<
     SetStateAction<Record<string, AgentComposerDraft>>
   >;
+  submittedDraftSnapshotsRef?: RefObject<
+    Record<string, SubmittedDraftSnapshot>
+  >;
   workspaceId: string;
 }
 
@@ -35,6 +43,7 @@ export function useAgentGUIQueueActions({
   agentActivityRuntime,
   sessionEngine,
   setDraftByScopeKey,
+  submittedDraftSnapshotsRef,
   workspaceId
 }: UseAgentGUIQueueActionsInput) {
   const removeQueuedPrompt = useCallback(
@@ -84,10 +93,20 @@ export function useAgentGUIQueueActions({
       const draftScopeKey = resolveAgentComposerDraftScopeKey({
         agentSessionId
       });
-      const restoredDraft = agentPromptContentToComposerDraft(
-        queuedPrompt.content,
-        `restore-${queuedPrompt.id}`
-      );
+      const submitId = queuedPrompt.clientSubmitId;
+      const snapshots = submittedDraftSnapshotsRef?.current;
+      const snapshot = submitId ? snapshots?.[submitId] : undefined;
+      const restoredDraft =
+        snapshot?.sourceScopeKey === draftScopeKey &&
+        agentComposerDraftQuotes(snapshot.content).length > 0
+          ? snapshotAgentComposerDraft(snapshot.content)
+          : agentPromptContentToComposerDraft(
+              queuedPrompt.content,
+              `restore-${queuedPrompt.id}`
+            );
+      if (submitId && snapshots && snapshot?.sourceScopeKey === draftScopeKey) {
+        delete snapshots[submitId];
+      }
       sessionEngine.dispatch(
         queuedPrompt.clientSubmitId
           ? {
@@ -167,6 +186,7 @@ export function useAgentGUIQueueActions({
       agentActivityRuntime,
       sessionEngine,
       setDraftByScopeKey,
+      submittedDraftSnapshotsRef,
       workspaceId
     ]
   );

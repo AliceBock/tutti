@@ -1,7 +1,6 @@
 import type { JSX } from "react";
 import { translate } from "../../../../i18n/index";
 import { AgentCodeBlock } from "./code/AgentCodeBlock";
-import { AgentMonacoDiffViewer } from "./file-diff/AgentMonacoDiffViewer";
 import { AgentUnifiedPatchViewer } from "./file-diff/AgentUnifiedPatchViewer";
 import {
   stringValue,
@@ -10,6 +9,7 @@ import {
   type AgentToolRendererProps
 } from "./agentToolContentShared";
 import {
+  getFileChangePatchSource,
   getFileChangeRenderData,
   getToolCallFailureText
 } from "./render-data/agentToolRenderData";
@@ -27,27 +27,19 @@ export function AgentEditContent({
     stringValue(call.input?.file_path) ??
     stringValue(call.input?.filePath) ??
     null;
-  const patchFiles = files.filter(
-    (candidate) => candidate.unifiedDiff !== null
-  );
-  const diffFiles = files.filter(
-    (candidate) =>
-      candidate.unifiedDiff === null &&
-      candidate.oldString !== null &&
-      candidate.newString !== null
-  );
+  const patches = files.flatMap((candidate) => {
+    const patch = getFileChangePatchSource(candidate);
+    return patch ? [patch] : [];
+  });
   const contentFiles = files.filter(
     (candidate) =>
-      candidate.unifiedDiff === null &&
-      !(candidate.oldString !== null && candidate.newString !== null) &&
-      candidate.content !== null
+      candidate.content !== null && getFileChangePatchSource(candidate) === null
   );
   const failureText = getToolCallFailureText(call);
   const hasRenderableContent =
     Boolean(failureText) ||
     Boolean(path && files.length === 0) ||
-    patchFiles.length > 0 ||
-    diffFiles.length > 0 ||
+    patches.length > 0 ||
     contentFiles.length > 0;
 
   if (!hasRenderableContent) {
@@ -68,21 +60,12 @@ export function AgentEditContent({
       {path && files.length === 0 ? (
         <ToolMarkdownBlock content={path} onLinkClick={onLinkClick} />
       ) : null}
-      {patchFiles.map((candidate) => (
+      {patches.map((patch) => (
         <AgentUnifiedPatchViewer
-          key={`patch:${candidate.path}`}
-          path={candidate.path}
-          diffText={candidate.unifiedDiff!}
-          compact
-          flat
-        />
-      ))}
-      {diffFiles.map((candidate) => (
-        <AgentMonacoDiffViewer
-          key={`diff:${candidate.path}`}
-          path={candidate.path}
-          oldValue={candidate.oldString!}
-          newValue={candidate.newString!}
+          key={`patch:${patch.path}`}
+          {...patch}
+          compact={patch.diffText !== undefined}
+          collapsible
           flat
         />
       ))}

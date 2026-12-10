@@ -1322,6 +1322,13 @@ Desktop and Mobile adapters must not upsert the Session or choose reload policy
 themselves. Options refresh is independent of the current prompt continuation
 and never blocks its send.
 
+User-selected model and reasoning changes apply to the next Turn. The Engine
+holds these writes while an existing send is awaiting admission, its delivery
+is uncertain, or its Turn is still active. The desired selection remains
+visible, and the settings command's timeout starts when the write is actually
+dispatched. A queued follow-up waits for that write to settle. Prompt settings
+preconditions keep their existing order immediately before their own send.
+
 Composer-options loading may be suppressed while a new-session activation is
 pending, but that guard follows the current engine state rather than a
 mount-time snapshot. The transition from creating to settled must trigger a

@@ -60,6 +60,10 @@ func (d *sideHostConformanceDriver) OpenSideConversation(
 	return d.host.OpenSideConversation(ctx, input)
 }
 
+func (d *sideHostConformanceDriver) UpdateSideConversationModel(ctx context.Context, workspaceID, sideID, model string) (string, error) {
+	return d.host.UpdateSideConversationModel(ctx, workspaceID, sideID, model)
+}
+
 func (d *sideHostConformanceDriver) SendSideConversation(
 	ctx context.Context,
 	input agenthost.RuntimeExecInput,
@@ -152,10 +156,13 @@ func (*sideHostRuntime) InteractiveDisposition(
 	return agenthost.RuntimeInteractiveDispositionUnknown
 }
 
-func (*sideHostRuntime) UpdateSettings(
-	context.Context,
-	agenthost.RuntimeUpdateSettingsInput,
+func (r *sideHostRuntime) UpdateSettings(
+	_ context.Context,
+	input agenthost.RuntimeUpdateSettingsInput,
 ) error {
+	session := r.sessions[input.AgentSessionID]
+	session.Settings = &agenthost.ComposerSettings{Model: *input.Settings.Model}
+	r.sessions[input.AgentSessionID] = session
 	return nil
 }
 

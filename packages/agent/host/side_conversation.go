@@ -201,7 +201,7 @@ func (h *Host) openSideConversation(
 	result, err := h.sideRuntime.OpenSideConversation(
 		ctx,
 		RuntimeOpenSideConversationInput{
-			Source: source, SideAgentSessionID: sideID, RequestID: requestID,
+			Source: source, SideAgentSessionID: sideID, RequestID: requestID, Model: input.Model,
 		},
 	)
 	if err != nil {
@@ -243,6 +243,39 @@ func (h *Host) ensureSideSourceRuntimeLocked(
 	sourceAgentSessionID string,
 ) (ProviderRuntimeSession, error) {
 	return h.sideSourceRuntime(ctx, workspaceID, sourceAgentSessionID)
+}
+
+// UpdateSideConversationModel applies settings only to a live ephemeral session.
+func (h *Host) UpdateSideConversationModel(
+	ctx context.Context, workspaceID, sideID, model string,
+) (string, error) {
+	workspaceID, sideID, model = strings.TrimSpace(workspaceID), strings.TrimSpace(sideID), strings.TrimSpace(model)
+	if workspaceID == "" || sideID == "" || model == "" {
+		return "", ErrInvalidArgument
+	}
+	var effective string
+	err := h.withSessionMutationActor(ctx, workspaceID, sideID, func(actorCtx context.Context) error {
+		if err := h.requireSideConversation(workspaceID, sideID); err != nil {
+			return err
+		}
+		session, _ := h.runtime.Session(workspaceID, sideID)
+		if runtimeSessionHasActiveTurn(session) {
+			return ErrRuntimeSessionActive
+		}
+		if err := h.runtime.UpdateSettings(actorCtx, RuntimeUpdateSettingsInput{
+			WorkspaceID: workspaceID, AgentSessionID: sideID,
+			Settings: ComposerSettingsPatch{Model: &model},
+		}); err != nil {
+			return err
+		}
+		updated, found := h.runtime.Session(workspaceID, sideID)
+		if !found || updated.Settings == nil || updated.Settings.Model == "" {
+			return ErrSideConversationExpired
+		}
+		effective = updated.Settings.Model
+		return nil
+	})
+	return effective, err
 }
 
 func (h *Host) SendSideConversation(

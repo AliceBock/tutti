@@ -1,6 +1,7 @@
 package agenthost
 
 import (
+	"context"
 	"encoding/json"
 
 	storesqlite "github.com/tutti-os/tutti/packages/agent/store-sqlite"
@@ -608,15 +609,23 @@ type RuntimeSetTitleInput struct {
 }
 
 type PromptContentBlock struct {
-	Type         string `json:"type"`
-	Text         string `json:"text,omitempty"`
-	MimeType     string `json:"mimeType,omitempty"`
-	Data         string `json:"data,omitempty"`
-	URL          string `json:"url,omitempty"`
-	AttachmentID string `json:"attachmentId,omitempty"`
-	Name         string `json:"name,omitempty"`
-	Path         string `json:"path,omitempty"`
-	ConnectorKey string `json:"connectorKey,omitempty"`
+	Type         string               `json:"type"`
+	Text         string               `json:"text,omitempty"`
+	MimeType     string               `json:"mimeType,omitempty"`
+	Data         string               `json:"data,omitempty"`
+	URL          string               `json:"url,omitempty"`
+	AttachmentID string               `json:"attachmentId,omitempty"`
+	Name         string               `json:"name,omitempty"`
+	Path         string               `json:"path,omitempty"`
+	ConnectorKey string               `json:"connectorKey,omitempty"`
+	Source       *PromptContentSource `json:"source,omitempty"`
+}
+
+// PromptContentSource identifies trusted, adapter-resolved text in a submission.
+type PromptContentSource struct {
+	Kind     string `json:"kind"`
+	ID       string `json:"id"`
+	Revision int    `json:"revision"`
 }
 
 type PromptAttachment struct {
@@ -713,6 +722,9 @@ type SendInput struct {
 	// overrides any legacy clientSubmitId value carried in Metadata.
 	ClientSubmitID string
 	Guidance       bool
+	// ResolveSupplement runs under session serialization after idempotency
+	// checks. A nil block omits the supplement.
+	ResolveSupplement func(context.Context) (*PromptContentBlock, error)
 	// ConnectorRoutingUpdate is set by the service when the connector alias
 	// index changed after this session's instructions were prepared. See
 	// RuntimeExecInput.ConnectorRoutingUpdate.

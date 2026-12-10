@@ -168,6 +168,10 @@ func (s sideConversationServiceStub) OpenSideConversation(
 	return agentservice.SideConversation{}, nil
 }
 
+func (sideConversationServiceStub) UpdateSideConversationModel(_ context.Context, _, _, model string) (string, error) {
+	return model, nil
+}
+
 func (sideConversationServiceStub) SendSideConversation(
 	context.Context,
 	string,
@@ -309,6 +313,26 @@ func TestOpenWorkspaceAgentSideConversationRejectsDisabledFeature(t *testing.T) 
 	)
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestUpdateWorkspaceAgentSideConversationModelRoutesPatch(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewRoutes(enabledSideConversationAPI(sideConversationServiceStub{})))
+	response := performGeneratedRouteRequest(
+		t, mux, http.MethodPatch,
+		"/v1/workspaces/workspace-1/agent-side-conversations/side-1",
+		map[string]any{"model": "test-model"},
+	)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", response.Code, response.Body.String())
+	}
+	var body struct{ Model string }
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Model != "test-model" {
+		t.Fatalf("effective model = %q, want test-model", body.Model)
 	}
 }
 

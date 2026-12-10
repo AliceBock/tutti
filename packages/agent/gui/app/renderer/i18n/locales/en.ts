@@ -721,7 +721,7 @@ export const en = {
         contentTruncated: "Content truncated",
         summaryTruncated: "Summary truncated",
         rawPayload: "Raw payload",
-        loadingDiff: "Loading diff…",
+        diffPreviewUnavailable: "Preview unavailable",
         imagePreviewAlt: "Image generation preview",
         showFullContent: "Show full content ({{count}} lines)",
         collapseContent: "Collapse content",

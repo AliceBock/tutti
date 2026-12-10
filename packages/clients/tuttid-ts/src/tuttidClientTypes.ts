@@ -389,7 +389,8 @@ export interface TuttidClient
   getHandoffShared(
     workspaceID: string,
     agentSessionID: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    targetSessionId?: string
   ): Promise<HandoffSharedSnapshot>;
   previewHandoffSharedCommit(
     workspaceID: string,
@@ -427,6 +428,11 @@ export interface TuttidClient
     agentSessionID: string,
     request: OpenWorkspaceAgentSideConversationRequest
   ): Promise<WorkspaceAgentSideConversation>;
+  updateWorkspaceAgentSideConversationModel?(
+    workspaceID: string,
+    sideAgentSessionID: string,
+    request: { model: string }
+  ): Promise<{ model: string }>;
   closeWorkspaceAgentSideConversation?(
     workspaceID: string,
     sideAgentSessionID: string

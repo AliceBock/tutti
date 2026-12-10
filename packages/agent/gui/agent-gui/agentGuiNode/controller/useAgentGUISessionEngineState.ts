@@ -306,5 +306,6 @@ const SESSION_SETTINGS_STATUS_SHOWS_OPTIMISTIC_VALUE = {
   // or the composer looks settled while the durable session is still medium.
   unknown: false,
   waitingForPromptSend: true,
-  waitingForRuntime: true
+  waitingForRuntime: true,
+  waitingForTurn: true
 } satisfies Record<SessionSettingsUpdateStatus, boolean>;

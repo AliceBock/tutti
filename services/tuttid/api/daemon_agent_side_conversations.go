@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"strings"
 
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	tuttigenerated "github.com/tutti-os/tutti/services/tuttid/api/generated"
@@ -13,6 +14,7 @@ import (
 type SideConversationService interface {
 	ResolveSideConversation(context.Context, string, string) (agenthost.SideConversationCapabilities, error)
 	OpenSideConversation(context.Context, string, string, agentservice.OpenSideConversationInput) (agentservice.SideConversation, error)
+	UpdateSideConversationModel(context.Context, string, string, string) (string, error)
 	SendSideConversation(context.Context, string, string, agentservice.SendSideConversationInput) (agenthost.RuntimeExecResult, error)
 	CancelSideConversation(context.Context, string, string, string) (agenthost.RuntimeCancelResult, error)
 	SubmitSideConversationInteractive(context.Context, agenthost.RuntimeSubmitInteractiveInput) (agenthost.RuntimeSubmitInteractiveResult, error)
@@ -36,7 +38,12 @@ func generatedSideConversation(
 	if status == "" {
 		status = "idle"
 	}
+	var model *string
+	if input.Model != "" {
+		model = &input.Model
+	}
 	return tuttigenerated.WorkspaceAgentSideConversation{
+		Model:       model,
 		WorkspaceId: input.WorkspaceID, SourceAgentSessionId: input.SourceAgentSessionID,
 		SideAgentSessionId: input.SideAgentSessionID, Provider: input.Provider,
 		Status: status, Capabilities: generatedSideCapabilities(input.Capabilities),
@@ -46,6 +53,10 @@ func generatedSideConversation(
 func sideConflictError(err error) tuttigenerated.ApiErrorResponse {
 	reason := "agent_side_conversation_conflict"
 	switch {
+	case errors.Is(err, agenthost.ErrSideModelRequiresReopen):
+		reason = "agent_side_model_requires_reopen"
+	case errors.Is(err, agenthost.ErrRuntimeSessionActive):
+		reason = "agent_side_conversation_in_progress"
 	case errors.Is(err, agentservice.ErrSideConversationUnsupported):
 		reason = "agent_side_conversation_unsupported"
 	case errors.Is(err, agentservice.ErrSideConversationInProgress):
@@ -146,6 +157,7 @@ func (api DaemonAPI) OpenWorkspaceAgentSideConversation(
 		agentservice.OpenSideConversationInput{
 			SideAgentSessionID: request.Body.SideAgentSessionId,
 			RequestID:          request.Body.RequestId,
+			Model:              stringPtrValue(request.Body.Model),
 		},
 	)
 	if err != nil {
@@ -174,6 +186,37 @@ func (api DaemonAPI) OpenWorkspaceAgentSideConversation(
 	}, nil
 }
 
+func (api DaemonAPI) UpdateWorkspaceAgentSideConversationModel(
+	ctx context.Context,
+	request tuttigenerated.UpdateWorkspaceAgentSideConversationModelRequestObject,
+) (tuttigenerated.UpdateWorkspaceAgentSideConversationModelResponseObject, error) {
+	if api.SideConversationService == nil {
+		return tuttigenerated.UpdateWorkspaceAgentSideConversationModel503JSONResponse{
+			ServiceUnavailableErrorJSONResponse: agentSessionServiceUnavailableError(),
+		}, nil
+	}
+	if !api.agentSideConversationEnabled(ctx) {
+		return tuttigenerated.UpdateWorkspaceAgentSideConversationModel400JSONResponse{
+			InvalidRequestErrorJSONResponse: agentSideConversationDisabledError(),
+		}, nil
+	}
+	if request.Body == nil || strings.TrimSpace(request.Body.Model) == "" {
+		return tuttigenerated.UpdateWorkspaceAgentSideConversationModel400JSONResponse{
+			InvalidRequestErrorJSONResponse: invalidRequestError(apierrors.Classify(agenthost.ErrInvalidArgument)),
+		}, nil
+	}
+	model, err := api.SideConversationService.UpdateSideConversationModel(ctx, string(request.WorkspaceID), request.SideAgentSessionID, request.Body.Model)
+	if err != nil {
+		if isSideConflict(err) || errors.Is(err, agenthost.ErrSideModelRequiresReopen) || errors.Is(err, agenthost.ErrRuntimeSessionActive) {
+			return tuttigenerated.UpdateWorkspaceAgentSideConversationModel409JSONResponse(sideConflictError(err)), nil
+		}
+		return tuttigenerated.UpdateWorkspaceAgentSideConversationModel502JSONResponse{
+			WorkspaceOperationErrorJSONResponse: workspaceOperationError(apierrors.Classify(err)),
+		}, nil
+	}
+	return tuttigenerated.UpdateWorkspaceAgentSideConversationModel200JSONResponse{Model: model}, nil
+}
+
 func (api DaemonAPI) SendWorkspaceAgentSideConversationInput(
 	ctx context.Context,
 	request tuttigenerated.SendWorkspaceAgentSideConversationInputRequestObject,
@@ -198,6 +241,13 @@ func (api DaemonAPI) SendWorkspaceAgentSideConversationInput(
 			DisplayPrompt: stringPtrValue(request.Body.DisplayPrompt),
 		},
 	)
+	if result.ProviderDispatch.Disposition == agenthost.RuntimeDispatchDispositionRejected ||
+		result.ProviderDispatch.Disposition == agenthost.RuntimeDispatchDispositionNotDispatched {
+		return tuttigenerated.SendWorkspaceAgentSideConversationInput200JSONResponse{
+			SideAgentSessionId: request.SideAgentSessionID, TurnId: request.Body.TurnId,
+			Accepted: false, Status: "rejected",
+		}, nil
+	}
 	if err != nil {
 		if isSideConflict(err) {
 			return tuttigenerated.SendWorkspaceAgentSideConversationInput409JSONResponse(

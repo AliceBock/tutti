@@ -380,6 +380,7 @@ type SideConversationMetrics struct {
 // Side adapter entirely. Implementations exercise the common Host lifecycle;
 // provider-specific protocol details belong in adapter tests.
 type SideConversationDriver interface {
+	UpdateSideConversationModel(context.Context, string, string, string) (string, error)
 	ResetSideConversation(context.Context) error
 	SettleSideParent(context.Context) error
 	OpenSideConversation(context.Context, agenthost.OpenSideConversationInput) (agenthost.OpenSideConversationResult, error)

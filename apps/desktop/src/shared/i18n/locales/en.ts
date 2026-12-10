@@ -327,6 +327,8 @@ export const en = {
     agentHandoff: {
       opening: "Opening the paired conversation…",
       ready: "Handoff draft ready",
+      readyWithoutSharedContext:
+        "Handoff draft ready. Group sharing could not be loaded.",
       failed: "Could not open the paired conversation"
     },
     agentEnv: {
@@ -1589,6 +1591,10 @@ export const en = {
     electron_debug_required:
       "This action is only available in Electron. Please switch back to desktop debugging for it.",
     invalid_request: {
+      handoff_shared_context_changed:
+        "Group sharing changed. Reopen Group sharing to refresh the draft, or remove New context and try again.",
+      handoff_shared_context_requires_new_turn:
+        "Send New context in a new turn, or remove it before using this action.",
       default: "That request could not be completed.",
       empty_body: "The request body was missing.",
       entry_already_exists: "That file or folder already exists at this path.",

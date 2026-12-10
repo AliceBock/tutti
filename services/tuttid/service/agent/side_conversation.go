@@ -16,6 +16,7 @@ type SideConversation struct {
 	SourceAgentSessionID string
 	SideAgentSessionID   string
 	Provider             string
+	Model                string
 	Status               string
 	Capabilities         agenthost.SideConversationCapabilities
 }
@@ -23,6 +24,7 @@ type SideConversation struct {
 type OpenSideConversationInput struct {
 	SideAgentSessionID string
 	RequestID          string
+	Model              string
 }
 
 type SendSideConversationInput struct {
@@ -73,12 +75,18 @@ func (s *Service) OpenSideConversation(
 			SourceAgentSessionID: sourceAgentSessionID,
 			SideAgentSessionID:   input.SideAgentSessionID,
 			RequestID:            input.RequestID,
+			Model:                input.Model,
 		},
 	)
 	if err != nil {
 		return SideConversation{}, err
 	}
+	model := ""
+	if result.Session.Settings != nil {
+		model = result.Session.Settings.Model
+	}
 	return SideConversation{
+		Model:                model,
 		WorkspaceID:          result.Session.WorkspaceID,
 		SourceAgentSessionID: result.Session.SourceAgentSessionID,
 		SideAgentSessionID:   result.Session.ID,
@@ -86,6 +94,10 @@ func (s *Service) OpenSideConversation(
 		Status:               result.Session.Status,
 		Capabilities:         result.Capabilities,
 	}, nil
+}
+
+func (s *Service) UpdateSideConversationModel(ctx context.Context, workspaceID, sideID, model string) (string, error) {
+	return s.ApplicationHost().UpdateSideConversationModel(ctx, workspaceID, sideID, model)
 }
 
 func (s *Service) SendSideConversation(

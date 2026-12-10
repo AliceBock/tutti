@@ -30,14 +30,14 @@ export function useDesktopAgentGUIComposerFooterAccessory(input: {
     (composer) =>
       composer.handoffGroupId &&
       composer.agentSessionId &&
-      composer.appendDraftText &&
+      composer.appendSharedContext &&
       composer.isActive ? (
         <DesktopHandoffSharedPanel
           key={composer.agentSessionId}
           agentSessionId={composer.agentSessionId}
           workspaceId={input.workspaceId}
           service={input.sharingService}
-          onInsert={composer.appendDraftText}
+          onInsert={composer.appendSharedContext}
         />
       ) : null,
     [input.sharingService, input.workspaceId]

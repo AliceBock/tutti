@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	tuttigenerated "github.com/tutti-os/tutti/services/tuttid/api/generated"
 	"github.com/tutti-os/tutti/services/tuttid/apierrors"
+	"github.com/tutti-os/tutti/services/tuttid/biz/handoffsharing"
 	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
 	agentsessionreplay "github.com/tutti-os/tutti/services/tuttid/service/agentsessionreplay"
 )
@@ -260,22 +262,44 @@ func (api DaemonAPI) SendWorkspaceAgentSessionInput(ctx context.Context, request
 	}
 	metadata := agentSubmitMetadata(request.Body.SubmitDiagnostics)
 	guidance := request.Body.Guidance != nil && *request.Body.Guidance
+	content := agentPromptContentFromGenerated(request.Body.Content)
+	var resolveSupplement func(context.Context) (*agenthost.PromptContentBlock, error)
+	if shared := request.Body.HandoffSharedContext; shared != nil {
+		ref := handoffsharing.ContextReference{
+			SharedID: strings.TrimSpace(shared.SharedId), Revision: shared.Revision, Manual: shared.Manual != nil && *shared.Manual,
+		}
+		_, goal := agenthost.ParseTypedGoalControl(content, guidance)
+		if ref.SharedID == "" || ref.Revision < 1 || guidance || goal {
+			return tuttigenerated.SendWorkspaceAgentSessionInput400JSONResponse{
+				InvalidRequestErrorJSONResponse: invalidRequestError(apierrors.InvalidRequest("handoff_shared_context_requires_new_turn")),
+			}, nil
+		}
+		resolveSupplement = func(ctx context.Context) (*agenthost.PromptContentBlock, error) {
+			return api.AgentHandoffSharing.ResolveContext(ctx, string(request.WorkspaceID), string(request.AgentSessionID), ref)
+		}
+	}
 	targetTurnID := ""
 	if guidance {
 		targetTurnID = strings.TrimSpace(stringPtrValue(request.Body.TurnId))
 	}
 	logSendAgentSubmitTrace("api.send.received", string(request.WorkspaceID), string(request.AgentSessionID), clientSubmitID, metadata, "", targetTurnID, "", nil)
 	result, err := api.AgentSessionService.SendInput(ctx, string(request.WorkspaceID), string(request.AgentSessionID), agentservice.SendInput{
-		CapabilityRefs: capabilityRefs,
-		Content:        agentPromptContentFromGenerated(request.Body.Content),
-		DisplayPrompt:  stringPtrValue(request.Body.DisplayPrompt),
-		Guidance:       guidance,
-		TurnID:         targetTurnID,
-		ClientSubmitID: clientSubmitID,
-		Metadata:       metadata,
+		CapabilityRefs:    capabilityRefs,
+		Content:           content,
+		DisplayPrompt:     stringPtrValue(request.Body.DisplayPrompt),
+		Guidance:          guidance,
+		TurnID:            targetTurnID,
+		ClientSubmitID:    clientSubmitID,
+		Metadata:          metadata,
+		ResolveSupplement: resolveSupplement,
 	})
 	if err != nil {
 		logSendAgentSubmitTrace("api.send.failed", string(request.WorkspaceID), string(request.AgentSessionID), clientSubmitID, metadata, "", targetTurnID, "", err)
+		if errors.Is(err, handoffsharing.ErrConflict) || errors.Is(err, handoffsharing.ErrGroupNotFound) {
+			return tuttigenerated.SendWorkspaceAgentSessionInput400JSONResponse{
+				InvalidRequestErrorJSONResponse: invalidRequestError(apierrors.InvalidRequest("handoff_shared_context_changed")),
+			}, nil
+		}
 		return writeSendWorkspaceAgentSessionInputError(err), nil
 	}
 	generatedSession, err := generatedAgentSession(result.Session)

@@ -26,7 +26,13 @@ export interface AgentSideConversationTransport {
     sourceAgentSessionId: string;
     sideAgentSessionId: string;
     requestId: string;
-  }): Promise<{ status: string }>;
+    model?: string;
+  }): Promise<{ status: string; model?: string }>;
+  updateModel?(input: {
+    workspaceId: string;
+    sideAgentSessionId: string;
+    model: string;
+  }): Promise<{ model: string }>;
   send(input: {
     workspaceId: string;
     sideAgentSessionId: string;
@@ -63,6 +69,18 @@ export interface AgentSideConversationTransport {
 }
 
 export type AgentSideConversationStreamEvent = AgentSideUpdatedPayloadV1;
+
+function sideOperationReason(error: unknown): string | undefined {
+  return error instanceof Error &&
+    "reason" in error &&
+    typeof error.reason === "string"
+    ? error.reason
+    : undefined;
+}
+
+function expiredSide(reason: string | undefined): boolean {
+  return reason === "agent_side_conversation_expired";
+}
 
 function newId(): string {
   return (
@@ -132,10 +150,31 @@ function stateFromProjection(
 export function createAgentSideConversationRuntime(
   transport: AgentSideConversationTransport
 ): AgentSideConversationRuntime & { dispose(): void } {
+  const emptySnapshots = new Map<string, AgentSideConversationSnapshot>();
+  const emptySnapshot = (workspaceId: string) => {
+    let snapshot = emptySnapshots.get(workspaceId);
+    if (!snapshot) {
+      snapshot = { workspaceId, active: null };
+      emptySnapshots.set(workspaceId, snapshot);
+    }
+    return snapshot;
+  };
   const snapshots = new Map<string, AgentSideConversationSnapshot>();
+  const keyForSource = (workspaceId: string, sourceAgentSessionId: string) =>
+    JSON.stringify([workspaceId, sourceAgentSessionId]);
+  const findSide = (workspaceId: string, sideAgentSessionId: string) =>
+    Array.from(snapshots.values()).find(
+      (entry) =>
+        entry.workspaceId === workspaceId &&
+        entry.active?.sideAgentSessionId === sideAgentSessionId
+    )?.active;
   const projectors = new Map<
     string,
     AgentActivityEphemeralConversationProjector
+  >();
+  const completions = new Map<
+    string,
+    { turnId: string; onCompleted: () => void }
   >();
   const pendingCloses = new Map<
     string,
@@ -147,23 +186,21 @@ export function createAgentSideConversationRuntime(
   };
   const setActive = (
     workspaceId: string,
+    sourceAgentSessionId: string,
     active: AgentSideConversationState | null
   ) => {
-    snapshots.set(workspaceId, { workspaceId, active });
+    const key = keyForSource(workspaceId, sourceAgentSessionId);
+    if (active) snapshots.set(key, { workspaceId, active });
+    else snapshots.delete(key);
     notify(workspaceId);
   };
-  const closeWithTombstone = async (closeIdentity: {
-    workspaceId: string;
-    sideAgentSessionId: string;
-  }) => {
-    pendingCloses.set(closeIdentity.workspaceId, closeIdentity);
+  const closeWithTombstone = async (
+    key: string,
+    closeIdentity: { workspaceId: string; sideAgentSessionId: string }
+  ) => {
+    pendingCloses.set(key, closeIdentity);
     await transport.close(closeIdentity);
-    if (
-      pendingCloses.get(closeIdentity.workspaceId)?.sideAgentSessionId ===
-      closeIdentity.sideAgentSessionId
-    ) {
-      pendingCloses.delete(closeIdentity.workspaceId);
-    }
+    if (pendingCloses.get(key) === closeIdentity) pendingCloses.delete(key);
   };
   const expireAndClose = (
     workspaceId: string,
@@ -174,12 +211,18 @@ export function createAgentSideConversationRuntime(
       sideAgentSessionId: active.sideAgentSessionId
     };
     projectors.delete(active.sideAgentSessionId);
-    setActive(workspaceId, null);
-    void closeWithTombstone(closeIdentity).catch(() => {});
+    completions.delete(active.sideAgentSessionId);
+    setActive(workspaceId, active.sourceAgentSessionId, null);
+    const key = keyForSource(workspaceId, active.sourceAgentSessionId);
+    void closeWithTombstone(key, closeIdentity).catch(() => {});
   };
   const handleEvent = (event: AgentSideConversationStreamEvent) => {
-    const active = snapshots.get(event.workspaceId)?.active;
+    const active = snapshots.get(
+      keyForSource(event.workspaceId, event.sourceAgentSessionId)
+    )?.active;
     if (!active || active.sideAgentSessionId !== event.sideAgentSessionId) {
+      const mismatched = findSide(event.workspaceId, event.sideAgentSessionId);
+      if (mismatched) expireAndClose(event.workspaceId, mismatched);
       return;
     }
     const projector = projectors.get(active.sideAgentSessionId);
@@ -193,18 +236,35 @@ export function createAgentSideConversationRuntime(
       return;
     }
     if (!result.applied) return;
-    setActive(
-      event.workspaceId,
-      stateFromProjection(active, projector.getSnapshot())
-    );
+    const next = stateFromProjection(active, projector.getSnapshot());
+    const finishedTurn =
+      next.activeTurnId === null && active.activeTurnId
+        ? next.projection.sessionTurns.find(
+            (turn) => turn.turnId === active.activeTurnId
+          )
+        : undefined;
+    if (finishedTurn?.outcome === "failed") {
+      const code = finishedTurn.error?.code;
+      next.error =
+        code === "provider_model_not_found" || code === "model_not_available"
+          ? "side_model_rejected"
+          : "side_turn_failed";
+    } else if (finishedTurn && next.error === "side_send_unconfirmed") {
+      next.error = null;
+    }
+    const callback = completions.get(active.sideAgentSessionId);
+    if (finishedTurn?.outcome && callback?.turnId === finishedTurn.turnId) {
+      completions.delete(active.sideAgentSessionId);
+      if (finishedTurn.outcome === "completed") callback.onCompleted();
+    }
+    setActive(event.workspaceId, active.sourceAgentSessionId, next);
   };
   const handleConnectionState = (
     state: "connected" | "connecting" | "disconnected" | "disposed"
   ) => {
     if (state !== "disconnected" && state !== "disposed") return;
-    for (const [workspaceId, snapshot] of snapshots) {
-      if (!snapshot.active) continue;
-      expireAndClose(workspaceId, snapshot.active);
+    for (const { workspaceId, active } of snapshots.values()) {
+      if (active) expireAndClose(workspaceId, active);
     }
   };
   let eventUnsubscribe: (() => void) | null = null;
@@ -225,10 +285,7 @@ export function createAgentSideConversationRuntime(
     const hasListeners = [...listeners.values()].some(
       (workspaceListeners) => workspaceListeners.size > 0
     );
-    const hasActiveSide = [...snapshots.values()].some(
-      (snapshot) => snapshot.active !== null
-    );
-    if (hasListeners || hasActiveSide) return;
+    if (hasListeners || snapshots.size > 0) return;
     eventUnsubscribe?.();
     connectionUnsubscribe?.();
     eventUnsubscribe = null;
@@ -238,32 +295,33 @@ export function createAgentSideConversationRuntime(
   return {
     resolveCapabilities: ({ workspaceId, sourceAgentSessionId }) =>
       transport.resolveCapabilities(workspaceId, sourceAgentSessionId),
-    async open({ workspaceId, sourceAgentSessionId, provider, cwd }) {
+    async open({ workspaceId, sourceAgentSessionId, provider, cwd, model }) {
       ensureTransportSubscriptions();
       connectionState = transport.getConnectionState();
       if (connectionState !== "connected") {
         releaseTransportSubscriptionsIfUnused();
         throw new Error("event_stream_unavailable");
       }
-      const existingActive = snapshots.get(workspaceId)?.active;
+      const key = keyForSource(workspaceId, sourceAgentSessionId);
+      const existingActive = snapshots.get(key)?.active;
       if (existingActive) {
-        const failedClose = pendingCloses.get(workspaceId);
+        const failedClose = pendingCloses.get(key);
         if (
           existingActive.status === "error" &&
           existingActive.error === "side_close_failed" &&
           failedClose?.sideAgentSessionId === existingActive.sideAgentSessionId
         ) {
-          await closeWithTombstone(failedClose);
+          await closeWithTombstone(key, failedClose);
           projectors.delete(existingActive.sideAgentSessionId);
-          setActive(workspaceId, null);
+          setActive(workspaceId, sourceAgentSessionId, null);
         } else {
           throw new Error("A Side conversation is already active.");
         }
       }
-      const pendingClose = pendingCloses.get(workspaceId);
+      const pendingClose = pendingCloses.get(key);
       if (pendingClose) {
         await transport.close(pendingClose);
-        pendingCloses.delete(workspaceId);
+        pendingCloses.delete(key);
       }
       connectionState = transport.getConnectionState();
       if (connectionState !== "connected") {
@@ -290,37 +348,39 @@ export function createAgentSideConversationRuntime(
         error: null,
         sequence: 0
       };
-      setActive(workspaceId, state);
+      setActive(workspaceId, sourceAgentSessionId, state);
       try {
-        await transport.open({
+        const result = await transport.open({
           workspaceId,
           sourceAgentSessionId,
           sideAgentSessionId,
-          requestId: newId()
+          requestId: newId(),
+          ...(model ? { model } : {})
         });
-        const current = snapshots.get(workspaceId)?.active;
+        const current = snapshots.get(key)?.active;
         if (!current || current.sideAgentSessionId !== sideAgentSessionId) {
           projectors.delete(sideAgentSessionId);
-          await closeWithTombstone({ workspaceId, sideAgentSessionId });
+          await closeWithTombstone(key, { workspaceId, sideAgentSessionId });
           throw new Error("Side conversation identity changed while opening.");
         }
         const opened: AgentSideConversationState = {
           ...stateFromProjection(current, projector.getSnapshot()),
+          model: result.model ?? model ?? "",
           status: projector.getSnapshot().activitySnapshot.sessions[0]
             ?.activeTurnId
             ? "running"
             : "idle",
           error: null
         };
-        setActive(workspaceId, opened);
+        setActive(workspaceId, sourceAgentSessionId, opened);
         return opened;
       } catch (error) {
-        const current = snapshots.get(workspaceId)?.active;
+        const current = snapshots.get(key)?.active;
         if (
           current?.sideAgentSessionId === sideAgentSessionId &&
           current.status === "opening"
         ) {
-          setActive(workspaceId, {
+          setActive(workspaceId, sourceAgentSessionId, {
             ...current,
             status: "error",
             error: "side_open_failed"
@@ -329,9 +389,66 @@ export function createAgentSideConversationRuntime(
         throw error;
       }
     },
-    async send(input) {
+    ...(transport.updateModel
+      ? {
+          async updateModel(input: {
+            workspaceId: string;
+            sideAgentSessionId: string;
+            model: string;
+          }) {
+            const active = findSide(
+              input.workspaceId,
+              input.sideAgentSessionId
+            );
+            if (
+              !active ||
+              active.status !== "idle" ||
+              active.activeTurnId ||
+              active.modelUpdating
+            ) {
+              throw new Error("Side is not ready to change models.");
+            }
+            const publish = (state: AgentSideConversationState) =>
+              setActive(input.workspaceId, active.sourceAgentSessionId, state);
+            publish({ ...active, modelUpdating: true, error: null });
+            try {
+              const updated = await transport.updateModel!(input);
+              const latest = findSide(
+                input.workspaceId,
+                input.sideAgentSessionId
+              );
+              if (latest?.status === "idle")
+                publish({
+                  ...latest,
+                  model: updated.model,
+                  modelUpdating: false
+                });
+            } catch (error) {
+              const latest = findSide(
+                input.workspaceId,
+                input.sideAgentSessionId
+              );
+              const reason = sideOperationReason(error);
+              if (latest?.status === "idle")
+                publish({
+                  ...latest,
+                  modelUpdating: false,
+                  status: expiredSide(reason) ? "expired" : "idle",
+                  error:
+                    reason === "agent_side_model_requires_reopen"
+                      ? "side_model_requires_reopen"
+                      : expiredSide(reason)
+                        ? "side_expired"
+                        : "side_model_update_failed"
+                });
+              throw error;
+            }
+          }
+        }
+      : {}),
+    async send({ onCompleted, ...input }) {
       const turnId = newId();
-      const active = snapshots.get(input.workspaceId)?.active;
+      const active = findSide(input.workspaceId, input.sideAgentSessionId);
       const projector = active
         ? projectors.get(active.sideAgentSessionId)
         : null;
@@ -342,11 +459,15 @@ export function createAgentSideConversationRuntime(
       ) {
         throw new Error("Side conversation is not active.");
       }
-      if (active.status !== "idle" || active.activeTurnId) {
+      if (
+        active.status !== "idle" ||
+        active.activeTurnId ||
+        active.modelUpdating
+      ) {
         throw new Error("Side conversation is not ready for input.");
       }
       if (input.content.some((block) => block.type === "file")) {
-        setActive(input.workspaceId, {
+        setActive(input.workspaceId, active.sourceAgentSessionId, {
           ...active,
           error: "content_unsupported"
         });
@@ -358,12 +479,14 @@ export function createAgentSideConversationRuntime(
           .filter((block) => block.type === "text")
           .map((block) => block.text ?? "")
           .join("");
+      if (onCompleted)
+        completions.set(active.sideAgentSessionId, { turnId, onCompleted });
       projector.beginTurn({
         turnId,
         content: text,
         displayPrompt: input.displayPrompt
       });
-      setActive(input.workspaceId, {
+      setActive(input.workspaceId, active.sourceAgentSessionId, {
         ...stateFromProjection(active, projector.getSnapshot()),
         status: "running",
         error: null
@@ -375,23 +498,33 @@ export function createAgentSideConversationRuntime(
           clientSubmitId: newId()
         });
       } catch (error) {
-        projector.failTurn({
-          turnId,
-          message: error instanceof Error ? error.message : null
-        });
-        const current = snapshots.get(input.workspaceId)?.active;
-        if (current?.sideAgentSessionId === input.sideAgentSessionId) {
-          setActive(input.workspaceId, {
+        const current = findSide(input.workspaceId, input.sideAgentSessionId);
+        if (current?.status === "running" && current.activeTurnId === turnId) {
+          const reason = sideOperationReason(error);
+          const rejected = reason === "agent_side_send_rejected";
+          const expired = expiredSide(reason);
+          if (rejected || expired) {
+            completions.delete(active.sideAgentSessionId);
+            projector.failTurn({
+              turnId,
+              message: error instanceof Error ? error.message : null
+            });
+          }
+          setActive(input.workspaceId, active.sourceAgentSessionId, {
             ...stateFromProjection(current, projector.getSnapshot()),
-            status: "error",
-            error: "side_send_failed"
+            status: rejected ? "idle" : expired ? "expired" : "running",
+            error: rejected
+              ? "side_turn_failed"
+              : expired
+                ? "side_expired"
+                : "side_send_unconfirmed"
           });
         }
         throw error;
       }
     },
     async cancel(input) {
-      const active = snapshots.get(input.workspaceId)?.active;
+      const active = findSide(input.workspaceId, input.sideAgentSessionId);
       if (
         !active ||
         active.sideAgentSessionId !== input.sideAgentSessionId ||
@@ -402,7 +535,7 @@ export function createAgentSideConversationRuntime(
       await transport.cancel(input);
     },
     async respond(input) {
-      const active = snapshots.get(input.workspaceId)?.active;
+      const active = findSide(input.workspaceId, input.sideAgentSessionId);
       if (
         !active ||
         active.sideAgentSessionId !== input.sideAgentSessionId ||
@@ -413,14 +546,17 @@ export function createAgentSideConversationRuntime(
       }
       try {
         await transport.respond(input);
-        const current = snapshots.get(input.workspaceId)?.active;
-        if (current?.sideAgentSessionId === input.sideAgentSessionId) {
-          setActive(input.workspaceId, { ...current, error: null });
+        const current = findSide(input.workspaceId, input.sideAgentSessionId);
+        if (current && current.status !== "closing") {
+          setActive(input.workspaceId, active.sourceAgentSessionId, {
+            ...current,
+            error: null
+          });
         }
       } catch (error) {
-        const current = snapshots.get(input.workspaceId)?.active;
-        if (current?.sideAgentSessionId === input.sideAgentSessionId) {
-          setActive(input.workspaceId, {
+        const current = findSide(input.workspaceId, input.sideAgentSessionId);
+        if (current && current.status !== "closing") {
+          setActive(input.workspaceId, active.sourceAgentSessionId, {
             ...current,
             error: "side_interaction_failed"
           });
@@ -429,26 +565,33 @@ export function createAgentSideConversationRuntime(
       }
     },
     async close(input) {
-      const active = snapshots.get(input.workspaceId)?.active;
-      if (active?.sideAgentSessionId === input.sideAgentSessionId) {
-        setActive(input.workspaceId, {
-          ...active,
-          status: "closing",
-          error: null
-        });
-      }
+      const active = findSide(input.workspaceId, input.sideAgentSessionId);
+      if (!active) return transport.close(input);
+      const sourceId = active.sourceAgentSessionId;
+      const key = keyForSource(input.workspaceId, sourceId);
+      setActive(input.workspaceId, sourceId, {
+        ...active,
+        status: "closing",
+        error: null
+      });
       try {
-        await closeWithTombstone(input);
-        const current = snapshots.get(input.workspaceId)?.active;
-        if (current?.sideAgentSessionId === input.sideAgentSessionId) {
+        try {
+          await closeWithTombstone(key, input);
+        } catch (error) {
+          if (!expiredSide(sideOperationReason(error))) throw error;
+          pendingCloses.delete(key);
+        }
+        const current = findSide(input.workspaceId, input.sideAgentSessionId);
+        if (current) {
+          completions.delete(input.sideAgentSessionId);
           projectors.delete(input.sideAgentSessionId);
-          setActive(input.workspaceId, null);
+          setActive(input.workspaceId, sourceId, null);
         }
         releaseTransportSubscriptionsIfUnused();
       } catch (error) {
-        const current = snapshots.get(input.workspaceId)?.active;
-        if (current?.sideAgentSessionId === input.sideAgentSessionId) {
-          setActive(input.workspaceId, {
+        const current = findSide(input.workspaceId, input.sideAgentSessionId);
+        if (current) {
+          setActive(input.workspaceId, sourceId, {
             ...current,
             status: "error",
             error: "side_close_failed"
@@ -457,12 +600,11 @@ export function createAgentSideConversationRuntime(
         throw error;
       }
     },
-    getSnapshot(workspaceId) {
-      const snapshot = snapshots.get(workspaceId);
-      if (snapshot) return snapshot;
-      const empty = { workspaceId, active: null };
-      snapshots.set(workspaceId, empty);
-      return empty;
+    getSnapshot(workspaceId, sourceAgentSessionId) {
+      return (
+        snapshots.get(keyForSource(workspaceId, sourceAgentSessionId)) ??
+        emptySnapshot(workspaceId)
+      );
     },
     subscribe(workspaceId, listener) {
       ensureTransportSubscriptions();
@@ -500,6 +642,7 @@ export function createAgentSideConversationRuntime(
       listeners.clear();
       snapshots.clear();
       projectors.clear();
+      completions.clear();
       pendingCloses.clear();
     }
   };

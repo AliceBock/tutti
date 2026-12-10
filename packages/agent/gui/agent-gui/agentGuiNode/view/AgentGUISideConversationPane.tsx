@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { MessageCirclePlus } from "lucide-react";
-import { PanelIcon } from "@tutti-os/ui-system";
+import { Button, PanelIcon } from "@tutti-os/ui-system";
 import { ScrollArea } from "@tutti-os/ui-system/components";
 import type { AgentSideConversationViewState } from "../../../agentSideConversationViewProjection";
 import type { AgentMessageMarkdownWorkspaceAppIcon } from "../../../shared/AgentMessageMarkdown";
@@ -38,6 +38,7 @@ export interface AgentGUISideConversationPaneProps {
   workspaceAppIcons: readonly AgentMessageMarkdownWorkspaceAppIcon[];
   onClose(): void | Promise<void>;
   onFocusChange(focused: boolean): void;
+  onRecover?(): Promise<void>;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
 }
 
@@ -55,9 +56,31 @@ export function AgentGUISideConversationSurface({
   loadingLabel,
   workspaceAppIcons,
   onFocusChange,
+  onRecover,
   onLinkAction
 }: AgentGUISideConversationSurfaceProps): React.JSX.Element {
   const { t } = useTranslation();
+  const recoveryAvailable =
+    active.error === "side_model_requires_reopen" ||
+    active.error === "side_expired" ||
+    active.error === "side_send_unconfirmed" ||
+    active.error === "side_open_failed";
+  const errorLabel =
+    active.error === "content_unsupported"
+      ? t("agentHost.agentGui.sideContentUnsupported")
+      : active.error === "side_model_requires_reopen"
+        ? t("agentHost.agentGui.sideModelRequiresReopen")
+        : active.error === "side_model_rejected"
+          ? t("agentHost.agentGui.sideModelRejected")
+          : active.error === "side_model_update_failed"
+            ? t("agentHost.agentGui.sideModelUpdateFailed")
+            : active.error === "side_turn_failed"
+              ? t("agentHost.agentGui.sideTurnFailed")
+              : active.error === "side_send_unconfirmed"
+                ? t("agentHost.agentGui.sideSendUnconfirmed")
+                : active.error === "side_expired"
+                  ? t("agentHost.agentGui.sideExpired")
+                  : t("agentHost.agentGui.sideOperationFailed");
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const timelineContentRef = useRef<HTMLDivElement | null>(null);
   const virtualScrollControllerRef =
@@ -137,11 +160,20 @@ export function AgentGUISideConversationSurface({
           virtualScrollControllerRef={virtualScrollControllerRef}
         />
         {active.error ? (
-          <p className={styles.sideError}>
-            {active.error === "content_unsupported"
-              ? t("agentHost.agentGui.sideContentUnsupported")
-              : t("agentHost.agentGui.sideOperationFailed")}
-          </p>
+          <div className={styles.sideError} role="status">
+            <p>{errorLabel}</p>
+            {recoveryAvailable && onRecover ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void onRecover().catch(() => {})}
+              >
+                {active.error === "side_model_requires_reopen"
+                  ? t("agentHost.agentGui.sideReopenWithModel")
+                  : t("agentHost.agentGui.sideReopen")}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </ScrollArea>
       <div className={styles.sideComposer}>
@@ -161,6 +193,7 @@ export function AgentGUISideConversationPane({
   workspaceAppIcons,
   onClose,
   onFocusChange,
+  onRecover,
   onLinkAction
 }: AgentGUISideConversationPaneProps): React.JSX.Element {
   const { t } = useTranslation();
@@ -239,6 +272,7 @@ export function AgentGUISideConversationPane({
         loadingLabel={loadingLabel}
         workspaceAppIcons={workspaceAppIcons}
         onFocusChange={onFocusChange}
+        onRecover={onRecover}
         onLinkAction={onLinkAction}
       />
     </div>

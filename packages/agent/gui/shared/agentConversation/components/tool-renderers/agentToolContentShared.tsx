@@ -6,6 +6,7 @@ import { stripImagePayloadData } from "../../../imageGenerationTool";
 import type { AgentToolCallVM } from "../../contracts/agentToolCallVM";
 import {
   getCommandRenderData,
+  getFileChangePatchSource,
   getFileChangeRenderData,
   getImageGenerationRenderData,
   getToolCallFailureText,
@@ -270,7 +271,9 @@ function hasWriteContent(call: AgentToolCallVM): boolean {
   const files = getFileChangeRenderData(call);
   return Boolean(
     getToolCallFailureText(call) ||
-    files.some((file) => file.content !== null || file.unifiedDiff !== null) ||
+    files.some(
+      (file) => file.content !== null || getFileChangePatchSource(file) !== null
+    ) ||
     (files.length === 0 &&
       (call.summary.trim() ||
         stringValue(call.input?.path) ||
@@ -284,10 +287,7 @@ function hasEditContent(call: AgentToolCallVM): boolean {
   return Boolean(
     getToolCallFailureText(call) ||
     files.some(
-      (file) =>
-        file.unifiedDiff !== null ||
-        (file.oldString !== null && file.newString !== null) ||
-        file.content !== null
+      (file) => getFileChangePatchSource(file) !== null || file.content !== null
     ) ||
     (files.length === 0 &&
       (stringValue(call.input?.path) ||

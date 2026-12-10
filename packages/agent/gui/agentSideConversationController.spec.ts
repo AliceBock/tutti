@@ -12,7 +12,7 @@ function projectedMessages(
 ) {
   return (
     projectAgentSideConversationVM(
-      runtime.getSnapshot(workspaceId).active!.projection
+      runtime.getSnapshot(workspaceId, "source-1").active!.projection
     )?.rows.flatMap((row) =>
       row.kind === "message"
         ? row.messages.map((message) => ({
@@ -84,8 +84,8 @@ describe("AgentSideConversationController", () => {
     const harness = transportHarness();
     const runtime = createAgentSideConversationRuntime(harness.transport);
 
-    expect(runtime.getSnapshot("workspace-1")).toBe(
-      runtime.getSnapshot("workspace-1")
+    expect(runtime.getSnapshot("workspace-1", "source-1")).toBe(
+      runtime.getSnapshot("workspace-1", "source-1")
     );
   });
 
@@ -103,13 +103,164 @@ describe("AgentSideConversationController", () => {
       content: [{ type: "text", text: "question" }]
     });
 
-    const snapshot = runtime.getSnapshot("workspace-1");
+    const snapshot = runtime.getSnapshot("workspace-1", "source-1");
     expect(snapshot.active?.sourceAgentSessionId).toBe("source-1");
     expect(snapshot.active?.activeTurnId).toBeTruthy();
     expect(projectedMessages(runtime)).toMatchObject([
       { role: "user", text: "question" }
     ]);
     expect(harness.transport.send).toHaveBeenCalledOnce();
+  });
+
+  it("retains separate Side sessions and routes events to their original source", async () => {
+    const harness = transportHarness();
+    const runtime = createAgentSideConversationRuntime(harness.transport);
+    const first = await runtime.open({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1"
+    });
+    const second = await runtime.open({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-2"
+    });
+    harness.publish({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1",
+      sideAgentSessionId: first.sideAgentSessionId,
+      sequence: 1,
+      eventType: "message_delta",
+      data: {
+        messageId: "assistant-1",
+        role: "assistant",
+        turnId: "turn-1",
+        content: { operation: "set", value: "background reply" }
+      }
+    });
+
+    expect(
+      runtime.getSnapshot("workspace-1", "source-1").active?.sequence
+    ).toBe(1);
+    expect(runtime.getSnapshot("workspace-1", "source-2").active).toMatchObject(
+      {
+        sideAgentSessionId: second.sideAgentSessionId,
+        sequence: 0
+      }
+    );
+    await runtime.close({
+      workspaceId: "workspace-1",
+      sideAgentSessionId: first.sideAgentSessionId
+    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
+    expect(
+      runtime.getSnapshot("workspace-1", "source-2").active?.sideAgentSessionId
+    ).toBe(second.sideAgentSessionId);
+  });
+
+  it("updates the confirmed model on an idle Side without opening it again", async () => {
+    const harness = transportHarness();
+    vi.mocked(harness.transport.open).mockResolvedValue({
+      status: "idle",
+      model: "inherited"
+    });
+    const updateModel = vi.fn(async () => ({ model: "chosen" }));
+    const runtime = createAgentSideConversationRuntime({
+      ...harness.transport,
+      updateModel
+    });
+    const opened = await runtime.open({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1"
+    });
+    expect(opened.model).toBe("inherited");
+    await runtime.updateModel!({
+      workspaceId: "workspace-1",
+      sideAgentSessionId: opened.sideAgentSessionId,
+      model: "chosen"
+    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        sideAgentSessionId: opened.sideAgentSessionId,
+        model: "chosen",
+        status: "idle"
+      }
+    );
+    expect(harness.transport.open).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Side editable after a definitive send rejection", async () => {
+    const harness = transportHarness();
+    const runtime = createAgentSideConversationRuntime(harness.transport);
+    const opened = await runtime.open({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1"
+    });
+    vi.mocked(harness.transport.send).mockRejectedValueOnce(
+      Object.assign(new Error("model unavailable"), {
+        reason: "agent_side_send_rejected"
+      })
+    );
+    const input = {
+      workspaceId: "workspace-1",
+      sideAgentSessionId: opened.sideAgentSessionId,
+      content: [{ type: "text" as const, text: "recoverable question" }]
+    };
+    await expect(runtime.send(input)).rejects.toThrow("model unavailable");
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        activeTurnId: null,
+        status: "idle",
+        error: "side_turn_failed"
+      }
+    );
+    await runtime.send(input);
+    expect(runtime.getSnapshot("workspace-1", "source-1").active?.status).toBe(
+      "running"
+    );
+  });
+
+  it("reports a provider model error when the submitted turn settles", async () => {
+    const harness = transportHarness();
+    const runtime = createAgentSideConversationRuntime(harness.transport);
+    const { sideAgentSessionId } = await runtime.open({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1"
+    });
+    const onCompleted = vi.fn();
+    await runtime.send({
+      workspaceId: "workspace-1",
+      sideAgentSessionId,
+      content: [{ type: "text", text: "retryable draft" }],
+      onCompleted
+    });
+    const turnId = runtime.getSnapshot("workspace-1", "source-1").active!
+      .activeTurnId!;
+    harness.publish({
+      workspaceId: "workspace-1",
+      sourceAgentSessionId: "source-1",
+      sideAgentSessionId,
+      sequence: 1,
+      eventType: "state_patch",
+      data: {
+        turnLifecycle: { activeTurnId: null },
+        turn: {
+          turnId,
+          phase: "settled",
+          outcome: "failed",
+          error: {
+            code: "provider_model_not_found",
+            message: "Model unavailable"
+          }
+        }
+      }
+    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        activeTurnId: null,
+        status: "idle",
+        error: "side_model_rejected"
+      }
+    );
+    expect(onCompleted).not.toHaveBeenCalled();
   });
 
   it("orders Side events independently and drops duplicates", async () => {
@@ -144,7 +295,9 @@ describe("AgentSideConversationController", () => {
     expect(projectedMessages(runtime)).toMatchObject([
       { id: "assistant-1", text: "Hello" }
     ]);
-    expect(runtime.getSnapshot("workspace-1").active?.sequence).toBe(2);
+    expect(
+      runtime.getSnapshot("workspace-1", "source-1").active?.sequence
+    ).toBe(2);
     harness.publish({
       ...event(3, "corrected"),
       eventType: "message_delta",
@@ -224,7 +377,7 @@ describe("AgentSideConversationController", () => {
     await expect(opening).rejects.toThrow(
       "Side conversation identity changed while opening."
     );
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
     expect(harness.transport.close).toHaveBeenCalledTimes(2);
   });
 
@@ -241,7 +394,8 @@ describe("AgentSideConversationController", () => {
       sideAgentSessionId: opened.sideAgentSessionId,
       content: [{ type: "text", text: "question" }]
     });
-    const turnId = runtime.getSnapshot("workspace-1").active?.activeTurnId;
+    const turnId = runtime.getSnapshot("workspace-1", "source-1").active
+      ?.activeTurnId;
     expect(turnId).toBeTruthy();
     if (!turnId) throw new Error("missing optimistic Side turn id");
 
@@ -302,7 +456,7 @@ describe("AgentSideConversationController", () => {
       }
     });
 
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
     expect(harness.transport.close).toHaveBeenCalledWith({
       workspaceId: "workspace-1",
       sideAgentSessionId: opened.sideAgentSessionId
@@ -326,7 +480,7 @@ describe("AgentSideConversationController", () => {
 
     harness.publishConnection("disconnected");
 
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
     harness.publish({
       workspaceId: "workspace-1",
       sideAgentSessionId: opened.sideAgentSessionId,
@@ -339,7 +493,7 @@ describe("AgentSideConversationController", () => {
         turnLifecycle: { activeTurnId: "late-turn" }
       }
     });
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
     expect(harness.transport.close).toHaveBeenCalledOnce();
     harness.publishConnection("connected");
     await Promise.resolve();
@@ -411,16 +565,18 @@ describe("AgentSideConversationController", () => {
       }
     });
 
-    expect(runtime.getSnapshot("workspace-1").active).toMatchObject({
-      status: "running",
-      activeTurnId: "turn-1",
-      pendingInteraction: {
-        requestId: "request-1",
-        turnId: "turn-1",
-        kind: "approval",
-        actions: [{ id: "allow", label: "Allow", semantic: "approve" }]
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        status: "running",
+        activeTurnId: "turn-1",
+        pendingInteraction: {
+          requestId: "request-1",
+          turnId: "turn-1",
+          kind: "approval",
+          actions: [{ id: "allow", label: "Allow", semantic: "approve" }]
+        }
       }
-    });
+    );
 
     harness.publish({
       workspaceId: "workspace-1",
@@ -433,7 +589,7 @@ describe("AgentSideConversationController", () => {
         turnLifecycle: { activeTurnId: null }
       }
     });
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
   });
 
   it("keeps a failed interactive request pending and projects an error", async () => {
@@ -476,10 +632,12 @@ describe("AgentSideConversationController", () => {
         optionId: "allow"
       })
     ).rejects.toThrow("network unavailable");
-    expect(runtime.getSnapshot("workspace-1").active).toMatchObject({
-      error: "side_interaction_failed",
-      pendingInteraction: { requestId: "request-1" }
-    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        error: "side_interaction_failed",
+        pendingInteraction: { requestId: "request-1" }
+      }
+    );
   });
 
   it("rejects attachments before optimistic send", async () => {
@@ -521,15 +679,17 @@ describe("AgentSideConversationController", () => {
       sideAgentSessionId: opened.sideAgentSessionId
     });
 
-    expect(runtime.getSnapshot("workspace-1").active).toMatchObject({
-      sideAgentSessionId: opened.sideAgentSessionId,
-      status: "closing",
-      error: null
-    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        sideAgentSessionId: opened.sideAgentSessionId,
+        status: "closing",
+        error: null
+      }
+    );
     expect(harness.transport.close).toHaveBeenCalledOnce();
     resolveClose();
     await closePromise;
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
   });
 
   it("retains failed close ownership and retries before the next open", async () => {
@@ -549,11 +709,13 @@ describe("AgentSideConversationController", () => {
         sideAgentSessionId: opened.sideAgentSessionId
       })
     ).rejects.toThrow("daemon unavailable");
-    expect(runtime.getSnapshot("workspace-1").active).toMatchObject({
-      sideAgentSessionId: opened.sideAgentSessionId,
-      status: "error",
-      error: "side_close_failed"
-    });
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toMatchObject(
+      {
+        sideAgentSessionId: opened.sideAgentSessionId,
+        status: "error",
+        error: "side_close_failed"
+      }
+    );
 
     await runtime.open({
       workspaceId: "workspace-1",
@@ -600,6 +762,6 @@ describe("AgentSideConversationController", () => {
 
     await expect(reopen).rejects.toThrow("event_stream_unavailable");
     expect(harness.transport.open).toHaveBeenCalledOnce();
-    expect(runtime.getSnapshot("workspace-1").active).toBeNull();
+    expect(runtime.getSnapshot("workspace-1", "source-1").active).toBeNull();
   });
 });

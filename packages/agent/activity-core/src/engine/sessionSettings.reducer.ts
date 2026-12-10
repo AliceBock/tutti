@@ -1,3 +1,5 @@
+import type { PromptQueueState } from "./promptQueue.types.ts";
+import { deriveCanonicalSubmitAvailability } from "./sessionLifecycle.availability.ts";
 import type { ScopedSessionResultValidation } from "./commandResult.validation.ts";
 import type {
   SessionLifecycleState,
@@ -72,7 +74,8 @@ export function requestSettingsUpdate(
   if (
     update.status === "inFlight" ||
     update.status === "waitingForPromptSend" ||
-    update.status === "waitingForRuntime"
+    update.status === "waitingForRuntime" ||
+    update.status === "waitingForTurn"
   ) {
     return result(
       replaceSettingsUpdate(
@@ -242,6 +245,80 @@ export function resumeSettingsUpdateWhenRuntimeAvailable(
       status: "inFlight"
     })
   };
+}
+
+/**
+ * A user model or reasoning selection applies to the next Turn. Check the
+ * prompt owner's admission state as well as the canonical active Turn: a
+ * dispatched send can already own the provider before its Turn is observed.
+ */
+export function scheduleTurnSettings(
+  lifecycle: EngineReducerResult<SessionLifecycleState>,
+  queue: PromptQueueState
+): EngineReducerResult<SessionLifecycleState> {
+  let state = lifecycle.state;
+  const commands = lifecycle.commands.filter((command) => {
+    if (command.type !== "session/updateSettings") return true;
+    const id = command.agentSessionId;
+    const operation = state.operationBySessionId[id];
+    if (!operation) return true;
+    const update = operation.settingsUpdate;
+    if (
+      update.commandId !== command.commandId ||
+      update.requestKind !== "user" ||
+      !("model" in command.settings || "reasoningEffort" in command.settings) ||
+      turnSettingsAvailable(state, queue, id)
+    ) {
+      return true;
+    }
+    state = replaceSettingsUpdate(state, id, operation, {
+      ...update,
+      status: "waitingForTurn"
+    });
+    return false;
+  });
+
+  for (const [id, operation] of Object.entries(state.operationBySessionId)) {
+    const update = operation.settingsUpdate;
+    if (
+      update.status !== "waitingForTurn" ||
+      !update.commandId ||
+      !update.settings ||
+      !turnSettingsAvailable(state, queue, id)
+    ) {
+      continue;
+    }
+    commands.push(
+      settingsCommand(
+        id,
+        state.sessionsById[id]?.workspaceId ?? "",
+        update.commandId,
+        update.settings,
+        update.timeoutMs ?? undefined
+      )
+    );
+    state = replaceSettingsUpdate(state, id, operation, {
+      ...update,
+      status: "inFlight"
+    });
+  }
+  return state === lifecycle.state
+    ? lifecycle
+    : { ...lifecycle, commands, state };
+}
+
+function turnSettingsAvailable(
+  state: SessionLifecycleState,
+  queue: PromptQueueState,
+  id: string
+): boolean {
+  const record = queue.recordsBySessionId[id];
+  return (
+    !record?.inFlight &&
+    !record?.uncertainDelivery &&
+    !record?.deliveryBarrierTurnId &&
+    deriveCanonicalSubmitAvailability(state, id).state === "available"
+  );
 }
 
 function advanceSettingsQueue(

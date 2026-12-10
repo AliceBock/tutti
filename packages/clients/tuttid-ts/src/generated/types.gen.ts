@@ -2072,6 +2072,19 @@ export type HandoffSharedCommitRecord = {
 export type HandoffSharedSnapshot = {
   sharedId?: string;
   commit?: HandoffSharedCommitRecord;
+  /**
+   * The target has already received the current revision in its effective history.
+   */
+  delivered?: boolean;
+};
+
+export type HandoffSharedContextReference = {
+  sharedId: string;
+  revision: number;
+  /**
+   * An explicit insertion may resend a revision already received by this session.
+   */
+  manual?: boolean;
 };
 
 export type RecordHandoffCommitRequest = {
@@ -3842,9 +3855,14 @@ export type WorkspaceAgentSideCapabilitiesResponse = {
   capabilities: WorkspaceAgentSideCapabilities;
 };
 
+export type WorkspaceAgentSideModel = {
+  model: string;
+};
+
 export type OpenWorkspaceAgentSideConversationRequest = {
   sideAgentSessionId: string;
   requestId: string;
+  model?: string;
 };
 
 export type WorkspaceAgentSideConversation = {
@@ -3853,6 +3871,7 @@ export type WorkspaceAgentSideConversation = {
   sideAgentSessionId: string;
   provider: string;
   status: string;
+  model?: string;
   capabilities: WorkspaceAgentSideCapabilities;
 };
 
@@ -3893,6 +3912,7 @@ export type WorkspaceAgentSideInteractiveResponse = {
 
 export type SendWorkspaceAgentSessionInputRequest = {
   content: Array<AgentPromptContentBlock>;
+  handoffSharedContext?: HandoffSharedContextReference;
   clientSubmitId: string;
   submitDiagnostics?: AgentSubmitDiagnostics;
   /**
@@ -8182,7 +8202,12 @@ export type GetHandoffSharedData = {
     workspaceID: string;
     agentSessionID: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * Check the current revision for a specific member before opening a Handoff draft.
+     */
+    targetSessionId?: string;
+  };
   url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared";
 };
 
@@ -14073,6 +14098,56 @@ export type CloseWorkspaceAgentSideConversationResponses = {
 
 export type CloseWorkspaceAgentSideConversationResponse =
   CloseWorkspaceAgentSideConversationResponses[keyof CloseWorkspaceAgentSideConversationResponses];
+
+export type UpdateWorkspaceAgentSideConversationModelData = {
+  body: WorkspaceAgentSideModel;
+  path: {
+    workspaceID: string;
+    sideAgentSessionID: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}";
+};
+
+export type UpdateWorkspaceAgentSideConversationModelErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bearer token is missing or invalid
+   */
+  401: ApiErrorResponse;
+  /**
+   * Workspace id was not found
+   */
+  404: ApiErrorResponse;
+  /**
+   * Side identity conflicts, is opening, or the source is ineligible
+   */
+  409: ApiErrorResponse;
+  /**
+   * Workspace operation failed in an upstream adapter or command
+   */
+  502: ApiErrorResponse;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type UpdateWorkspaceAgentSideConversationModelError =
+  UpdateWorkspaceAgentSideConversationModelErrors[keyof UpdateWorkspaceAgentSideConversationModelErrors];
+
+export type UpdateWorkspaceAgentSideConversationModelResponses = {
+  /**
+   * Effective Side model
+   */
+  200: WorkspaceAgentSideModel;
+};
+
+export type UpdateWorkspaceAgentSideConversationModelResponse =
+  UpdateWorkspaceAgentSideConversationModelResponses[keyof UpdateWorkspaceAgentSideConversationModelResponses];
 
 export type SendWorkspaceAgentSideConversationInputData = {
   body: SendWorkspaceAgentSideConversationInputRequest;

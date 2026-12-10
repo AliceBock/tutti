@@ -67,6 +67,7 @@ export type SessionSettingsUpdateStatus =
   | "inFlight"
   | "waitingForPromptSend"
   | "waitingForRuntime"
+  | "waitingForTurn"
   | "failed"
   | "unknown";
 

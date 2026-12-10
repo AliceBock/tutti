@@ -50,6 +50,10 @@ function createHarness() {
     sessions: [session()],
     type: "session/snapshotReceived"
   });
+  const resolve = (commandId: string, value: unknown) => {
+    settlers.get(commandId)?.(value);
+    settlers.delete(commandId);
+  };
   return {
     advance(ms: number) {
       nowUnixMs += ms;
@@ -67,12 +71,12 @@ function createHarness() {
     },
     commands,
     engine,
+    resolve,
     succeed(commandId: string, settings: AgentActivitySessionSettings) {
-      settlers.get(commandId)?.({
+      resolve(commandId, {
         agentSessionId: "session-1",
         session: session(settings)
       });
-      settlers.delete(commandId);
     }
   };
 }
@@ -104,6 +108,93 @@ test("semantic settings update owns command identity, scope, and timeout", async
     selectEngineSessionSettingsUpdate(harness.engine.getSnapshot(), "session-1")
       ?.status,
     "idle"
+  );
+});
+
+test("reasoning update waits for the submitted turn before starting its timeout", async () => {
+  const harness = createHarness();
+  const { engine, commands } = harness;
+  engine.submitPrompt({
+    agentSessionId: "session-1",
+    clientSubmitId: "submit-1",
+    content: [{ text: "Give a detailed answer", type: "text" }]
+  });
+  assert.equal(commands[0]?.type, "queue/sendPrompt");
+
+  // No runtime Turn has been observed yet, but the send owns admission.
+  engine.updateSessionSettings({
+    agentSessionId: "session-1",
+    settings: { reasoningEffort: "medium" }
+  });
+  assert.equal(commands.length, 1, "settings must not race prompt admission");
+
+  const queued = engine.submitPrompt({
+    agentSessionId: "session-1",
+    clientSubmitId: "submit-next",
+    content: [{ text: "Follow up in the new reasoning mode", type: "text" }]
+  });
+  assert.equal(queued.queued, true);
+
+  const running = {
+    agentSessionId: "session-1",
+    turnId: "turn-1",
+    phase: "running" as const,
+    origin: "user_prompt" as const,
+    startedAtUnixMs: 100,
+    updatedAtUnixMs: 101
+  };
+  const acceptedSession = {
+    ...session({ reasoningEffort: "high" }),
+    activeTurnId: running.turnId,
+    updatedAtUnixMs: 101
+  };
+  harness.resolve(commands[0]!.commandId, {
+    agentSessionId: "session-1",
+    accepted: true,
+    turnId: running.turnId,
+    session: acceptedSession,
+    turn: running
+  });
+  await flushMicrotasks();
+  engine.dispatch({ type: "turn/upserted", turn: running });
+  harness.advance(31_000);
+  assert.equal(
+    commands.filter((command) => command.type === "session/updateSettings")
+      .length,
+    0
+  );
+
+  engine.dispatch({
+    type: "turn/upserted",
+    turn: {
+      ...running,
+      phase: "settled",
+      outcome: "completed",
+      updatedAtUnixMs: 31101
+    }
+  });
+  const settings = commands.find(
+    (command) => command.type === "session/updateSettings"
+  );
+  assert.ok(
+    settings,
+    "settling the current turn resumes the deferred settings"
+  );
+  assert.deepEqual(settings.settings, { reasoningEffort: "medium" });
+  assert.equal(
+    commands.filter((command) => command.type === "queue/sendPrompt").length,
+    1
+  );
+  harness.succeed(settings.commandId, { reasoningEffort: "medium" });
+  await flushMicrotasks();
+  assert.equal(
+    selectEngineSessionSettingsUpdate(engine.getSnapshot(), "session-1")
+      ?.status,
+    "idle"
+  );
+  assert.equal(
+    commands.filter((command) => command.type === "queue/sendPrompt").length,
+    2
   );
 });
 

@@ -8113,10 +8113,21 @@ type HandoffSharedCommitRecord struct {
 	UpdatedAtUnixMs int64         `json:"updatedAtUnixMs"`
 }
 
+// HandoffSharedContextReference defines model for HandoffSharedContextReference.
+type HandoffSharedContextReference struct {
+	// Manual An explicit insertion may resend a revision already received by this session.
+	Manual   *bool  `json:"manual,omitempty"`
+	Revision int    `json:"revision"`
+	SharedId string `json:"sharedId"`
+}
+
 // HandoffSharedSnapshot defines model for HandoffSharedSnapshot.
 type HandoffSharedSnapshot struct {
-	Commit   *HandoffSharedCommitRecord `json:"commit,omitempty"`
-	SharedId *string                    `json:"sharedId,omitempty"`
+	Commit *HandoffSharedCommitRecord `json:"commit,omitempty"`
+
+	// Delivered The target has already received the current revision in its effective history.
+	Delivered *bool   `json:"delivered,omitempty"`
+	SharedId  *string `json:"sharedId,omitempty"`
 }
 
 // HealthStatusResponse defines model for HealthStatusResponse.
@@ -8796,8 +8807,9 @@ type MoveWorkspaceFileEntryRequest struct {
 
 // OpenWorkspaceAgentSideConversationRequest defines model for OpenWorkspaceAgentSideConversationRequest.
 type OpenWorkspaceAgentSideConversationRequest struct {
-	RequestId          string `json:"requestId"`
-	SideAgentSessionId string `json:"sideAgentSessionId"`
+	Model              *string `json:"model,omitempty"`
+	RequestId          string  `json:"requestId"`
+	SideAgentSessionId string  `json:"sideAgentSessionId"`
 }
 
 // OrchestratorRoleAssignment defines model for OrchestratorRoleAssignment.
@@ -9074,8 +9086,9 @@ type SendWorkspaceAgentSessionInputRequest struct {
 	DisplayPrompt *string `json:"displayPrompt,omitempty"`
 
 	// Guidance When true, send this input as guidance to the exact active turn identified by turnId instead of starting a new turn.
-	Guidance          *bool                   `json:"guidance,omitempty"`
-	SubmitDiagnostics *AgentSubmitDiagnostics `json:"submitDiagnostics,omitempty"`
+	Guidance             *bool                          `json:"guidance,omitempty"`
+	HandoffSharedContext *HandoffSharedContextReference `json:"handoffSharedContext,omitempty"`
+	SubmitDiagnostics    *AgentSubmitDiagnostics        `json:"submitDiagnostics,omitempty"`
 
 	// TurnId Exact canonical active Turn targeted by guidance. Required when guidance is true; ignored for normal new-turn submits.
 	TurnId *string `json:"turnId,omitempty"`
@@ -10362,6 +10375,7 @@ type WorkspaceAgentSideCapabilitiesResponse struct {
 // WorkspaceAgentSideConversation defines model for WorkspaceAgentSideConversation.
 type WorkspaceAgentSideConversation struct {
 	Capabilities         WorkspaceAgentSideCapabilities `json:"capabilities"`
+	Model                *string                        `json:"model,omitempty"`
 	Provider             string                         `json:"provider"`
 	SideAgentSessionId   string                         `json:"sideAgentSessionId"`
 	SourceAgentSessionId string                         `json:"sourceAgentSessionId"`
@@ -10377,6 +10391,11 @@ type WorkspaceAgentSideConversationResponse struct {
 // WorkspaceAgentSideInteractiveResponse defines model for WorkspaceAgentSideInteractiveResponse.
 type WorkspaceAgentSideInteractiveResponse struct {
 	Disposition string `json:"disposition"`
+}
+
+// WorkspaceAgentSideModel defines model for WorkspaceAgentSideModel.
+type WorkspaceAgentSideModel struct {
+	Model string `json:"model"`
 }
 
 // WorkspaceAgentSideTurnCancelResponse defines model for WorkspaceAgentSideTurnCancelResponse.
@@ -11563,6 +11582,12 @@ type ReserveAgentSessionHandoffJSONBody struct {
 	DestinationSessionId *string `json:"destinationSessionId,omitempty"`
 }
 
+// GetHandoffSharedParams defines parameters for GetHandoffShared.
+type GetHandoffSharedParams struct {
+	// TargetSessionId Check the current revision for a specific member before opening a Handoff draft.
+	TargetSessionId *string `form:"targetSessionId,omitempty" json:"targetSessionId,omitempty"`
+}
+
 // SendWorkspaceAgentSessionInputParams defines parameters for SendWorkspaceAgentSessionInput.
 type SendWorkspaceAgentSessionInputParams struct {
 	// XTuttiAgentCommandOrigin Typed caller provenance for Agent command recording. Renderer Engine commands use renderer-engine; absent provenance identifies direct API and CLI commands.
@@ -11918,6 +11943,9 @@ type UpdateWorkspaceAgentSessionTuttiModeActivationJSONRequestBody = UpdateTutti
 
 // UpdateWorkspaceAgentSessionVisibilityJSONRequestBody defines body for UpdateWorkspaceAgentSessionVisibility for application/json ContentType.
 type UpdateWorkspaceAgentSessionVisibilityJSONRequestBody = UpdateWorkspaceAgentSessionVisibilityRequest
+
+// UpdateWorkspaceAgentSideConversationModelJSONRequestBody defines body for UpdateWorkspaceAgentSideConversationModel for application/json ContentType.
+type UpdateWorkspaceAgentSideConversationModelJSONRequestBody = WorkspaceAgentSideModel
 
 // SendWorkspaceAgentSideConversationInputJSONRequestBody defines body for SendWorkspaceAgentSideConversationInput for application/json ContentType.
 type SendWorkspaceAgentSideConversationInputJSONRequestBody = SendWorkspaceAgentSideConversationInputRequest

@@ -96,7 +96,9 @@ describe("Agent Side composer policy", () => {
   });
 
   it("inherits values while making Side settings read-only", () => {
-    const projected = projectAgentSideComposerSettings(parentSettings());
+    const projected = projectAgentSideComposerSettings(parentSettings(), {
+      canChangeModel: false
+    });
     expect(projected.draftSettings).toMatchObject({
       model: "gpt-5.6",
       reasoningEffort: "high",

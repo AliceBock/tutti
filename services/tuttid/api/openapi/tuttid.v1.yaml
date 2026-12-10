@@ -1660,6 +1660,13 @@ paths:
       operationId: getHandoffShared
       tags: [agent-session]
       summary: Read the current session's Handoff shared record
+      parameters:
+        - name: targetSessionId
+          in: query
+          description: Check the current revision for a specific member before opening a Handoff draft.
+          schema:
+            type: string
+            minLength: 1
       responses:
         "200":
           description: Current Handoff shared record
@@ -5750,6 +5757,40 @@ paths:
         schema:
           type: string
           minLength: 1
+    patch:
+      operationId: updateWorkspaceAgentSideConversationModel
+      tags:
+        - agent-session
+      summary: Change the model of an idle Side conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceAgentSideModel"
+      responses:
+        "200":
+          description: Effective Side model
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceAgentSideModel"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFoundError"
+        "409":
+          description: Side identity conflicts, is opening, or the source is ineligible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "502":
+          $ref: "#/components/responses/WorkspaceOperationError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     delete:
       operationId: closeWorkspaceAgentSideConversation
       tags:
@@ -12631,6 +12672,23 @@ components:
           type: string
         commit:
           $ref: "#/components/schemas/HandoffSharedCommitRecord"
+        delivered:
+          type: boolean
+          description: The target has already received the current revision in its effective history.
+    HandoffSharedContextReference:
+      type: object
+      additionalProperties: false
+      required: [sharedId, revision]
+      properties:
+        sharedId:
+          type: string
+          minLength: 1
+        revision:
+          type: integer
+          minimum: 1
+        manual:
+          type: boolean
+          description: An explicit insertion may resend a revision already received by this session.
     RecordHandoffCommitRequest:
       type: object
       additionalProperties: false
@@ -16662,6 +16720,15 @@ components:
       properties:
         capabilities:
           $ref: "#/components/schemas/WorkspaceAgentSideCapabilities"
+    WorkspaceAgentSideModel:
+      type: object
+      additionalProperties: false
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          minLength: 1
     OpenWorkspaceAgentSideConversationRequest:
       type: object
       additionalProperties: false
@@ -16673,6 +16740,9 @@ components:
           type: string
           minLength: 1
         requestId:
+          type: string
+          minLength: 1
+        model:
           type: string
           minLength: 1
     WorkspaceAgentSideConversation:
@@ -16701,6 +16771,8 @@ components:
         status:
           type: string
           minLength: 1
+        model:
+          type: string
         capabilities:
           $ref: "#/components/schemas/WorkspaceAgentSideCapabilities"
     WorkspaceAgentSideConversationResponse:
@@ -16793,9 +16865,10 @@ components:
       properties:
         content:
           type: array
-          minItems: 1
           items:
             $ref: "#/components/schemas/AgentPromptContentBlock"
+        handoffSharedContext:
+          $ref: "#/components/schemas/HandoffSharedContextReference"
         clientSubmitId:
           type: string
           minLength: 1

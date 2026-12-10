@@ -358,7 +358,7 @@ type ServerInterface interface {
 	ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
 	// Read the current session's Handoff shared record
 	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared)
-	GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params GetHandoffSharedParams)
 	// Preview the current session's Git commit
 	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff/shared/commit)
 	PreviewHandoffSharedCommit(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
@@ -416,6 +416,9 @@ type ServerInterface interface {
 	// Close and release one runtime-only Side conversation
 	// (DELETE /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID})
 	CloseWorkspaceAgentSideConversation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, sideAgentSessionID string)
+	// Change the model of an idle Side conversation
+	// (PATCH /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID})
+	UpdateWorkspaceAgentSideConversationModel(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, sideAgentSessionID string)
 	// Send one input to a runtime-only Side conversation
 	// (POST /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns)
 	SendWorkspaceAgentSideConversationInput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, sideAgentSessionID string)
@@ -4912,8 +4915,24 @@ func (siw *ServerInterfaceWrapper) GetHandoffShared(w http.ResponseWriter, r *ht
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHandoffSharedParams
+
+	// ------------- Optional query parameter "targetSessionId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "targetSessionId", r.URL.Query(), &params.TargetSessionId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "targetSessionId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetSessionId", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetHandoffShared(w, r, workspaceID, agentSessionID)
+		siw.Handler.GetHandoffShared(w, r, workspaceID, agentSessionID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5913,6 +5932,47 @@ func (siw *ServerInterfaceWrapper) CloseWorkspaceAgentSideConversation(w http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseWorkspaceAgentSideConversation(w, r, workspaceID, sideAgentSessionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkspaceAgentSideConversationModel operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkspaceAgentSideConversationModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceID" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceID", r.PathValue("workspaceID"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceID", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sideAgentSessionID" -------------
+	var sideAgentSessionID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sideAgentSessionID", r.PathValue("sideAgentSessionID"), &sideAgentSessionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sideAgentSessionID", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkspaceAgentSideConversationModel(w, r, workspaceID, sideAgentSessionID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12468,6 +12528,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/tutti-mode-activation", wrapper.UpdateWorkspaceAgentSessionTuttiModeActivation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/visibility", wrapper.UpdateWorkspaceAgentSessionVisibility)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}", wrapper.CloseWorkspaceAgentSideConversation)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}", wrapper.UpdateWorkspaceAgentSideConversationModel)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns", wrapper.SendWorkspaceAgentSideConversationInput)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns/{turnID}/cancel", wrapper.CancelWorkspaceAgentSideConversationTurn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns/{turnID}/interactive/{requestID}", wrapper.SubmitWorkspaceAgentSideConversationInteractive)
@@ -23043,6 +23104,7 @@ func (response ReserveAgentSessionHandoff503JSONResponse) VisitReserveAgentSessi
 type GetHandoffSharedRequestObject struct {
 	WorkspaceID    WorkspaceID    `json:"workspaceID"`
 	AgentSessionID AgentSessionID `json:"agentSessionID"`
+	Params         GetHandoffSharedParams
 }
 
 type GetHandoffSharedResponseObject interface {
@@ -25472,6 +25534,122 @@ type CloseWorkspaceAgentSideConversation503JSONResponse struct {
 }
 
 func (response CloseWorkspaceAgentSideConversation503JSONResponse) VisitCloseWorkspaceAgentSideConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModelRequestObject struct {
+	WorkspaceID        WorkspaceID `json:"workspaceID"`
+	SideAgentSessionID string      `json:"sideAgentSessionID"`
+	Body               *UpdateWorkspaceAgentSideConversationModelJSONRequestBody
+}
+
+type UpdateWorkspaceAgentSideConversationModelResponseObject interface {
+	VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error
+}
+
+type UpdateWorkspaceAgentSideConversationModel200JSONResponse WorkspaceAgentSideModel
+
+func (response UpdateWorkspaceAgentSideConversationModel200JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response UpdateWorkspaceAgentSideConversationModel400JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel401JSONResponse struct{ UnauthorizedErrorJSONResponse }
+
+func (response UpdateWorkspaceAgentSideConversationModel401JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel404JSONResponse struct {
+	WorkspaceNotFoundErrorJSONResponse
+}
+
+func (response UpdateWorkspaceAgentSideConversationModel404JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel409JSONResponse ApiErrorResponse
+
+func (response UpdateWorkspaceAgentSideConversationModel409JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel502JSONResponse struct {
+	WorkspaceOperationErrorJSONResponse
+}
+
+func (response UpdateWorkspaceAgentSideConversationModel502JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkspaceAgentSideConversationModel503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response UpdateWorkspaceAgentSideConversationModel503JSONResponse) VisitUpdateWorkspaceAgentSideConversationModelResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -43271,6 +43449,9 @@ type StrictServerInterface interface {
 	// Close and release one runtime-only Side conversation
 	// (DELETE /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID})
 	CloseWorkspaceAgentSideConversation(ctx context.Context, request CloseWorkspaceAgentSideConversationRequestObject) (CloseWorkspaceAgentSideConversationResponseObject, error)
+	// Change the model of an idle Side conversation
+	// (PATCH /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID})
+	UpdateWorkspaceAgentSideConversationModel(ctx context.Context, request UpdateWorkspaceAgentSideConversationModelRequestObject) (UpdateWorkspaceAgentSideConversationModelResponseObject, error)
 	// Send one input to a runtime-only Side conversation
 	// (POST /v1/workspaces/{workspaceID}/agent-side-conversations/{sideAgentSessionID}/turns)
 	SendWorkspaceAgentSideConversationInput(ctx context.Context, request SendWorkspaceAgentSideConversationInputRequestObject) (SendWorkspaceAgentSideConversationInputResponseObject, error)
@@ -47014,11 +47195,12 @@ func (sh *strictHandler) ReserveAgentSessionHandoff(w http.ResponseWriter, r *ht
 }
 
 // GetHandoffShared operation middleware
-func (sh *strictHandler) GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+func (sh *strictHandler) GetHandoffShared(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params GetHandoffSharedParams) {
 	var request GetHandoffSharedRequestObject
 
 	request.WorkspaceID = workspaceID
 	request.AgentSessionID = agentSessionID
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetHandoffShared(ctx, request.(GetHandoffSharedRequestObject))
@@ -47665,6 +47847,42 @@ func (sh *strictHandler) CloseWorkspaceAgentSideConversation(w http.ResponseWrit
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseWorkspaceAgentSideConversationResponseObject); ok {
 		if err := validResponse.VisitCloseWorkspaceAgentSideConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWorkspaceAgentSideConversationModel operation middleware
+func (sh *strictHandler) UpdateWorkspaceAgentSideConversationModel(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, sideAgentSessionID string) {
+	var request UpdateWorkspaceAgentSideConversationModelRequestObject
+
+	request.WorkspaceID = workspaceID
+	request.SideAgentSessionID = sideAgentSessionID
+
+	var body UpdateWorkspaceAgentSideConversationModelJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateWorkspaceAgentSideConversationModel(ctx, request.(UpdateWorkspaceAgentSideConversationModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWorkspaceAgentSideConversationModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWorkspaceAgentSideConversationModelResponseObject); ok {
+		if err := validResponse.VisitUpdateWorkspaceAgentSideConversationModelResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

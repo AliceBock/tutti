@@ -11,6 +11,13 @@ const maxPromptImageBlocks = 8
 
 var connectorKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,127}$`)
 
+func normalizeSendPromptContent(input SendInput) ([]PromptContentBlock, string, error) {
+	if len(input.Content) == 0 && input.ResolveSupplement != nil {
+		return nil, "", nil
+	}
+	return normalizePromptContent(input.Content)
+}
+
 func normalizePromptContent(content []PromptContentBlock) ([]PromptContentBlock, string, error) {
 	normalized := make([]PromptContentBlock, 0, len(content))
 	textParts := make([]string, 0, len(content))
@@ -25,7 +32,7 @@ func normalizePromptContent(content []PromptContentBlock) ([]PromptContentBlock,
 			}
 			hasInput = true
 			textParts = append(textParts, text)
-			normalized = append(normalized, PromptContentBlock{Type: "text", Text: text})
+			normalized = append(normalized, PromptContentBlock{Type: "text", Text: text, Source: block.Source})
 		case "image":
 			imageCount++
 			if imageCount > maxPromptImageBlocks || !supportedPromptImageMimeType(block.MimeType) {

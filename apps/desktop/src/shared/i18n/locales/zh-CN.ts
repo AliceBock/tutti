@@ -321,6 +321,7 @@ export const zhCN = {
     agentHandoff: {
       opening: "正在打开配对会话…",
       ready: "交接草稿已就绪",
+      readyWithoutSharedContext: "交接草稿已就绪，无法读取组内共享",
       failed: "无法打开配对会话"
     },
     agentEnv: {
@@ -1492,6 +1493,10 @@ export const zhCN = {
     electron_debug_required:
       "这个操作只在 Electron 里可用。请切回桌面端调试它。",
     invalid_request: {
+      handoff_shared_context_changed:
+        "组内共享已变化。请打开组内共享更新草稿，或移除新增上下文后重试。",
+      handoff_shared_context_requires_new_turn:
+        "请在新轮次发送新增上下文，或移除后再使用此操作。",
       default: "这个请求暂时无法完成。",
       empty_body: "请求体为空。",
       entry_already_exists: "这个路径上已经存在同名文件或文件夹。",

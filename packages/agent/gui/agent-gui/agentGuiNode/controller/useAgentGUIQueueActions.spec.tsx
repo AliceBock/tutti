@@ -21,6 +21,8 @@ import type { AgentComposerDraft } from "../model/agentGuiNodeTypes";
 import {
   agentComposerDraftImages,
   agentComposerDraftPrompt,
+  agentComposerDraftQuotes,
+  buildAgentComposerDraft,
   agentComposerDraftToPromptContent,
   updateAgentComposerDraft
 } from "../model/agentComposerDraft";
@@ -29,6 +31,73 @@ import { AgentRichTextEditor } from "../agentRichText/AgentRichTextEditor";
 import { useAgentGUIQueueActions } from "./useAgentGUIQueueActions";
 
 describe("useAgentGUIQueueActions", () => {
+  it("restores a transferred quote as a card when a queued send is edited", () => {
+    const quote = {
+      type: "quote" as const,
+      id: "quote-1",
+      text: "Quoted answer",
+      source: {
+        workspaceId: "workspace-1",
+        agentSessionId: "source-1",
+        title: "Source session",
+        agentLabel: "Source Agent"
+      }
+    };
+    const submittedDraft = buildAgentComposerDraft({
+      prompt: "Follow-up request",
+      quotes: [quote]
+    });
+    const sessionEngine = createAgentSessionEngine({
+      clock: { nowUnixMs: () => 1 },
+      commandPort: createTestEngineCommandPort({
+        execute: async () => undefined
+      }),
+      identity: { origin: "test", workspaceId: "workspace-1" },
+      scheduler: { schedule: () => ({ cancel() {} }) }
+    });
+    sessionEngine.dispatch({
+      agentSessionId: "session-1",
+      prompt: {
+        id: "queued-quote",
+        clientSubmitId: "submit-quote",
+        content: agentComposerDraftToPromptContent({
+          draft: submittedDraft,
+          skills: []
+        }),
+        createdAtUnixMs: 1
+      },
+      type: "queue/enqueued",
+      workspaceId: "workspace-1"
+    });
+    const submittedDraftSnapshotsRef = {
+      current: {
+        "submit-quote": {
+          sourceScopeKey: "session:session-1",
+          targetAgentSessionId: "session-1",
+          content: submittedDraft
+        }
+      }
+    };
+    const { result } = renderHook(() => {
+      const [drafts, setDraftByScopeKey] = useState<
+        Record<string, AgentComposerDraft>
+      >({});
+      const actions = useAgentGUIQueueActions({
+        activeConversationIdRef: { current: "session-1" },
+        agentActivityRuntime: {} as AgentGUIRuntime,
+        sessionEngine,
+        setDraftByScopeKey,
+        submittedDraftSnapshotsRef,
+        workspaceId: "workspace-1"
+      });
+      return { actions, drafts };
+    });
+    act(() => result.current.actions.editQueuedPrompt("queued-quote"));
+    const restored = result.current.drafts["session:session-1"]!;
+    expect(agentComposerDraftPrompt(restored)).toBe("Follow-up request");
+    expect(agentComposerDraftQuotes(restored)).toEqual([quote]);
+  });
+
   it("rehydrates a path-backed queued image when editing it", async () => {
     let resolveRead:
       | ((asset: { data: string; mimeType: string }) => void)
