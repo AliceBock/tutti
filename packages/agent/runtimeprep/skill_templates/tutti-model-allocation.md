@@ -11,7 +11,23 @@ launch ids and current model catalog.
 
 ## Workflow
 
-### 1. Read preferences
+### 1. Resolve assignments before searching
+
+Read the current workspace roles with `tutti plan roles --json` (use
+`tutti-dev` in development). Respect an explicit user override for this
+node or round, then the matching workspace role (planner, executor,
+reviewer, repair_planner or architecture_advisor). A project launcher or
+a planner suggestion is not a user override. Record node overrides in
+the Tutti task review. An active binding is a hard constraint.
+
+For a bound role, validate only the chosen target and its current
+composer options. Keep its model and reasoning effort together. Report
+an unavailable or incompatible binding instead of substituting a target.
+Use the candidate search and ranking below only for unbound choices.
+First-round tasks use the current executor binding at materialization,
+subject to the user's checkpoint edits.
+
+#### Read preferences
 
 - Let `effect` set the minimum outcome-quality tier and verification breadth.
 - Let `speed` choose among models that satisfy that tier and set the parallel
@@ -33,7 +49,7 @@ tasks to fill the target. Dependencies, ownership boundaries, safe isolation,
 budget, ready work, and workspace capacity always win. Schedule no more than
 the target at one checkpoint.
 
-### 3. Build the joint candidate matrix
+### 3. Build the joint candidate matrix for unbound tasks
 
 Run `agent list` once. Shortlist every launchable target whose description and
 advertised capabilities could plausibly fit any plan task, including
@@ -46,16 +62,6 @@ composer-options call.
 
 ### 4. Apply hard constraints
 
-- Honor an explicit user model, model plan, or target.
-- Run `tutti plan roles --json` to read the saved workspace bindings before
-  proposing or revising a plan (use `tutti-dev` in development).
-- Treat the workspace Orchestrator role profile as a hard constraint for the
-  requested delivery stage. When the user configured `planner`, `executor`,
-  `reviewer`, `repair_planner`, or `architecture_advisor`, use that binding's
-  `agentTargetId`, `model`, and `reasoningEffort` for the matching stage unless
-  the user explicitly overrides it for a specific node or round. Use the
-  planner binding for planning. First-round tasks without an explicit
-  `agentTargetId` inherit the executor binding at materialization.
 - Require advertised image/tool/context capabilities needed by the task.
 - Use only exact `agentTargetId`, `model`, and `permissionModeId` values returned
   by the current commands.
@@ -136,7 +142,7 @@ Treat that file as a routing prior, not an availability catalog:
 
 Before proposing the plan, verify:
 
-- every plausible target was considered jointly with its models, and at least
+- for unbound choices, every plausible target was considered jointly with its models, and at least
   one non-current target was compared when one was available;
 - no assignment received a bonus for matching the planning Agent, current
   provider, current model, or a provider default;

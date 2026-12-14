@@ -35,6 +35,9 @@ func (stub *roleDispatchStoreStub) AdmitTuttiModeRoleDispatch(
 	admission executionbiz.RoleDispatchAdmission,
 ) (executionbiz.RoleDispatch, error) {
 	stub.admitted++
+	if existing, ok := stub.dispatches[admission.DispatchID]; ok {
+		return existing, nil
+	}
 	dispatch := executionbiz.RoleDispatch{
 		ID: admission.DispatchID, WorkspaceID: admission.WorkspaceID,
 		ExecutionID: admission.ExecutionID, IssueID: admission.IssueID,
@@ -42,9 +45,10 @@ func (stub *roleDispatchStoreStub) AdmitTuttiModeRoleDispatch(
 		Round: admission.Round, Role: admission.Role, Decision: admission.Decision,
 		ArchitectureSessionID: admission.ArchitectureSessionID,
 		AgentTargetID:         admission.AgentTargetID,
-		SessionID:             admission.SessionID,
-		ClientSubmitID:        admission.ClientSubmitID,
-		Status:                executionbiz.RoleDispatchPrepared,
+		Model:                 admission.Model, ReasoningEffort: admission.ReasoningEffort,
+		SessionID:      admission.SessionID,
+		ClientSubmitID: admission.ClientSubmitID,
+		Status:         executionbiz.RoleDispatchPrepared,
 	}
 	stub.dispatches[dispatch.ID] = dispatch
 	return dispatch, nil
@@ -515,5 +519,21 @@ func TestRecoverRoleDispatchReconcilesExistingTurn(t *testing.T) {
 				t.Fatalf("dispatch=%#v launches=%d wakes=%d failures=%v", got, len(target.launches), wakes.prepared, store.failures)
 			}
 		})
+	}
+}
+
+func TestPreparedRoleCannotSwitchModelsOnRetry(t *testing.T) {
+	target := &recordingRoleTarget{}
+	store := newRoleDispatchStoreStub()
+	service := roleTestService(&loopDecisionStoreStub{}, store, target, nil)
+	decision := executionbiz.LoopDecisionDirectRepair
+	role := orchestratorprofilebiz.RoleRepairPlanner
+	fence := loopDecisionFence{WorkspaceID: "w", ExecutionID: "e", IssueID: "i", CheckpointID: "c", GraphRevision: 1}
+	id := executionbiz.RoleDispatchID("e", 1, string(role), "request")
+	store.dispatches[id] = executionbiz.RoleDispatch{ID: id, Status: executionbiz.RoleDispatchPrepared, AgentTargetID: "local:codex", Model: "original", ReasoningEffort: "low"}
+	changed := orchestratorprofilebiz.Assignment{AgentTargetID: "local:codex", Model: "changed", ReasoningEffort: "high"}
+	result := service.dispatchRole(context.Background(), store, target, role, decision, "request", 1, changed, fence, "")
+	if !errors.Is(result.Err, executionbiz.ErrRoleDispatchRejected) || len(target.launches) != 0 {
+		t.Fatalf("retry result=%+v launches=%v", result, target.launches)
 	}
 }

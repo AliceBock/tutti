@@ -89,10 +89,15 @@ is read live at dispatch time. Changing a role never requires restarting
 resolves the current `reviewer` binding and passes its model and effort into the
 dedicated read-only session.
 
-Planning reads the workspace bindings with `tutti plan roles --json`. When
-the accepted plan becomes an Issue, first-round tasks without an explicit
-target inherit the saved executor target and any unset model and effort
-defaults. A task with a managed model plan keeps its model selection.
+Planning reads the workspace bindings with `tutti plan roles --json`. At
+Issue creation the daemon distinguishes planner suggestions from user edits
+recorded on the accepted checkpoint. A workspace executor replaces a
+suggested launch target, model plan, model and effort together. Explicit
+per-task choices win over that binding. Switching targets drops stale
+model choices. The task permission mode remains independent. Unassigned roles retain the proposed task settings.
+A prepared dispatch rejects a retry with a different target, model or
+effort. Recovery uses the stored launch identity. Project-specific
+launcher instructions cannot re-delegate a Tutti-selected executor.
 
 The loop gate dispatches the configured repair roles as dedicated sessions and
 accepts an optional per-decision role-target override, so one loop round can

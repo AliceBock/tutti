@@ -18,6 +18,9 @@ type ActionableItem struct {
 	Execution        PlanExecution
 	Budget           PlanBudget
 	Task             PlanTask
+	// Only accepted checkpoint edits outrank the workspace role. The plan
+	// document may contain launch settings suggested by a different provider.
+	userAssignment workflowbiz.TaskAssignment
 }
 
 // ProjectActionableItems derives executable work only from the accepted,
@@ -56,6 +59,7 @@ func ProjectActionableItems(view SnapshotView) []ActionableItem {
 				Execution:        revision.Document.Execution,
 				Budget:           revision.Document.Budget,
 				Task:             clonedTask,
+				userAssignment:   overrides[task.ID],
 			})
 		}
 		return items
@@ -64,9 +68,17 @@ func ProjectActionableItems(view SnapshotView) []ActionableItem {
 }
 
 // applyTaskAssignmentOverride merges one user-owned decision override into a
-// plan task. Nil fields keep the document value; non-nil values replace it,
+// plan task. Changing providers invalidates their dependent options.
+// Otherwise nil fields keep the document value and non-nil fields replace it,
 // including an explicit empty string that clears the assignment.
 func applyTaskAssignmentOverride(task *PlanTask, override workflowbiz.TaskAssignment) {
+	if override.AgentTargetID != nil && *override.AgentTargetID != task.AgentTargetID {
+		task.Model, task.ModelPlanID, task.ReasoningEffort = "", "", ""
+	}
+	if (override.Model != nil && *override.Model != task.Model) ||
+		(override.ModelPlanID != nil && *override.ModelPlanID != task.ModelPlanID) {
+		task.Model, task.ModelPlanID, task.ReasoningEffort = "", "", ""
+	}
 	if override.AgentTargetID != nil {
 		task.AgentTargetID = *override.AgentTargetID
 	}

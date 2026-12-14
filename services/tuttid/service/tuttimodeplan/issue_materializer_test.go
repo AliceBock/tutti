@@ -9,6 +9,7 @@ import (
 	workspaceissues "github.com/tutti-os/tutti/packages/workspace/issues"
 	orchestratorprofilebiz "github.com/tutti-os/tutti/services/tuttid/biz/orchestratorprofile"
 	executionbiz "github.com/tutti-os/tutti/services/tuttid/biz/tuttimodeexecution"
+	workflowbiz "github.com/tutti-os/tutti/services/tuttid/biz/workspaceworkflow"
 	workspaceservice "github.com/tutti-os/tutti/services/tuttid/service/workspace"
 )
 
@@ -368,6 +369,9 @@ func TestMaterializerPreservesExplicitLaunchChoices(t *testing.T) {
 			input := materializeIssueFixture()
 			task := &input.ActionableItems[0].Task
 			task.AgentTargetID, task.Model, task.ModelPlanID, task.ReasoningEffort = test.targetID, test.model, test.modelPlanID, test.effort
+			input.ActionableItems[0].userAssignment = workflowbiz.TaskAssignment{
+				AgentTargetID: &test.targetID, Model: &test.model, ModelPlanID: &test.modelPlanID, ReasoningEffort: &test.effort,
+			}
 			target := &recordingWorkspaceIssueTarget{}
 			materializer := WorkspaceIssueMaterializer{Issues: target, Roles: executorRoleStub{
 				assignment: orchestratorprofilebiz.Assignment{AgentTargetID: "local:dsh", Model: "flash", ReasoningEffort: "high"},
@@ -378,6 +382,47 @@ func TestMaterializerPreservesExplicitLaunchChoices(t *testing.T) {
 			got := target.input.Tasks[0]
 			if got.AgentTargetID != test.wantTarget || got.Model != test.model || got.ModelPlanID != test.modelPlanID || got.ReasoningEffort != test.effort {
 				t.Fatalf("materialized task = %#v", got)
+			}
+		})
+	}
+}
+
+func TestAcceptedAssignmentPrecedence(t *testing.T) {
+	now := time.UnixMilli(1700000000000).UTC()
+	wf := workflowSnapshotFixture(workflowbiz.CheckpointKindTaskReview, workflowbiz.CheckpointStatusAccepted, workflowbiz.WorkflowStatusAccepted, now).Workflow
+	executor := orchestratorprofilebiz.Assignment{AgentTargetID: "local:codex", Model: "sol", ReasoningEffort: "high"}
+	manual, custom, low, plan := "manual", "chosen", "low", "chosen-plan"
+	for _, tc := range []struct {
+		name                                        string
+		choice                                      workflowbiz.TaskAssignment
+		wantTarget, wantModel, wantPlan, wantEffort string
+	}{
+		{"project suggestion", workflowbiz.TaskAssignment{}, "local:codex", "sol", "", "high"},
+		{"user target", workflowbiz.TaskAssignment{AgentTargetID: &manual}, "manual", "", "", ""},
+		{"user model", workflowbiz.TaskAssignment{Model: &custom, ReasoningEffort: &low}, "local:codex", "chosen", "", "low"},
+		{"user plan", workflowbiz.TaskAssignment{ModelPlanID: &plan}, "local:codex", "", "chosen-plan", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := materializeIssueFixture()
+			task := input.ActionableItems[0].Task
+			task.AgentTargetID, task.Model, task.ModelPlanID, task.ReasoningEffort = "local:dsh", "flash", "old", "max"
+			cp := workflowbiz.WorkflowCheckpoint{ID: "checkpoint-1", WorkflowID: wf.ID, RevisionID: wf.CurrentRevisionID, Kind: workflowbiz.CheckpointKindTaskReview, Status: workflowbiz.CheckpointStatusAccepted}
+			if tc.choice != (workflowbiz.TaskAssignment{}) {
+				tc.choice.TaskID = task.ID
+				cp.TaskAssignments = []workflowbiz.TaskAssignment{tc.choice}
+			}
+			input.ActionableItems = ProjectActionableItems(SnapshotView{
+				Workflow: wf, Checkpoints: []workflowbiz.WorkflowCheckpoint{cp},
+				Revisions: []RevisionView{{Revision: workflowbiz.PlanRevision{ID: wf.CurrentRevisionID, WorkflowID: wf.ID}, Document: PlanDocument{Phase: PhaseTaskGraph, Tasks: []PlanTask{task}}}},
+			})
+			target := &recordingWorkspaceIssueTarget{}
+			m := WorkspaceIssueMaterializer{Issues: target, Roles: executorRoleStub{assignment: executor}}
+			if _, err := m.MaterializeIssue(context.Background(), input); err != nil {
+				t.Fatal(err)
+			}
+			got := target.input.Tasks[0]
+			if got.AgentTargetID != tc.wantTarget || got.Model != tc.wantModel || got.ModelPlanID != tc.wantPlan || got.ReasoningEffort != tc.wantEffort {
+				t.Fatalf("launch = %q %q %q %q", got.AgentTargetID, got.Model, got.ModelPlanID, got.ReasoningEffort)
 			}
 		})
 	}

@@ -14,7 +14,7 @@ func TestAcceptedPlanPersistsExecutorDefaultsSQLite(t *testing.T) {
 	driver := newSQLiteConformanceDriver(t)
 	plan := orchestratorRegressionPlan()
 	plan.Tasks = append(plan.Tasks, conformance.Task{
-		TaskID: "explicit", Title: "Verify", PermissionModeID: "explicit-permissions",
+		TaskID: "suggestion", Title: "Verify", PermissionModeID: "explicit-permissions",
 		AgentTargetID: "local:claude-code", Model: "explicit-model",
 	})
 	executor := conformance.OrchestratorRoleAssignment{
@@ -39,7 +39,7 @@ func TestAcceptedPlanPersistsExecutorDefaultsSQLite(t *testing.T) {
 	}
 	for _, want := range []struct{ id, target, model, effort, permissions string }{
 		{"implicit", executor.AgentTargetID, executor.Model, executor.ReasoningEffort, "task-permissions"},
-		{"explicit", "local:claude-code", "explicit-model", "", "explicit-permissions"},
+		{"suggestion", executor.AgentTargetID, executor.Model, executor.ReasoningEffort, "explicit-permissions"},
 	} {
 		index := slices.IndexFunc(detail.Tasks, func(task workspaceissues.Task) bool { return task.TaskID == want.id })
 		if index < 0 {

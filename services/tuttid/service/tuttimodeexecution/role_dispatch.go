@@ -105,9 +105,10 @@ func (service Service) dispatchRole(
 	fence loopDecisionFence,
 	architectureSessionID string,
 ) loopDispatchOutcome {
-	assignment, assigned, err := service.resolveRoleAssignment(ctx, fence.WorkspaceID, role)
-	if override.AgentTargetID != "" {
-		assignment, assigned = override, true
+	assignment, assigned := override, override.Assigned()
+	var err error
+	if !assigned {
+		assignment, assigned, err = service.resolveRoleAssignment(ctx, fence.WorkspaceID, role)
 	}
 	if err != nil {
 		return loopDispatchOutcome{Status: "failed", Err: err}
@@ -180,6 +181,12 @@ func (service Service) dispatchRole(
 	}
 	if dispatch.Status != executionbiz.RoleDispatchPrepared {
 		return loopDispatchOutcome{DispatchID: dispatch.ID, Status: string(dispatch.Status)}
+	}
+	// An idempotent admission may return a previously prepared row.
+	// Never launch a new provider configuration under its submit identity.
+	if dispatch.AgentTargetID != assignment.AgentTargetID || dispatch.Model != assignment.Model ||
+		dispatch.ReasoningEffort != assignment.ReasoningEffort {
+		return loopDispatchOutcome{DispatchID: dispatch.ID, Status: "failed", Err: executionbiz.ErrRoleDispatchRejected}
 	}
 	delivery, execErr := target.ExecuteRole(ctx, executionbiz.RoleLaunch{
 		WorkspaceID:           fence.WorkspaceID,

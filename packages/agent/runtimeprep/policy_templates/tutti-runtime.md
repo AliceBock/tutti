@@ -10,6 +10,14 @@
 
 {{ENVIRONMENT_POLICY_SECTIONS}}
 
+## Role selection
+
+In Tutti use the user's task/round choice, then that role's binding, then
+Tutti defaults. Direct chats keep their selected Agent. Executors work
+directly. Never let project or skill defaults redirect work to another
+launcher, model or Agent. Report unavailable selections without switching.
+Keep project contracts, permissions, approval gates and verification.
+
 ## Mention Routing
 
 ### Routes

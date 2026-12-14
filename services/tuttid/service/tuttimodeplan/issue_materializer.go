@@ -35,12 +35,17 @@ type WorkspaceIssueMaterializer struct {
 	Roles  RoleAssignmentResolver
 }
 
+func (item ActionableItem) hasUserTarget() bool {
+	target := item.userAssignment.AgentTargetID
+	return target != nil && strings.TrimSpace(*target) != ""
+}
+
 func (materializer WorkspaceIssueMaterializer) applyExecutorDefaults(
 	ctx context.Context, input MaterializeIssueInput,
 ) ([]ActionableItem, error) {
 	items := input.ActionableItems
 	if materializer.Roles == nil || !slices.ContainsFunc(items, func(item ActionableItem) bool {
-		return strings.TrimSpace(item.Task.AgentTargetID) == ""
+		return !item.hasUserTarget()
 	}) {
 		return items, nil
 	}
@@ -50,17 +55,17 @@ func (materializer WorkspaceIssueMaterializer) applyExecutorDefaults(
 	}
 	items = slices.Clone(items)
 	for index := range items {
-		task := &items[index].Task
-		if strings.TrimSpace(task.AgentTargetID) != "" {
+		item := &items[index]
+		if item.hasUserTarget() {
 			continue
 		}
+		task := &item.Task
 		task.AgentTargetID = executor.AgentTargetID
-		if strings.TrimSpace(task.Model) == "" && strings.TrimSpace(task.ModelPlanID) == "" {
-			task.Model = executor.Model
-		}
-		if strings.TrimSpace(task.ReasoningEffort) == "" {
-			task.ReasoningEffort = executor.ReasoningEffort
-		}
+		task.Model, task.ModelPlanID, task.ReasoningEffort = executor.Model, "", executor.ReasoningEffort
+		choice := item.userAssignment
+		// An empty target opts back into the workspace executor.
+		choice.AgentTargetID = nil
+		applyTaskAssignmentOverride(task, choice)
 	}
 	return items, nil
 }
