@@ -533,6 +533,7 @@ export function areComposerSettingsVMsEqual(
       (right.selectedProjectPath ?? null) &&
     Boolean(left.shouldApplyPreparedProjectSelection) ===
       Boolean(right.shouldApplyPreparedProjectSelection) &&
+    left.modelSwitchSessionId === right.modelSwitchSessionId &&
     Boolean(left.projectLocked) === Boolean(right.projectLocked) &&
     Boolean(left.projectPathIsRemote) === Boolean(right.projectPathIsRemote) &&
     Boolean(left.collapseModelOptionsToLatest) ===

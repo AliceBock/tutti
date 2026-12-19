@@ -346,6 +346,7 @@ export interface AgentGUIComposerModelPlanVM {
 }
 
 export interface AgentGUIComposerSettingsVM {
+  modelSwitchSessionId?: string | null;
   sessionSettings: AgentSessionComposerSettings | null;
   draftSettings: {
     codexSaverMode?: boolean;

@@ -36,6 +36,7 @@ import {
 import { useComposerModelChoiceHistory } from "./controller/useComposerModelChoiceHistory";
 import { translate } from "../../i18n/index";
 import styles from "./AgentGUINode.styles";
+import { useModelProviderSwitch } from "./useModelProviderSwitch";
 import { ComposerModelLabel } from "./ComposerModelLabel";
 
 export function ComposerOptionInfoTooltip({
@@ -161,10 +162,15 @@ export function AgentModelReasoningDropdown({
     onSettingsChange(patch);
     setMenuOpen(false);
   };
-  const applyModelSelection = (value: string): void => {
-    modelHistory.recordRecentModel(value);
-    applySettingsChange({ model: value });
-  };
+  const { applyModelSelection, providerDialog } = useModelProviderSwitch(
+    composerSettings,
+    triggerDisabled,
+    () => setMenuOpen(false),
+    (value) => {
+      modelHistory.recordRecentModel(value);
+      applySettingsChange({ model: value });
+    }
+  );
   const handleToggleFavoriteModel = (value: string): void => {
     modelHistory.toggleFavoriteModel(value);
   };
@@ -471,6 +477,7 @@ export function AgentModelReasoningDropdown({
 
   return (
     <>
+      {providerDialog}
       {composerSettings.supportsModel || menu.speed.show || isModelLoading
         ? modelPicker
         : null}

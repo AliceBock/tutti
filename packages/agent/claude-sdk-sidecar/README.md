@@ -176,7 +176,23 @@ configured by tools such as CC-Switch (e.g. `ANTHROPIC_AUTH_TOKEN`,
 `ANTHROPIC_BASE_URL`) flow through to the Claude SDK exactly as they would
 in a terminal session.
 
-When `ANTHROPIC_BASE_URL` is set, non-default model option labels reported by
+### Session-scoped Claude suppliers
+
+When available, the sidecar opens `~/.cc-switch/cc-switch.db` read-only and
+projects the Claude profiles `deepseek` and `ollama` at their respective HTTPS
+endpoints. Only configured model IDs and supplier names enter the catalog.
+An explicit `cc-switch/<profile>::<model>` selection belongs to the session.
+The sidecar validates it against the current profile at selection and query
+creation, retires an idle process before switching, and gives the next SDK
+process the raw model ID and the selected profile's authentication and role
+models. `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` keeps the CLI settings reload
+from replacing that route. Switching during active work is rejected.
+A missing profile, credential or model blocks the explicit route. Returning
+to `default` restores ordinary settings resolution. No CC Switch selection
+or Claude settings file is written. Resuming can send history to the selected
+supplier.
+
+Outside the managed catalog, when `ANTHROPIC_BASE_URL` is set, non-default model option labels reported by
 the sidecar include the endpoint host in parentheses (for example
 `deepseek-flash (api.deepseek.com)` or
 `deepseek-v4.1-flash:1214 (ollama.com)`) so clients can distinguish models

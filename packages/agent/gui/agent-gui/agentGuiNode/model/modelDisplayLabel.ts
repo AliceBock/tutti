@@ -38,7 +38,7 @@ export function shortModelDisplayLabel(label: string): string {
 // suffix in the rendered label so identically named models from different
 // providers remain distinguishable in the picker, trigger, and search results.
 export function modelOptionDisplayLabel(
-  option: Pick<AgentGUIComposerSettingOption, "label" | "value">,
+  option: Pick<AgentGUIComposerSettingOption, "label" | "value" | "sourceName">,
   defaultLabel?: string
 ): ModelDisplayLabel {
   const providerSeparator = option.value.indexOf("::");
@@ -49,7 +49,9 @@ export function modelOptionDisplayLabel(
   const trailingSource = option.label.match(/^(.*?)\s*\(([^()]*)\)\s*$/u);
   const trailingSourceText = trailingSource?.[2]?.trim() ?? "";
   const keepTrailingSource =
-    providerSeparator > 0 || isModelSourceQualifier(trailingSourceText);
+    providerSeparator > 0 ||
+    (Boolean(trailingSourceText) && trailingSourceText === option.sourceName) ||
+    isModelSourceQualifier(trailingSourceText);
   if (!keepTrailingSource) {
     const name = shortModelDisplayLabel(option.label);
     return { label: defaultLabel ? `${defaultLabel} (${name})` : name };

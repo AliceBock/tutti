@@ -10,6 +10,7 @@ import {
   shortModelDisplayLabel,
   type ModelDisplayLabel
 } from "./modelDisplayLabel";
+import { modelProvider } from "./modelProvider";
 import { effectiveDefaultModelOption } from "./effectiveDefaultModel";
 
 export { formatModelDisplayLabel } from "./modelDisplayLabel";
@@ -736,10 +737,16 @@ function modelOptionsWithSelectedValue(
   const models = composerSettings.collapseModelOptionsToLatest
     ? collapseModelOptionsToLatest(composerSettings.availableModels)
     : composerSettings.availableModels;
-  return optionsWithSelectedValue(
-    models,
-    selectedComposerModelValue(composerSettings)
-  );
+  const selected = selectedComposerModelValue(composerSettings);
+  const options = optionsWithSelectedValue(models, selected);
+  if (!selected || selected === "default" || selected.includes("::"))
+    return options;
+  const sourceName = modelProvider(selected, options);
+  return sourceName
+    ? options.map((option) =>
+        option.value === selected ? { ...option, sourceName } : option
+      )
+    : options;
 }
 
 function reasoningOptionsWithSelectedValue(

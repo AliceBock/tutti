@@ -244,6 +244,37 @@ describe("buildComposerModelMenuModel", () => {
     });
   });
 
+  it("uses the default supplier even when another supplier lists the same ID first", () => {
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "default",
+        effectiveModelValue: "flash",
+        availableModels: [
+          { value: "default", label: "Default (DeepSeek)" },
+          { value: "cc-switch/ollama::flash", label: "flash (Ollama Cloud)" },
+          { value: "cc-switch/deepseek::flash", label: "flash (DeepSeek)" }
+        ]
+      }),
+      labels
+    );
+    expect(menu.trigger.modelLabel).toBe("Default (Flash · DeepSeek)");
+  });
+
+  it("preserves an old alias while displaying its configured supplier", () => {
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "sonnet",
+        availableModels: [
+          { value: "sonnet", label: "flash (DeepSeek)" },
+          { value: "cc-switch/deepseek::flash", label: "flash (DeepSeek)" }
+        ]
+      }),
+      labels
+    );
+    expect(menu.trigger.modelLabel).toBe("Flash (DeepSeek)");
+    expect(menu.model.selectedValue).toBe("sonnet");
+  });
+
   it("presents Default with the provider-resolved Claude model", () => {
     const menu = buildComposerModelMenuModel(
       vm({

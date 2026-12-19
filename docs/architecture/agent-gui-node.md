@@ -2497,7 +2497,14 @@ menus. The model menu reads the selected Agent Target's catalog. When a
 provider-qualified model option (`provider::model`) carries a provider
 display-name suffix in its label, the model trigger, option label, and search
 keep that source suffix so identically named models from different providers
-remain distinguishable. Claude Code sidecar model options likewise append the
+remain distinguishable. Claude Code exposes configured CC Switch choices as
+`cc-switch/<profile>::<model>` with a supplier suffix, retaining `default` for
+the inherited endpoint. For existing conversations the Composer asks before
+switching to a new supplier, since the next request can include prior history.
+Cancel leaves both settings and recent choices unchanged. Confirmation is
+scoped to the conversation and destination in the mounted Composer. Drafts
+and changes within one supplier need no confirmation. Unmanaged Claude
+Code sidecar model options append the
 configured `ANTHROPIC_BASE_URL` host as their source suffix, and the Composer
 preserves endpoint-shaped source qualifiers in both option and trigger labels.
 On a cold cache, the daemon does not reuse historical model catalogs for

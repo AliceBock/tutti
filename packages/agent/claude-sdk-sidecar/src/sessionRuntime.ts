@@ -43,6 +43,7 @@ import { ToolActivityProjector } from "./toolActivity.ts";
 import { SidecarTestDriver } from "./testDriver.ts";
 import { SessionConfiguration } from "./sessionConfiguration.ts";
 import { resolveClaudeCodeExecutablePath } from "./executablePath.ts";
+import { claudeModelRouting, isCCSwitchModel } from "./ccSwitchModels.ts";
 import { claudeModelSourceLabel, claudeSettingsEnv } from "./settingsEnv.ts";
 import { CompactionTracker } from "./compaction.ts";
 import { MessageProjection } from "./messageProjection.ts";
@@ -361,7 +362,18 @@ export class SessionRuntime {
           }
         })
     });
-    this.claudeOptions = claudeOptions;
+    // The daemon duplicates a custom startup model in extraArgs. Only the
+    // current session selection may choose the CLI model after a switch.
+    this.claudeOptions = {
+      ...claudeOptions,
+      extraArgs: { ...claudeOptions.extraArgs }
+    };
+    if (
+      this.claudeOptions.extraArgs.model === settings.model ||
+      isCCSwitchModel(this.claudeOptions.extraArgs.model ?? "")
+    ) {
+      delete this.claudeOptions.extraArgs.model;
+    }
     this.queryFactory = queryFactory;
     this.resumeCursor = normalizeResumeCursor(
       resumeCursor,
@@ -558,13 +570,7 @@ export class SessionRuntime {
           turnId,
           error: errorPayload(error)
         });
-        emit({
-          type: "turn_failed",
-          payload: {
-            turnId,
-            error: errorMessage(error)
-          }
-        });
+        this.turns.failQueuedTurn(turn, errorMessage(error));
       });
   }
 
@@ -876,7 +882,13 @@ export class SessionRuntime {
         // into the next turn's ensureQuery create-time settings (not a live
         // applyFlagSettings on the resumed quiet query, which still delayed
         // provider identity / delivery confirmation by ~90s).
-        this.retireIdleQueryBeforeNextTurn();
+        const next = stringValue(payload.model);
+        const routed =
+          Object.hasOwn(payload, "model") &&
+          (isCCSwitchModel(next) ||
+            isCCSwitchModel(this.configuration.settings.model));
+        if (routed && isCCSwitchModel(next)) claudeModelRouting(next, {});
+        this.retireIdleQueryBeforeNextTurn(routed);
         await this.configuration.apply(payload);
         this.emitSessionState();
       });
@@ -998,6 +1010,19 @@ export class SessionRuntime {
     if (executionEpoch !== this.executionEpoch || this.sessionClosed) {
       throw new Error("Claude SDK query generation was retired");
     }
+    const selected = this.configuration.settings.model;
+    const routing = claudeModelRouting(selected, {
+      ...process.env,
+      ...claudeSettingsEnv(this.cwd || process.cwd()),
+      ...this.env
+    });
+    const queryEnv = routing.env;
+    const model = modelOptionValue(routing.model);
+    const overrides = claudeQueryOptionOverrides(this.claudeOptions);
+    if (isCCSwitchModel(selected) && overrides.extraArgs?.model) {
+      overrides.extraArgs = { ...overrides.extraArgs };
+      delete overrides.extraArgs.model;
+    }
     const generation = new QueryGeneration(
       ++this.nextQueryGenerationId,
       this.canceledQueryTailPending
@@ -1015,18 +1040,6 @@ export class SessionRuntime {
     // resumed generation (that delayed turn-2 identity past the 30s host
     // delivery timeout in C05).
     this.configuration.absorbPendingFlagsIntoQueryCreate();
-    // One settings snapshot feeds both the executable resolution and the SDK
-    // env, so the two can never disagree (and the settings hierarchy is read
-    // once per query creation).
-    const settingsEnv = claudeSettingsEnv(this.cwd || process.cwd());
-    const queryEnv = {
-      ...process.env,
-      ...settingsEnv,
-      ...this.env
-    };
-    // Same merge (and precedence) as queryOptions.env below, so an override
-    // set in Claude settings files is honored exactly like one from the
-    // process or session environment.
     const claudeExecutablePath = resolveClaudeCodeExecutablePath(queryEnv);
     const queryOptions: ClaudeQueryOptions = {
       cwd: this.cwd || process.cwd(),
@@ -1049,15 +1062,13 @@ export class SessionRuntime {
       ...(this.resumeQueries
         ? { resume: this.providerSessionId }
         : { sessionId: this.providerSessionId }),
-      ...(modelOptionValue(this.configuration.settings.model)
-        ? { model: modelOptionValue(this.configuration.settings.model) }
-        : {}),
+      ...(model ? { model } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       allowDangerouslySkipPermissions: allowBypassPermissions,
       ...(Object.keys(querySettings).length > 0
         ? { settings: querySettings }
         : {}),
-      ...claudeQueryOptionOverrides(this.claudeOptions),
+      ...overrides,
       hooks: queryGenerationHooks({
         generation,
         isActive: () => this.isQueryGenerationActive(generation),
@@ -1079,9 +1090,7 @@ export class SessionRuntime {
       hasModel: Boolean(modelOptionValue(this.configuration.settings.model)),
       hasResumeCursor: Boolean(this.resumeCursor),
       querySettingsKeys: Object.keys(querySettings),
-      claudeOptionKeys: Object.keys(
-        claudeQueryOptionOverrides(this.claudeOptions)
-      )
+      claudeOptionKeys: Object.keys(overrides)
     });
     try {
       generation.query = queryFactory({
@@ -1094,7 +1103,7 @@ export class SessionRuntime {
         hasInitializationResult:
           typeof generation.query.initializationResult === "function"
       });
-      if (startOptions.initialize || this.resumeQueries) {
+      if (startOptions.initialize || this.resumeQueries || this.initialized) {
         try {
           this.diagnostics.logAuthRefresh("query_initialization.begin", {
             restore: this.resumeQueries
@@ -1109,7 +1118,9 @@ export class SessionRuntime {
           }
           this.configuration.applyInitializationResult(
             initializationResult,
-            claudeModelSourceLabel(queryEnv)
+            claudeModelSourceLabel(queryEnv),
+            routing.options,
+            routing.defaultSource
           );
           this.initialized = true;
           this.resumeQueries = true;
@@ -1205,26 +1216,24 @@ export class SessionRuntime {
     );
   }
 
-  private retireIdleQueryBeforeNextTurn(): void {
-    if (!this.queryGeneration) {
+  private retireIdleQueryBeforeNextTurn(routingChange = false): void {
+    if (!routingChange && (!this.queryGeneration || this.turns.turnCount === 0))
+      return;
+    if (
+      (this.turns.activeTurn && !this.turns.activeTurn.settled) ||
+      this.turns.queue.some((turn) => !turn.settled) ||
+      this.activities.hasPendingBackgroundContinuation()
+    ) {
+      if (routingChange)
+        throw new Error(
+          "Claude session is busy. Wait for the active turn before switching providers."
+        );
       return;
     }
-    // The session.start() initialization query must stay until the first turn
-    // uses it. Only retire after at least one root turn has already settled.
-    if (this.turns.turnCount === 0) {
-      return;
-    }
-    if (this.turns.activeTurn && !this.turns.activeTurn.settled) {
-      return;
-    }
-    if (this.turns.queue.some((turn) => !turn.settled)) {
-      return;
-    }
-    if (this.activities.hasPendingBackgroundContinuation()) {
-      return;
-    }
+    if (!this.queryGeneration) return;
     this.executionEpoch += 1;
-    this.resumeQueries = true;
+    // A pre-prompt switch needs a fresh process but has no transcript to resume.
+    this.resumeQueries = this.restore || this.turns.turnCount > 0;
     QueryGeneration.retire(this.queryGeneration, () => {
       this.queryGeneration = undefined;
     });

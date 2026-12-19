@@ -224,6 +224,7 @@ export function useAgentGUIComposerPresentation(
     );
     return {
       sessionSettings,
+      modelSwitchSessionId: input.activeConversationId,
       draftSettings: {
         codexSaverMode:
           input.codexSaverModeEntryEnabled === true &&

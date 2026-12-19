@@ -1,4 +1,12 @@
 export const zhCNAgentGuiComposer = {
+  modelProviderSwitch: {
+    title: "切换模型供应商？",
+    description:
+      "下次发送消息时，已有对话内容可能会一并发送给 {{name}}。本次切换只影响当前会话",
+    confirm: "切换供应商",
+    cancel: "取消",
+    defaultProvider: "默认供应商"
+  },
   loadingOptions: "正在加载",
   composerOptionsLoadFailed: "配置加载失败",
   composerOptionsRetry: "重试",

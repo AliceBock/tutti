@@ -1,3 +1,26 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
+
+// os.homedir reads the platform environment directly on Windows.
+export function isolateClaudeHome(t: TestContext, home: string): void {
+  const isolated = {
+    HOME: home,
+    USERPROFILE: home,
+    CLAUDE_CONFIG_DIR: join(home, ".claude")
+  };
+  for (const [key, value] of Object.entries(isolated)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  assert.equal(homedir(), home);
+}
+
 import type {
   Options as ClaudeQueryOptions,
   SDKMessage

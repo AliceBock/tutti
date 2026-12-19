@@ -354,6 +354,11 @@ export class TurnLifecycle {
     this.failQueuedTurns(error);
   }
 
+  failQueuedTurn(turn: RuntimeTurn, error: string): void {
+    this.settleQueuedTurn(turn, "turn_failed", { error });
+    this.compactQueue();
+  }
+
   failQueuedTurns(error: string): void {
     for (const turn of this.turns) {
       if (turn.settled || turn === this.active) {

@@ -1,3 +1,4 @@
+import { modelProvider } from "./modelProvider";
 import type {
   AgentGUIComposerSettingOption,
   AgentGUIComposerSettingsVM
@@ -11,6 +12,15 @@ export function effectiveDefaultModelOption(
     return null;
   }
   const effectiveValue = composerSettings.effectiveModelValue?.trim();
+  const supplier = modelProvider("default", options);
+  if (supplier) {
+    const resolved = options.find(
+      (option) =>
+        option.value.endsWith("::" + effectiveValue) &&
+        modelProvider(option.value, options) === supplier
+    );
+    return resolved ?? { value: "default", label: supplier };
+  }
   if (!effectiveValue || effectiveValue.toLowerCase() === "default") {
     return null;
   }
@@ -26,7 +36,7 @@ export function effectiveDefaultModelOption(
   let best: AgentGUIComposerSettingOption | null = null;
   let bestTokenCount = 0;
   for (const option of options) {
-    if (option.value === "default") {
+    if (option.value === "default" || option.value.startsWith("cc-switch/")) {
       continue;
     }
     for (const candidate of [option.value, option.label]) {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { appendFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { claudeProjectId } from "./goalTranscript.ts";
 import test from "node:test";
 import type {
   Options as ClaudeQueryOptions,
@@ -11,7 +12,11 @@ import type {
 import { withSidecarEventSinkForTest } from "./eventSink.ts";
 import { SessionRuntime } from "./sessionRuntime.ts";
 import { sidecarClaudeOptionsFromPayload } from "./options.ts";
-import { isRecord, testCanUseToolOptions } from "./sessionRuntimeTestCommon.ts";
+import {
+  isolateClaudeHome,
+  isRecord,
+  testCanUseToolOptions
+} from "./sessionRuntimeTestCommon.ts";
 import {
   fakeContextUsageQuery,
   fakeSimpleResultQuery
@@ -1467,7 +1472,11 @@ test("system init follows goal_status written after SDK result", async () => {
   const tempDirectory = await mkdtemp(
     join(tmpdir(), "tutti-claude-goal-transcript-")
   );
-  const transcriptDirectory = join(tempDirectory, "projects", "-repo");
+  const transcriptDirectory = join(
+    tempDirectory,
+    "projects",
+    claudeProjectId(resolve("/repo"))
+  );
   const transcriptPath = join(
     transcriptDirectory,
     "provider-session-goal-status.jsonl"
@@ -1477,8 +1486,9 @@ test("system init follows goal_status written after SDK result", async () => {
   const restoreSink = withSidecarEventSinkForTest((event) =>
     events.push(event)
   );
+  let session: SessionRuntime | undefined;
   try {
-    const session = new SessionRuntime(
+    session = new SessionRuntime(
       "provider-session-goal-status",
       "/repo",
       { CLAUDE_CONFIG_DIR: tempDirectory },
@@ -1622,6 +1632,7 @@ test("system init follows goal_status written after SDK result", async () => {
       "the final goal evidence may arrive after the SDK result"
     );
   } finally {
+    await session?.close();
     restoreSink();
     await rm(tempDirectory, { recursive: true, force: true });
   }
@@ -1632,7 +1643,11 @@ test("resume tails the known session transcript without system init", async () =
   const tempDirectory = await mkdtemp(
     join(tmpdir(), "tutti-claude-goal-resume-")
   );
-  const transcriptDirectory = join(tempDirectory, "projects", "-repo");
+  const transcriptDirectory = join(
+    tempDirectory,
+    "projects",
+    claudeProjectId(resolve("/repo"))
+  );
   const transcriptPath = join(
     transcriptDirectory,
     "provider-session-goal-resume.jsonl"
@@ -1654,8 +1669,9 @@ test("resume tails the known session transcript without system init", async () =
   const restoreSink = withSidecarEventSinkForTest((event) =>
     events.push(event)
   );
+  let session: SessionRuntime | undefined;
   try {
-    const session = new SessionRuntime(
+    session = new SessionRuntime(
       "provider-session-goal-resume",
       "/repo",
       { CLAUDE_CONFIG_DIR: tempDirectory },
@@ -1721,6 +1737,7 @@ test("resume tails the known session transcript without system init", async () =
       status: "complete"
     });
   } finally {
+    await session?.close();
     restoreSink();
     await rm(tempDirectory, { recursive: true, force: true });
   }
@@ -1779,7 +1796,13 @@ test("query enables bypass permission capability for later live mode switch", as
   }
 });
 
-test("session start emits SDK model config options from initialization", async () => {
+test("session start emits SDK model config options from initialization", async (t) => {
+  // A workstation's CC Switch catalog must not augment this native SDK fixture.
+  const home = await mkdtemp(join(tmpdir(), "claude-native-catalog-"));
+  isolateClaudeHome(t, home);
+  t.after(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
   const events: Array<{ type: string; payload?: Record<string, unknown> }> = [];
   const restoreSink = withSidecarEventSinkForTest((event) =>
     events.push(event)

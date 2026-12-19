@@ -1,4 +1,5 @@
 import type { PermissionMode, Settings } from "@anthropic-ai/claude-agent-sdk";
+import { isCCSwitchModel } from "./ccSwitchModels.ts";
 import { booleanValue, stringValue } from "./runtimeValues.ts";
 import {
   canBypassPermissions,
@@ -118,15 +119,40 @@ export class SessionConfiguration {
     }
   }
 
-  applyInitializationResult(value: unknown, modelSourceLabel = ""): void {
+  applyInitializationResult(
+    value: unknown,
+    modelSourceLabel = "",
+    routes: SidecarConfigOption["options"] = [],
+    defaultSource?: string
+  ): void {
     const result = recordValue(value);
     if (!result) {
       return;
     }
-    const modelOptions = sidecarModelOptionsFromInitializationResult(
+    let modelOptions = sidecarModelOptionsFromInitializationResult(
       result,
-      modelSourceLabel
+      defaultSource ?? modelSourceLabel
     );
+    if (routes.length) {
+      // An explicit route's SDK aliases belong to that process only. Default
+      // always returns to the user's ordinary (unmodified) Claude environment.
+      if (defaultSource || isCCSwitchModel(this.settings.model)) {
+        const legacy = modelOptions.filter(
+          (option) =>
+            option.value !== "default" && option.value === this.settings.model
+        );
+        modelOptions = [
+          {
+            value: "default",
+            name: defaultSource ? "Default (" + defaultSource + ")" : "Default"
+          },
+          ...legacy
+        ];
+      } else if (!modelOptions.some((option) => option.value === "default")) {
+        modelOptions.unshift({ value: "default", name: "Default" });
+      }
+      modelOptions.push(...routes);
+    }
     if (modelOptions.length === 0) {
       return;
     }
@@ -259,6 +285,7 @@ export class SessionConfiguration {
     }
     const lower = requested.toLowerCase();
     const matched = modelOption.options.find((option) => {
+      if (isCCSwitchModel(option.value)) return false;
       const value = option.value.toLowerCase();
       const name = option.name.toLowerCase();
       const baseName = name.replace(/\s*\([^()]*\)\s*$/u, "");

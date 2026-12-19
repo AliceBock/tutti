@@ -181,6 +181,91 @@ describe("AgentModelReasoningDropdown", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("asks before sending history to another model supplier and supports cancel", async () => {
+    const onSettingsChange = vi.fn();
+    const deep = "cc-switch/deepseek::flash";
+    const cloud = "cc-switch/ollama::flash";
+    const settings = {
+      ...composerModelSettings(),
+      modelSwitchSessionId: "existing",
+      selectedModelValue: deep,
+      availableModels: [
+        { label: "flash (DeepSeek)", value: deep },
+        { label: "flash (Ollama Cloud)", value: cloud }
+      ]
+    };
+    render(
+      <AgentModelReasoningDropdown
+        composerSettings={settings}
+        labels={modelSettingsLabels}
+        onSettingsChange={onSettingsChange}
+      />
+    );
+    async function chooseCloud() {
+      const trigger = screen.getByRole("button", { name: "Model" });
+      expect(trigger).toHaveTextContent("DeepSeek");
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      const rows = await screen.findAllByTestId("agent-gui-model-option");
+      const row = rows.find((item) =>
+        item.textContent?.includes("Ollama Cloud")
+      );
+      expect(row).toBeDefined();
+      fireEvent.click(row!, { detail: 0 });
+      expect(await screen.findByRole("dialog")).toHaveTextContent(
+        "Ollama Cloud"
+      );
+      expect(onSettingsChange).not.toHaveBeenCalled();
+    }
+    await chooseCloud();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await chooseCloud();
+    fireEvent.click(screen.getByRole("button", { name: "Switch provider" }));
+    expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({ model: cloud });
+  });
+
+  it.each([
+    { session: "existing", current: "cc-switch/deepseek::flash" },
+    { session: "existing", current: "default" },
+    { session: null, current: "cc-switch/ollama::flash" }
+  ])(
+    "selects without a dialog for a draft or the same supplier ($session, $current)",
+    async ({ session, current }) => {
+      const onSettingsChange = vi.fn();
+      const pro = "cc-switch/deepseek::pro";
+      render(
+        <AgentModelReasoningDropdown
+          composerSettings={{
+            ...composerModelSettings(),
+            modelSwitchSessionId: session,
+            selectedModelValue: current,
+            availableModels: [
+              { value: "default", label: "Default (DeepSeek)" },
+              { value: "cc-switch/deepseek::flash", label: "flash (DeepSeek)" },
+              {
+                value: "cc-switch/ollama::flash",
+                label: "flash (Ollama Cloud)"
+              },
+              { value: pro, label: "pro (DeepSeek)" }
+            ]
+          }}
+          labels={modelSettingsLabels}
+          onSettingsChange={onSettingsChange}
+        />
+      );
+      fireEvent.keyDown(screen.getByRole("button", { name: "Model" }), {
+        key: "Enter"
+      });
+      const rows = await screen.findAllByTestId("agent-gui-model-option");
+      fireEvent.click(
+        rows.find((item) => item.textContent?.includes("Pro (DeepSeek)"))!,
+        { detail: 0 }
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(onSettingsChange).toHaveBeenCalledExactlyOnceWith({ model: pro });
+    }
+  );
+
   it("shows the typed model consumption multiplier", async () => {
     render(
       <TooltipProvider delayDuration={0}>

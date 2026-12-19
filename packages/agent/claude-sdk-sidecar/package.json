@@ -9,6 +9,7 @@
     "src/authDiagnostics.ts",
     "src/backgroundTaskLifecycle.ts",
     "src/cancelDiagnostics.ts",
+    "src/ccSwitchModels.ts",
     "src/compaction.ts",
     "src/errors.ts",
     "src/eventSink.ts",
