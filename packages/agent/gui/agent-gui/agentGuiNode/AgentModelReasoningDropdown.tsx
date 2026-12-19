@@ -133,7 +133,9 @@ export function AgentModelReasoningDropdown({
       )}
       aria-label={`${labels.modelLabel} / ${labels.reasoningLabel}`}
       data-agent-model-reasoning-trigger="true"
-      data-agent-model-source={menu.trigger.modelSource ? "true" : undefined}
+      data-agent-model-source={
+        menu.trigger.modelSourceSuffix ? "true" : undefined
+      }
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         {menu.speed.show && menu.trigger.isFast ? (
@@ -147,13 +149,13 @@ export function AgentModelReasoningDropdown({
         {menu.trigger.showCombined ? (
           <ComposerModelLabel
             label={menu.trigger.combinedLabel}
-            source={menu.trigger.modelSource}
+            sourceSuffix={menu.trigger.modelSourceSuffix}
           />
         ) : (
           <>
             <ComposerModelLabel
               label={menu.trigger.modelLabel}
-              source={menu.trigger.modelSource}
+              sourceSuffix={menu.trigger.modelSourceSuffix}
             />
             <span className="shrink-0">{menu.trigger.reasoningLabel}</span>
           </>
@@ -483,7 +485,7 @@ function ComposerMenuOptionItems({
               <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
                 <ComposerModelLabel
                   label={option.label}
-                  source={option.modelSource}
+                  sourceSuffix={option.modelSourceSuffix}
                   className="leading-[1.15]"
                 />
                 {option.summary && option.summary.length > 0 ? (
@@ -509,7 +511,7 @@ function ComposerMenuOptionItems({
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ComposerModelLabel
                     label={option.label}
-                    source={option.modelSource}
+                    sourceSuffix={option.modelSourceSuffix}
                     className="leading-[1.15]"
                   />
                   {showTooltipDescription && option.description ? (
