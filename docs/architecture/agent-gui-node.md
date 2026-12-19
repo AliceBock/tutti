@@ -2500,10 +2500,17 @@ keep that source suffix so identically named models from different providers
 remain distinguishable. Claude Code sidecar model options likewise append the
 configured `ANTHROPIC_BASE_URL` host as their source suffix, and the Composer
 preserves endpoint-shaped source qualifiers in both option and trigger labels.
-The reasoning menu opens directly with the selected
-model's advertised levels, and the
-permission menu uses the target's mapped modes. Opening the reasoning menu
-does not refresh or open the model catalog. `computerUse` and gated
+On a cold cache, the daemon does not reuse historical model catalogs for
+auth-scoped providers such as Claude Code. The stored session has no catalog
+auth scope to verify against the current endpoint. An active runtime or the
+existing discovery path supplies the catalog.
+The menu model identifies the source suffix separately from the full label.
+Both composer triggers and menu rows can wrap that suffix onto its own line
+when space is limited. Hovering the label reveals the full text. Model
+selection and search still use the original value and full label respectively.
+The reasoning menu opens directly with the selected model's advertised levels,
+and the permission menu uses the target's mapped modes. Opening the reasoning
+menu does not refresh or open the model catalog. `computerUse` and gated
 `codexSaverMode` remain hidden
 until an embedding activation seam preserves and authorizes them end to end. A
 settings change returns a typed patch to the host, which refreshes authority

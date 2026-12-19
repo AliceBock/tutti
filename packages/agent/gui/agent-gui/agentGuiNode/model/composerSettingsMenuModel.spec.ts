@@ -393,6 +393,7 @@ describe("buildComposerModelMenuModel", () => {
     expect(menu.trigger.modelLabel).toBe(
       "Deepseek-V4.1-Flash:1214 (ollama-cloud)"
     );
+    expect(menu.trigger.modelSourceSuffix).toBe(" (ollama-cloud)");
     expect(menu.model.options.map((option) => option.label)).toEqual([
       "Deepseek-V4.1-Flash:1214 (ollama-cloud)",
       "DeepSeek-V4.1-Flash (DeepSeek)",
@@ -452,6 +453,10 @@ describe("buildComposerModelMenuModel", () => {
     );
 
     expect(menu.trigger.modelLabel).toBe("Deepseek-Flash (api.deepseek.com)");
+    expect(menu.trigger.modelSourceSuffix).toBe(" (api.deepseek.com)");
+    expect(
+      menu.model.options.map((option) => option.modelSourceSuffix)
+    ).toEqual([undefined, " (api.deepseek.com)", " (api.deepseek.com)"]);
     expect(menu.model.options.map((option) => option.label)).toEqual([
       "Default",
       "Deepseek-V4-Pro (api.deepseek.com)",
@@ -476,6 +481,7 @@ describe("buildComposerModelMenuModel", () => {
     expect(defaultMenu.trigger.modelLabel).toBe(
       "Default (Deepseek-V4-Pro · api.deepseek.com)"
     );
+    expect(defaultMenu.trigger.modelSourceSuffix).toBe(" · api.deepseek.com)");
   });
 
   it("still strips non-provider parenthetical notes from unqualified labels", () => {
@@ -500,6 +506,7 @@ describe("buildComposerModelMenuModel", () => {
     );
 
     expect(menu.trigger.modelLabel).toBe("Claude Sonnet");
+    expect(menu.trigger.modelSourceSuffix).toBeUndefined();
     expect(menu.model.options[0]?.label).toBe("Claude Sonnet");
   });
 

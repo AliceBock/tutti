@@ -229,6 +229,47 @@ func TestGetComposerOptionsClaudeCodeSkipsStaleRunningSessionModelsAfterInvalida
 	}
 }
 
+func TestGetComposerOptionsClaudeCodeRediscoversSourceAfterRestart(t *testing.T) {
+	t.Setenv("TUTTI_STATE_DIR", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("ANTHROPIC_BASE_URL", "https://api.deepseek.com/anthropic")
+	catalog := func(label string) map[string]any {
+		return map[string]any{"configOptions": []any{map[string]any{
+			"id": "model", "currentValue": "sonnet",
+			"options": []any{map[string]any{"value": "sonnet", "name": label}},
+		}}}
+	}
+	const current = "deepseek-flash (api.deepseek.com)"
+	runtime := newFakeRuntime()
+	runtime.startHook = func(_ RuntimeStartInput, session ProviderRuntimeSession) ProviderRuntimeSession {
+		session.RuntimeContext = catalog(current)
+		return session
+	}
+	service := newIsolatedAgentService(runtime)
+	service.LiveModelDiscoveryDeleteDelay = time.Hour
+	service.SessionReader = fakeSessionReader{sessions: map[string]PersistedSession{
+		"ws-1:previous": {
+			ID: "previous", WorkspaceID: "ws-1", Provider: "claude-code",
+			InternalRuntimeContext: catalog("deepseek-flash (ollama.com)"), UpdatedAtUnixMS: 1000,
+		},
+	}}
+	for range 2 {
+		options, err := service.GetComposerOptions(context.Background(), ComposerOptionsInput{
+			Provider: "claude-code", WorkspaceID: "ws-1", Cwd: "/repo",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		models := options.ModelConfig.Options
+		if len(models) != 1 || models[0].Value != "sonnet" || models[0].Label != current {
+			t.Fatalf("got %#v, want the current endpoint with the original alias", models)
+		}
+	}
+	if len(runtime.startCalls) != 1 {
+		t.Fatalf("got %d discovery calls, want one", len(runtime.startCalls))
+	}
+}
+
 func TestGetComposerOptionsClaudeCodeStartsHiddenDiscoveryOnceAcrossWorkspacesAndCallerCwds(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("TUTTI_STATE_DIR", stateDir)

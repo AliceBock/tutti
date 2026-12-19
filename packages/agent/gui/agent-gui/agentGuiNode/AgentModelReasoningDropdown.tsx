@@ -11,6 +11,7 @@ import {
 } from "react";
 import { translate } from "../../i18n/index";
 import styles from "./AgentGUINode.styles";
+import { ComposerModelLabel } from "./ComposerModelLabel";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -132,6 +133,9 @@ export function AgentModelReasoningDropdown({
       )}
       aria-label={`${labels.modelLabel} / ${labels.reasoningLabel}`}
       data-agent-model-reasoning-trigger="true"
+      data-agent-model-source={
+        menu.trigger.modelSourceSuffix ? "true" : undefined
+      }
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         {menu.speed.show && menu.trigger.isFast ? (
@@ -143,10 +147,16 @@ export function AgentModelReasoningDropdown({
           />
         ) : null}
         {menu.trigger.showCombined ? (
-          <span className="min-w-0 truncate">{menu.trigger.combinedLabel}</span>
+          <ComposerModelLabel
+            label={menu.trigger.combinedLabel}
+            sourceSuffix={menu.trigger.modelSourceSuffix}
+          />
         ) : (
           <>
-            <span className="min-w-0 truncate">{menu.trigger.modelLabel}</span>
+            <ComposerModelLabel
+              label={menu.trigger.modelLabel}
+              sourceSuffix={menu.trigger.modelSourceSuffix}
+            />
             <span className="shrink-0">{menu.trigger.reasoningLabel}</span>
           </>
         )}
@@ -473,9 +483,11 @@ function ComposerMenuOptionItems({
           >
             {showModelTooltip ? (
               <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
-                <span className="min-w-0 truncate leading-[1.15]">
-                  {option.label}
-                </span>
+                <ComposerModelLabel
+                  label={option.label}
+                  sourceSuffix={option.modelSourceSuffix}
+                  className="leading-[1.15]"
+                />
                 {option.summary && option.summary.length > 0 ? (
                   <span className="flex min-w-0 shrink-0 items-baseline gap-1.5 overflow-hidden text-[var(--agent-gui-text-tertiary)]">
                     {option.summary.map((summary) => (
@@ -497,9 +509,11 @@ function ComposerMenuOptionItems({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="min-w-0 truncate leading-[1.15]">
-                    {option.label}
-                  </span>
+                  <ComposerModelLabel
+                    label={option.label}
+                    sourceSuffix={option.modelSourceSuffix}
+                    className="leading-[1.15]"
+                  />
                   {showTooltipDescription && option.description ? (
                     <ComposerOptionInfoTooltip
                       description={option.description}

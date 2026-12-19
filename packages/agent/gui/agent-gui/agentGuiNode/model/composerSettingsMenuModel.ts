@@ -1,12 +1,18 @@
-import type {
-  AgentGUIComposerSettingOption,
-  AgentGUIComposerSettingsVM
-} from "./agentGuiNodeTypes";
+import type { AgentGUIComposerSettingsVM } from "./agentGuiNodeTypes";
 import {
   collapseModelOptionsToLatest,
   groupModelOptionsByVendor
 } from "./modelFamilies";
+import {
+  defaultModelDisplayLabel,
+  formatModelDisplayLabel,
+  modelOptionDisplayLabel,
+  shortModelDisplayLabel,
+  type ModelDisplayLabel
+} from "./modelDisplayLabel";
 import { effectiveDefaultModelOption } from "./effectiveDefaultModel";
+
+export { formatModelDisplayLabel } from "./modelDisplayLabel";
 
 // Labels for the composer settings menus. Lives here (next to the pure menu
 // model) so the model + the presentational component share one source; the
@@ -53,9 +59,8 @@ export type AgentComposerSettingsMenuLabels = {
   };
 };
 
-export interface ComposerMenuOption {
+export interface ComposerMenuOption extends ModelDisplayLabel {
   value: string;
-  label: string;
   description?: string;
   summary?: string[];
   tooltip?: ComposerModelOptionTooltip;
@@ -105,6 +110,7 @@ export interface ComposerModelMenuModel {
   trigger: {
     isFast: boolean;
     modelLabel: string;
+    modelSourceSuffix?: string;
     reasoningLabel: string;
     combinedLabel: string;
     /** Render the single combined label vs. model + reasoning separately. */
@@ -183,7 +189,7 @@ export function buildComposerModelMenuModel(
     composerSettings,
     modelItems
   );
-  const modelLabel = resolveSelectedModelLabel(
+  const { label: modelLabel, modelSourceSuffix } = resolveSelectedModelLabel(
     composerSettings,
     labels,
     effectiveDefaultModel
@@ -205,6 +211,7 @@ export function buildComposerModelMenuModel(
     trigger: {
       isFast: selectedSpeedValue === "fast",
       modelLabel,
+      modelSourceSuffix,
       reasoningLabel,
       combinedLabel:
         modelLabel === reasoningLabel
@@ -327,7 +334,7 @@ function modelMenuOptionFromSettingOption(
   const resolvedOption =
     option.value === "default" ? effectiveDefaultModel : null;
   const defaultLabel = shortModelDisplayLabel(labels.defaultModel);
-  const displayLabel =
+  const display =
     option.value === "default"
       ? defaultModelDisplayLabel(defaultLabel, resolvedOption)
       : modelOptionDisplayLabel(option);
@@ -344,12 +351,12 @@ function modelMenuOptionFromSettingOption(
   const presentation = modelOptionPresentation({
     consumptionMultiplier,
     description,
-    label: displayLabel,
+    label: display.label,
     labels
   });
   return {
     value: option.value,
-    label: option.value === "default" ? displayLabel : presentation.label,
+    ...display,
     ...(description ? { description } : {}),
     ...(presentation.summary.length > 0
       ? { summary: presentation.summary }
@@ -377,7 +384,6 @@ function modelOptionPresentation(input: {
     | "speedOptionFast"
   >;
 }): {
-  label: string;
   summary: string[];
   tooltip?: ComposerModelOptionTooltip;
 } {
@@ -414,7 +420,7 @@ function modelOptionPresentation(input: {
             : {})
         }
       : undefined;
-  return { label, summary, ...(tooltip ? { tooltip } : {}) };
+  return { summary, ...(tooltip ? { tooltip } : {}) };
 }
 
 function uniqueNonEmpty(values: Array<string | null | undefined>): string[] {
@@ -534,88 +540,6 @@ function speedFromText(text: string): "fast" | undefined {
   return /\bfast\b/i.test(text) ? "fast" : undefined;
 }
 
-export function formatModelDisplayLabel(label: string): string {
-  const trimmed = label.trim();
-  if (!trimmed) {
-    return label;
-  }
-  const capitalized = trimmed.replace(
-    /(^|[^A-Za-z0-9])([A-Za-z])/g,
-    (_match, prefix: string, letter: string) =>
-      `${prefix}${letter.toUpperCase()}`
-  );
-  return capitalized.replace(/gpt/gi, "GPT");
-}
-
-function shortModelDisplayLabel(label: string): string {
-  const formatted = formatModelDisplayLabel(label.replace(/\([^)]*\)/g, ""));
-  const family = formatted.trim().split(/\s+/)[0];
-  switch (family?.toLowerCase()) {
-    case "default":
-    case "opus":
-    case "sonnet":
-    case "haiku":
-      return family;
-    default:
-      return formatted.trim() || label;
-  }
-}
-
-// Model catalogs can qualify option values as `provider::model` or append an
-// endpoint host such as `(api.deepseek.com)` to the label. Keep that source
-// suffix in the rendered label so identically named models from different
-// providers remain distinguishable in the picker, trigger, and search results.
-function modelOptionDisplayLabel(
-  option: Pick<AgentGUIComposerSettingOption, "label" | "value">
-): string {
-  const providerSeparator = option.value.indexOf("::");
-  const providerFallback =
-    providerSeparator > 0
-      ? option.value.slice(0, providerSeparator).trim()
-      : "";
-  const trailingSource = option.label.match(/^(.*?)\s*\(([^()]*)\)\s*$/u);
-  const trailingSourceText = trailingSource?.[2]?.trim() ?? "";
-  const keepTrailingSource =
-    providerSeparator > 0 || isModelSourceQualifier(trailingSourceText);
-  if (!keepTrailingSource) {
-    return shortModelDisplayLabel(option.label);
-  }
-  const rawModelLabel = trailingSource?.[1] ?? option.label;
-  const source = (keepTrailingSource ? trailingSourceText : "") || providerFallback;
-  const qualifiedPrefix = `${providerFallback}::`;
-  const modelLabel =
-    providerFallback && rawModelLabel.startsWith(qualifiedPrefix)
-      ? rawModelLabel.slice(qualifiedPrefix.length)
-      : rawModelLabel;
-  const formattedModelLabel = shortModelDisplayLabel(modelLabel);
-  return source ? `${formattedModelLabel} (${source})` : formattedModelLabel;
-}
-
-function isModelSourceQualifier(value: string): boolean {
-  const source = value.trim();
-  if (!source) {
-    return false;
-  }
-  return /^(?:localhost|\[[0-9a-f:]+\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d+)?$/iu.test(
-    source
-  );
-}
-
-function defaultModelDisplayLabel(
-  defaultLabel: string,
-  resolvedOption: AgentGUIComposerSettingOption | null
-): string {
-  if (!resolvedOption) {
-    return defaultLabel;
-  }
-  const resolvedLabel = modelOptionDisplayLabel(resolvedOption);
-  const source = resolvedLabel.match(/^(.*) \(([^()]*)\)$/u);
-  if (source && isModelSourceQualifier(source[2] ?? "")) {
-    return `${defaultLabel} (${source[1]} · ${source[2]})`;
-  }
-  return `${defaultLabel} (${resolvedLabel})`;
-}
-
 export function resolveModelDescription(
   description: string | undefined,
   labels: Pick<AgentComposerSettingsMenuLabels, "modelDescriptions">
@@ -647,7 +571,7 @@ function resolveSelectedModelLabel(
   effectiveDefaultModel:
     | AgentGUIComposerSettingsVM["availableModels"][number]
     | null
-): string {
+): ModelDisplayLabel {
   const selectedValue = selectedComposerModelValue(composerSettings);
   const selected = modelOptionsWithSelectedValue(composerSettings).find(
     (option) => option.value === selectedValue
@@ -667,16 +591,16 @@ function resolveSelectedModelLabel(
     composerSettings.isSettingsLoading ||
     composerSettings.isModelOptionsLoading === true
   ) {
-    return labels.loadingOptions;
+    return { label: labels.loadingOptions };
   }
   if (composerSettings.modelUnavailable) {
-    return labels.inheritedUnavailable;
+    return { label: labels.inheritedUnavailable };
   }
   const firstAvailableModel = composerSettings.availableModels[0];
   if (firstAvailableModel) {
     return modelOptionDisplayLabel(firstAvailableModel);
   }
-  return labels.defaultModel;
+  return { label: labels.defaultModel };
 }
 
 function resolveSelectedReasoningLabel(

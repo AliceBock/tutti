@@ -88,6 +88,12 @@ func (s *Service) persistedLiveModelFallback(workspaceID string, cwd string, pro
 }
 
 func (s *Service) persistedLiveModelFallbackForScope(scope composerLiveModelScope, now time.Time) ([]ComposerConfigOptionValue, bool) {
+	// Historical sessions have no catalog auth scope. Seeding the current
+	// account's cache with one can resurrect another endpoint's model names
+	// after restart. Only a live session or discovery can verify that catalog.
+	if scope.authScope != "" {
+		return nil, false
+	}
 	cacheKey := scope.key()
 	s.liveModelDiscoveryMu.Lock()
 	missedAtUnixMS := s.liveModelPersistedScanMissAtUnixMS[cacheKey]

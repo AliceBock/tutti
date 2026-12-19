@@ -10221,6 +10221,10 @@ html[data-theme="light"] [data-message-center-item-id].agent-gui-edge-glow {
   overflow: hidden;
 }
 
+.agent-gui-node__composer-menu-trigger[data-agent-model-source="true"] {
+  max-width: min(100%, 320px);
+}
+
 .agent-gui-node__composer-menu-trigger[data-agent-model-reasoning-trigger="true"]:hover:not(
     :disabled
   ) {
