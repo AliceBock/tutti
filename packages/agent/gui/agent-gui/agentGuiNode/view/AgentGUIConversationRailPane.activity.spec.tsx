@@ -1,5 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  type RenderOptions
+} from "@testing-library/react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { toast, TooltipProvider } from "@tutti-os/ui-system";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentActivitySnapshot } from "@tutti-os/agent-activity-core";
@@ -13,12 +19,80 @@ import type { useAgentGUIConversationRailQuery } from "../controller/useAgentGUI
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
 import { AgentGUIConversationRailPane } from "./AgentGUIConversationRailPane";
 import { createAgentGUIConversationActivityController } from "../controller/agentGUIConversationActivityController";
+import { createLocalAgentGUIAgentTarget } from "../../../agentTargets";
+import { AgentTargetInfoRendererProvider } from "../../../shared/AgentTargetInfoRendererContext";
+import type { AgentGUIAgentTargetInfoRenderer } from "../../../types";
 
 describe("AgentGUIConversationRailPane Activity capability", () => {
   it("fails closed when the host does not opt in", () => {
     renderPane({ capability: false });
 
     expect(screen.queryByTestId("agent-gui-activity-view-toggle")).toBeNull();
+  });
+
+  it("keeps a draft and the rail toolbar usable after a tooltip update loop", async () => {
+    let shouldFail = true;
+    const target = createLocalAgentGUIAgentTarget("codex");
+    function TooltipBody() {
+      const [, update] = useState(0);
+      useLayoutEffect(() => {
+        if (shouldFail) update((value) => value + 1);
+      });
+      return <span>Target details</span>;
+    }
+    const onCaughtError = vi.fn();
+    renderPane({
+      capability: false,
+      conversations: [
+        {
+          ...conversationFixture(),
+          agentTargetId: target.agentTargetId,
+          railSectionKey: "conversations"
+        }
+      ],
+      onCaughtError,
+      runtimeRailMemberships: [
+        {
+          id: "conversations",
+          kind: "conversations",
+          project: null,
+          sessionIds: ["session-1"]
+        }
+      ],
+      runtimeSectionsEnabled: true,
+      siblings: <input aria-label="Draft" />,
+      targetInfoRenderer: () => <TooltipBody />
+    });
+
+    const draft = screen.getByRole("textbox", { name: "Draft" });
+    fireEvent.change(draft, { target: { value: "Unsent draft" } });
+    fireEvent.focus(screen.getByRole("button", { name: /Session 1/ }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Could not load sessions"
+    );
+    expect(onCaughtError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("Maximum update depth exceeded")
+      }),
+      expect.anything()
+    );
+    expect(screen.getByRole("textbox", { name: "Draft" })).toBe(draft);
+    expect(draft).toHaveValue("Unsent draft");
+    expect(screen.getByPlaceholderText("Search sessions")).toBeEnabled();
+
+    // A still-broken descendant must return to the fallback after one retry.
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.focus(screen.getByRole("button", { name: /Session 1/ }));
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+
+    shouldFail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.focus(screen.getByRole("button", { name: /Session 1/ }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Target details"
+    );
+    expect(draft).toHaveValue("Unsent draft");
   });
 
   it("surfaces a rail load failure with a retry action", () => {
@@ -232,7 +306,10 @@ function renderPane({
   runtimeSectionsEnabled = false,
   retryRuntimeRail = vi.fn(() => Promise.resolve()),
   activityConversations: requestedActivityConversations,
-  conversations: requestedConversations
+  conversations: requestedConversations,
+  onCaughtError,
+  siblings,
+  targetInfoRenderer
 }: {
   capability: boolean;
   hasUnreadCompletion?: boolean;
@@ -247,6 +324,9 @@ function renderPane({
   retryRuntimeRail?: () => Promise<void>;
   activityConversations?: AgentGUIConversationSummary[];
   conversations?: AgentGUIConversationSummary[];
+  onCaughtError?: RenderOptions["onCaughtError"];
+  siblings?: ReactNode;
+  targetInfoRenderer?: AgentGUIAgentTargetInfoRenderer;
 }) {
   const conversation = conversationFixture({ hasUnreadCompletion });
   const activityConversations = requestedActivityConversations ?? [
@@ -325,9 +405,16 @@ function renderPane({
   return render(
     <AgentGUIRuntimeProvider runtime={runtime}>
       <TooltipProvider>
-        <PaneHarness />
+        <AgentTargetInfoRendererProvider
+          agentTargets={[createLocalAgentGUIAgentTarget("codex")]}
+          renderer={targetInfoRenderer}
+        >
+          <PaneHarness />
+          {siblings}
+        </AgentTargetInfoRendererProvider>
       </TooltipProvider>
-    </AgentGUIRuntimeProvider>
+    </AgentGUIRuntimeProvider>,
+    { onCaughtError }
   );
 }
 

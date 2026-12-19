@@ -2,6 +2,7 @@ import { Button as SystemButton } from "@tutti-os/ui-system";
 import { AgentConversationListSkeleton } from "../AgentConversationListSkeleton";
 import type { AgentGUINodeViewModel } from "../model/agentGuiNodeTypes";
 import { AgentGUIConversationRailLoadError } from "./AgentGUIConversationRailLoadError";
+import { AgentGUIConversationRailRenderBoundary } from "./AgentGUIConversationRailRenderBoundary";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
 import styles from "../AgentGUINode.styles";
 
@@ -59,7 +60,10 @@ export function AgentGUIConversationRailContentState({
   );
 
   return (
-    <>
+    <AgentGUIConversationRailRenderBoundary
+      errorLabel={labels.conversationsLoadFailed}
+      retryLabel={labels.retryConversations}
+    >
       {railError && !hasRailContent ? (
         <AgentGUIConversationRailLoadError
           errorLabel={labels.conversationsLoadFailed}
@@ -68,6 +72,6 @@ export function AgentGUIConversationRailContentState({
         />
       ) : null}
       {railError && !hasRailContent ? null : content}
-    </>
+    </AgentGUIConversationRailRenderBoundary>
   );
 }

@@ -8,9 +8,11 @@ import { NativeTooltipSuppressor } from "./lib/nativeTooltipSuppression";
 import {
   createReactRootErrorLogger,
   createRenderStormTracker,
-  installBrowserCrashLogging
+  installBrowserCrashLogging,
+  trackRendererInteractions
 } from "./lib/reactDiagnostics";
 import { createRendererDiagnosticSink } from "./app/windows/createRendererDiagnosticsContainer";
+import { RendererWindowErrorBoundary } from "./app/windows/RendererWindowErrorBoundary";
 import { DesktopToastProvider } from "./lib/toast";
 import { registerDesktopPastedTextMention } from "./features/workspace-agent/services/registerDesktopPastedTextMention";
 import { registerBrowserElementMention } from "@tutti-os/agent-gui/workbench/browser-element-context";
@@ -49,6 +51,7 @@ const rendererApp =
     : application;
 const logReactRootError = createReactRootErrorLogger({
   captureOwnerStack: React.captureOwnerStack,
+  getRecentInteractions: trackRendererInteractions(window),
   logRendererDiagnostic
 });
 
@@ -88,7 +91,17 @@ function createProfiledRendererApp(
 
 createRoot(root, {
   onCaughtError(error, errorInfo) {
-    logReactRootError("caught", error, errorInfo);
+    const boundary = errorInfo.errorBoundary as
+      | (React.Component & {
+          constructor: { displayName?: string };
+          getRecoveryDiagnostics?: () => Record<string, number>;
+        })
+      | undefined;
+    logReactRootError("caught", error, {
+      componentStack: errorInfo.componentStack ?? undefined,
+      boundary: boundary?.constructor.displayName,
+      recoveryDiagnostics: boundary?.getRecoveryDiagnostics?.()
+    });
   },
   onRecoverableError(error, errorInfo) {
     logReactRootError("recoverable", error, errorInfo);
@@ -98,11 +111,13 @@ createRoot(root, {
   }
 }).render(
   <StrictMode>
-    <I18nProvider>
-      <TooltipProvider>
-        <NativeTooltipSuppressor />
-        <DesktopToastProvider>{rendererApp}</DesktopToastProvider>
-      </TooltipProvider>
-    </I18nProvider>
+    <RendererWindowErrorBoundary>
+      <I18nProvider>
+        <TooltipProvider>
+          <NativeTooltipSuppressor />
+          <DesktopToastProvider>{rendererApp}</DesktopToastProvider>
+        </TooltipProvider>
+      </I18nProvider>
+    </RendererWindowErrorBoundary>
   </StrictMode>
 );

@@ -835,7 +835,19 @@
   `Maximum update depth exceeded`, but the current stack only points at the
   component that called `setState`.
 - Quick checks:
-  First inspect state-sync diagnostics. Enable the renderer-wide React Profiler
+  First inspect state-sync diagnostics and `react.caught` or `react.uncaught`
+  in `tutti-desktop.log`. For error #185, the stack identifies the update that
+  reached React's limit. Trace preceding writes separately. For example, a
+  Portal mount may be the last update in a chain that began in another subtree.
+  A caught event identifies the recovery boundary when it supplies a stable
+  name. `railBoundaryCommits` counts the updates that reached the list boundary
+  over `railBoundaryCommitWindowMs`. Descendant-only commits are excluded.
+  Recent interaction breadcrumbs record event types, coarse screen areas, and
+  relative times for correlation with state-sync logs.
+  A Rail list render failure shows a local Retry action. If a failure reaches
+  the Desktop window boundary, the window offers a manual retry that remounts
+  the React tree in the current renderer. View-local state can reset.
+  Enable the renderer-wide React Profiler
   only when its render-storm diagnostics are needed by launching with
   `VITE_TUTTI_REACT_PROFILER=1`; leave it off for Chrome Performance captures
   on large workspaces because React dev component tracks can make trace

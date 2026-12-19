@@ -4,7 +4,9 @@ type DiagnosticConsole = Pick<
 >;
 
 type ReactErrorInfo = {
+  boundary?: string;
   componentStack?: string;
+  recoveryDiagnostics?: Record<string, number>;
 };
 
 type ReactErrorKind = "caught" | "recoverable" | "uncaught";
@@ -12,6 +14,7 @@ type ReactErrorKind = "caught" | "recoverable" | "uncaught";
 type ReactRootErrorLoggerOptions = {
   captureOwnerStack?: () => string | null;
   console?: DiagnosticConsole;
+  getRecentInteractions?: () => readonly RendererInteraction[];
   logRendererDiagnostic?: RendererDiagnosticSink;
 };
 
@@ -49,6 +52,12 @@ type RendererDiagnosticInput = {
 
 type RendererDiagnosticSink = (input: RendererDiagnosticInput) => void;
 
+type RendererInteraction = {
+  ageMs: number;
+  area: "conversation-rail" | "conversation-detail" | "window";
+  type: string;
+};
+
 const DEFAULT_RENDER_STORM_THRESHOLD = 30;
 const DEFAULT_RENDER_STORM_WINDOW_MS = 1000;
 const DEFAULT_RENDER_STORM_COOLDOWN_MS = 5000;
@@ -72,13 +81,57 @@ export function createReactRootErrorLogger(
     sendRendererDiagnostic(options.logRendererDiagnostic, {
       details: {
         ...errorDiagnosticDetails(error),
+        ...(errorInfo?.boundary ? { boundary: errorInfo.boundary } : {}),
         componentStack,
-        ownerStack
+        ownerStack,
+        ...(errorInfo?.recoveryDiagnostics
+          ? { recoveryDiagnostics: errorInfo.recoveryDiagnostics }
+          : {}),
+        ...(options.getRecentInteractions
+          ? { recentInteractions: options.getRecentInteractions() }
+          : {})
       },
       event: `react.${kind}`,
       level: kind === "recoverable" ? "warn" : "error",
       source: "react-diagnostics"
     });
+  };
+}
+
+export function trackRendererInteractions(
+  targetWindow: Window
+): () => readonly RendererInteraction[] {
+  const interactions: (Omit<RendererInteraction, "ageMs"> & {
+    occurredAt: number;
+  })[] = [];
+  const now = () => targetWindow.performance.now();
+  const windowMs = 5_000;
+  const maxInteractions = 16;
+
+  const record = (event: Event): void => {
+    const element = event.target instanceof Element ? event.target : null;
+    const area = element?.closest("#agent-gui-conversation-rail")
+      ? "conversation-rail"
+      : element?.closest("#agent-gui-detail")
+        ? "conversation-detail"
+        : "window";
+    if (event.type === "pointerover" && area !== "conversation-rail") return;
+    interactions.push({ area, type: event.type, occurredAt: now() });
+    if (interactions.length > maxInteractions) interactions.shift();
+  };
+
+  for (const type of ["pointerover", "pointerdown", "focusin", "contextmenu"]) {
+    targetWindow.addEventListener(type, record, true);
+  }
+  return () => {
+    const errorTime = now();
+    return interactions
+      .filter(({ occurredAt }) => errorTime - occurredAt <= windowMs)
+      .map(({ area, occurredAt, type }) => ({
+        ageMs: Math.round(errorTime - occurredAt),
+        area,
+        type
+      }));
   };
 }
 

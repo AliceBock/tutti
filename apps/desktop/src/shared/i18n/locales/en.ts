@@ -30,6 +30,9 @@ export const en = {
     workspace: "workspace",
     zipArchive: "ZIP Archive"
   },
+  rendererWindowError: {
+    title: "This window encountered a display error"
+  },
   capture: {
     error: "Could not start the Agent. Try again.",
     loading: "Preparing screenshot…",

@@ -31,6 +31,9 @@ export const zhCN = {
     workspace: "工作区",
     zipArchive: "ZIP 压缩包"
   },
+  rendererWindowError: {
+    title: "此窗口显示出错"
+  },
   capture: {
     error: "Agent 启动失败，请重试",
     loading: "正在准备截图…",

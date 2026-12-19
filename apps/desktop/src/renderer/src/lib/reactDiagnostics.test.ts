@@ -10,6 +10,9 @@ test("react root error logger prints crash diagnostics without filtering by mess
   const diagnostics: unknown[] = [];
   const logger = createReactRootErrorLogger({
     captureOwnerStack: () => "\n    at Owner",
+    getRecentInteractions: () => [
+      { ageMs: 35, area: "conversation-rail", type: "focusin" }
+    ],
     console: {
       error: (...args: unknown[]) => calls.push({ method: "error", args }),
       groupCollapsed: (...args: unknown[]) =>
@@ -24,26 +27,41 @@ test("react root error logger prints crash diagnostics without filtering by mess
   });
 
   const error = new Error("ordinary crash");
-  logger("uncaught", error, { componentStack: "\n    at Problem" });
+  logger("caught", error, {
+    boundary: "AgentGUIConversationRailRenderBoundary",
+    componentStack: "\n    at Problem",
+    recoveryDiagnostics: {
+      railBoundaryCommits: 3,
+      railBoundaryCommitWindowMs: 100
+    }
+  });
 
   assert.deepEqual(
     calls.map((call) => call.method),
     ["groupCollapsed", "error", "info", "info", "groupEnd"]
   );
-  assert.match(String(calls[0]?.args[0]), /\[tutti:react:uncaught\]/u);
+  assert.match(String(calls[0]?.args[0]), /\[tutti:react:caught\]/u);
   assert.equal(calls[1]?.args[0], error);
   assert.match(String(calls[2]?.args[0]), /componentStack/u);
   assert.match(String(calls[3]?.args[0]), /ownerStack/u);
   assert.deepEqual(diagnostics, [
     {
       details: {
+        boundary: "AgentGUIConversationRailRenderBoundary",
         componentStack: "at Problem",
         message: "ordinary crash",
         name: "Error",
         ownerStack: "at Owner",
+        recentInteractions: [
+          { ageMs: 35, area: "conversation-rail", type: "focusin" }
+        ],
+        recoveryDiagnostics: {
+          railBoundaryCommits: 3,
+          railBoundaryCommitWindowMs: 100
+        },
         stack: error.stack
       },
-      event: "react.uncaught",
+      event: "react.caught",
       level: "error",
       source: "react-diagnostics"
     }
