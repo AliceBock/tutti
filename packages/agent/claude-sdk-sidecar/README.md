@@ -175,3 +175,9 @@ This is the same pattern that the native Claude CLI uses, so credentials
 configured by tools such as CC-Switch (e.g. `ANTHROPIC_AUTH_TOKEN`,
 `ANTHROPIC_BASE_URL`) flow through to the Claude SDK exactly as they would
 in a terminal session.
+
+When `ANTHROPIC_BASE_URL` is set, non-default model option labels reported by
+the sidecar include the endpoint host in parentheses (for example
+`deepseek-flash (api.deepseek.com)` or
+`deepseek-v4.1-flash:1214 (ollama.com)`) so clients can distinguish models
+served by different providers. The `default` option keeps its standard label.

@@ -54,6 +54,62 @@ test("switching to Default clears the previous effective model without pinning i
   assert.equal(updatedModelOption?.effectiveValue, "claude-opus-4-8");
 });
 
+test("model options include the configured model source and still resolve aliases", async () => {
+  const setModelCalls: Array<string | undefined> = [];
+  const settings = {
+    model: "sonnet",
+    permissionModeId: "default",
+    planMode: false,
+    effort: "",
+    speed: ""
+  };
+  const configuration = new SessionConfiguration({
+    settings,
+    getQuery: () => ({
+      setModel: async (model) => {
+        setModelCalls.push(model);
+      }
+    }),
+    testDriver: false,
+    isInitialized: () => true,
+    markInitialized: () => {},
+    emitFastModeState: () => {}
+  });
+  configuration.applyInitializationResult(
+    {
+      models: [
+        { value: "default", displayName: "Default (recommended)" },
+        { value: "opus", displayName: "deepseek-v4-pro" },
+        { value: "sonnet", displayName: "deepseek-flash" }
+      ]
+    },
+    "api.deepseek.com"
+  );
+
+  const modelOption = (
+    configuration.sessionStatePayload().configOptions as Array<
+      Record<string, unknown>
+    >
+  ).find((option) => option.id === "model");
+  assert.deepEqual(
+    (
+      modelOption?.options as Array<{
+        value: string;
+        name: string;
+      }>
+    ).map((option) => [option.value, option.name]),
+    [
+      ["default", "Default (recommended)"],
+      ["opus", "deepseek-v4-pro (api.deepseek.com)"],
+      ["sonnet", "deepseek-flash (api.deepseek.com)"]
+    ]
+  );
+
+  await configuration.apply({ model: "deepseek-flash" });
+  assert.equal(settings.model, "sonnet");
+  assert.deepEqual(setModelCalls, ["sonnet"]);
+});
+
 test("absorbPendingFlagsIntoQueryCreate clears pending without live applyFlagSettings", async () => {
   const applyFlagSettingsCalls: unknown[] = [];
   const fastModeStates: Array<"on" | "off"> = [];

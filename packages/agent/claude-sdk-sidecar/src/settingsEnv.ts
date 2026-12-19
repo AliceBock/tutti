@@ -10,6 +10,30 @@ export function loadClaudeSettingsEnv(
 }
 
 /**
+ * Endpoint host that identifies the model source for a Claude SDK session
+ * (for example `api.deepseek.com` or `ollama.com`). Returns an empty string
+ * when the session uses the default Anthropic endpoint.
+ */
+export function claudeModelSourceLabel(
+  env: Record<string, string | undefined>
+): string {
+  const rawBaseUrl = env.ANTHROPIC_BASE_URL?.trim();
+  if (!rawBaseUrl) {
+    return "";
+  }
+  try {
+    const url = new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//iu.test(rawBaseUrl)
+        ? rawBaseUrl
+        : `https://${rawBaseUrl}`
+    );
+    return url.host.trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Mirrors Claude CLI settings layering: user settings first, then project
  * settings from the filesystem root to cwd, with settings.local.json taking
  * precedence over settings.json in each directory.

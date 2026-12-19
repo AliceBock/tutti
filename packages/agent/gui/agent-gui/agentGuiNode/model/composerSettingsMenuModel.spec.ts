@@ -352,6 +352,157 @@ describe("buildComposerModelMenuModel", () => {
     });
   });
 
+  it("keeps the provider source for provider-qualified model options", () => {
+    const ollamaModel = {
+      value: "ollama-cloud::deepseek-v4.1-flash:1214",
+      label: "deepseek-v4.1-flash:1214 (ollama-cloud)"
+    };
+    const deepseekOfficialModel = {
+      value: "deepseek-official::deepseek-flash",
+      label: "DeepSeek-V4.1-Flash (DeepSeek)"
+    };
+    const deepseekAccountModel = {
+      value: "deepseek-account::deepseek-flash",
+      label: "DeepSeek-V4.1-Flash (DeepSeek Account)"
+    };
+    const qwenModel = {
+      value: "opencode-go::qwen3.7-plus",
+      label: "Qwen3.7 Plus (opencode-go)"
+    };
+    const providerModels = [
+      ollamaModel,
+      deepseekOfficialModel,
+      deepseekAccountModel,
+      qwenModel
+    ];
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: ollamaModel.value,
+        draftSettings: {
+          model: ollamaModel.value,
+          reasoningEffort: "high",
+          speed: "standard",
+          planMode: false,
+          permissionModeId: "preset"
+        },
+        availableModels: providerModels
+      }),
+      labels
+    );
+
+    expect(menu.trigger.modelLabel).toBe(
+      "Deepseek-V4.1-Flash:1214 (ollama-cloud)"
+    );
+    expect(menu.model.options.map((option) => option.label)).toEqual([
+      "Deepseek-V4.1-Flash:1214 (ollama-cloud)",
+      "DeepSeek-V4.1-Flash (DeepSeek)",
+      "DeepSeek-V4.1-Flash (DeepSeek Account)",
+      "Qwen3.7 Plus (opencode-go)"
+    ]);
+    const manyProviderModels = [
+      ...providerModels,
+      ...Array.from({ length: 5 }, (_, index) => ({
+        value: `opencode-go::extra-model-${index + 1}`,
+        label: `Extra Model ${index + 1} (opencode-go)`
+      }))
+    ];
+    expect(
+      buildComposerModelMenuModel(
+        vm({
+          selectedModelValue: deepseekAccountModel.value,
+          availableModels: manyProviderModels
+        }),
+        labels,
+        { searchQuery: "Account" }
+      ).model.options.map((option) => option.value)
+    ).toEqual([deepseekAccountModel.value]);
+  });
+
+  it("keeps the endpoint source suffix for Claude Code model aliases", () => {
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "sonnet",
+        effectiveModelValue: "deepseek-flash",
+        draftSettings: {
+          model: "sonnet",
+          reasoningEffort: "high",
+          speed: "standard",
+          planMode: false,
+          permissionModeId: "preset"
+        },
+        availableModels: [
+          {
+            value: "default",
+            label: "Default (recommended)",
+            description: "Use the default model (currently deepseek-v4-pro[1m])"
+          },
+          {
+            value: "opus",
+            label: "deepseek-v4-pro (api.deepseek.com)",
+            description: "Custom Opus model"
+          },
+          {
+            value: "sonnet",
+            label: "deepseek-flash (api.deepseek.com)",
+            description: "Custom Sonnet model"
+          }
+        ]
+      }),
+      labels
+    );
+
+    expect(menu.trigger.modelLabel).toBe("Deepseek-Flash (api.deepseek.com)");
+    expect(menu.model.options.map((option) => option.label)).toEqual([
+      "Default",
+      "Deepseek-V4-Pro (api.deepseek.com)",
+      "Deepseek-Flash (api.deepseek.com)"
+    ]);
+
+    const defaultMenu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "default",
+        effectiveModelValue: "deepseek-v4-pro[1m]",
+        availableModels: [
+          { value: "default", label: "Default (recommended)" },
+          {
+            value: "opus",
+            label: "deepseek-v4-pro (api.deepseek.com)",
+            description: "Custom Opus model"
+          }
+        ]
+      }),
+      labels
+    );
+    expect(defaultMenu.trigger.modelLabel).toBe(
+      "Default (Deepseek-V4-Pro · api.deepseek.com)"
+    );
+  });
+
+  it("still strips non-provider parenthetical notes from unqualified labels", () => {
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "claude-sonnet-4-6",
+        draftSettings: {
+          model: "claude-sonnet-4-6",
+          reasoningEffort: "high",
+          speed: "standard",
+          planMode: false,
+          permissionModeId: "preset"
+        },
+        availableModels: [
+          {
+            value: "claude-sonnet-4-6",
+            label: "Claude Sonnet (recommended)"
+          }
+        ]
+      }),
+      labels
+    );
+
+    expect(menu.trigger.modelLabel).toBe("Claude Sonnet");
+    expect(menu.model.options[0]?.label).toBe("Claude Sonnet");
+  });
+
   it("injects the selected value when missing from the advertised options", () => {
     const menu = buildComposerModelMenuModel(
       vm({

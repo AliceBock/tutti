@@ -1,4 +1,7 @@
-import type { AgentGUIComposerSettingsVM } from "./agentGuiNodeTypes";
+import type {
+  AgentGUIComposerSettingOption,
+  AgentGUIComposerSettingsVM
+} from "./agentGuiNodeTypes";
 import {
   collapseModelOptionsToLatest,
   groupModelOptionsByVendor
@@ -324,15 +327,10 @@ function modelMenuOptionFromSettingOption(
   const resolvedOption =
     option.value === "default" ? effectiveDefaultModel : null;
   const defaultLabel = shortModelDisplayLabel(labels.defaultModel);
-  const resolvedLabel = resolvedOption
-    ? shortModelDisplayLabel(resolvedOption.label)
-    : "";
   const displayLabel =
     option.value === "default"
-      ? resolvedLabel
-        ? `${defaultLabel} (${resolvedLabel})`
-        : defaultLabel
-      : formatModelDisplayLabel(option.label);
+      ? defaultModelDisplayLabel(defaultLabel, resolvedOption)
+      : modelOptionDisplayLabel(option);
   const description = resolveModelDescription(
     option.value === "default"
       ? resolvedOption?.description
@@ -386,7 +384,7 @@ function modelOptionPresentation(input: {
   const description = input.description?.trim() || "";
   const parsed = parseModelDescription(description);
   const consumptionMultiplier = input.consumptionMultiplier?.trim() || "";
-  const label = shortModelDisplayLabel(input.label);
+  const label = input.label.trim() || input.label;
   const summary = uniqueNonEmpty([
     parsed.contextWindow?.summary,
     parsed.effort
@@ -563,6 +561,61 @@ function shortModelDisplayLabel(label: string): string {
   }
 }
 
+// Model catalogs can qualify option values as `provider::model` or append an
+// endpoint host such as `(api.deepseek.com)` to the label. Keep that source
+// suffix in the rendered label so identically named models from different
+// providers remain distinguishable in the picker, trigger, and search results.
+function modelOptionDisplayLabel(
+  option: Pick<AgentGUIComposerSettingOption, "label" | "value">
+): string {
+  const providerSeparator = option.value.indexOf("::");
+  const providerFallback =
+    providerSeparator > 0
+      ? option.value.slice(0, providerSeparator).trim()
+      : "";
+  const trailingSource = option.label.match(/^(.*?)\s*\(([^()]*)\)\s*$/u);
+  const trailingSourceText = trailingSource?.[2]?.trim() ?? "";
+  const keepTrailingSource =
+    providerSeparator > 0 || isModelSourceQualifier(trailingSourceText);
+  if (!keepTrailingSource) {
+    return shortModelDisplayLabel(option.label);
+  }
+  const rawModelLabel = trailingSource?.[1] ?? option.label;
+  const source = (keepTrailingSource ? trailingSourceText : "") || providerFallback;
+  const qualifiedPrefix = `${providerFallback}::`;
+  const modelLabel =
+    providerFallback && rawModelLabel.startsWith(qualifiedPrefix)
+      ? rawModelLabel.slice(qualifiedPrefix.length)
+      : rawModelLabel;
+  const formattedModelLabel = shortModelDisplayLabel(modelLabel);
+  return source ? `${formattedModelLabel} (${source})` : formattedModelLabel;
+}
+
+function isModelSourceQualifier(value: string): boolean {
+  const source = value.trim();
+  if (!source) {
+    return false;
+  }
+  return /^(?:localhost|\[[0-9a-f:]+\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d+)?$/iu.test(
+    source
+  );
+}
+
+function defaultModelDisplayLabel(
+  defaultLabel: string,
+  resolvedOption: AgentGUIComposerSettingOption | null
+): string {
+  if (!resolvedOption) {
+    return defaultLabel;
+  }
+  const resolvedLabel = modelOptionDisplayLabel(resolvedOption);
+  const source = resolvedLabel.match(/^(.*) \(([^()]*)\)$/u);
+  if (source && isModelSourceQualifier(source[2] ?? "")) {
+    return `${defaultLabel} (${source[1]} · ${source[2]})`;
+  }
+  return `${defaultLabel} (${resolvedLabel})`;
+}
+
 export function resolveModelDescription(
   description: string | undefined,
   labels: Pick<AgentComposerSettingsMenuLabels, "modelDescriptions">
@@ -601,15 +654,12 @@ function resolveSelectedModelLabel(
   );
   if (selected) {
     if (selected.value === "default") {
-      const defaultLabel = shortModelDisplayLabel(labels.defaultModel);
-      const effectiveLabel = effectiveDefaultModel
-        ? shortModelDisplayLabel(effectiveDefaultModel.label)
-        : "";
-      return effectiveLabel
-        ? `${defaultLabel} (${effectiveLabel})`
-        : defaultLabel;
+      return defaultModelDisplayLabel(
+        shortModelDisplayLabel(labels.defaultModel),
+        effectiveDefaultModel
+      );
     }
-    return shortModelDisplayLabel(selected.label);
+    return modelOptionDisplayLabel(selected);
   }
   // While composer options load, show a clear loading placeholder rather than
   // falling through to the "Default" label (which reads like a real choice).
@@ -622,9 +672,9 @@ function resolveSelectedModelLabel(
   if (composerSettings.modelUnavailable) {
     return labels.inheritedUnavailable;
   }
-  const firstAvailableModel = composerSettings.availableModels[0]?.label;
+  const firstAvailableModel = composerSettings.availableModels[0];
   if (firstAvailableModel) {
-    return shortModelDisplayLabel(firstAvailableModel);
+    return modelOptionDisplayLabel(firstAvailableModel);
   }
   return labels.defaultModel;
 }

@@ -90,11 +90,13 @@ export function modelOptionValue(value: string): string | undefined {
 }
 
 export function sidecarModelOptionsFromInitializationResult(
-  value: Record<string, unknown>
+  value: Record<string, unknown>,
+  modelSourceLabel = ""
 ): SidecarConfigOption["options"] {
   const rawModels = Array.isArray(value.models) ? value.models : [];
   const options: SidecarConfigOption["options"] = [];
   const seen = new Set<string>();
+  const source = stringValue(modelSourceLabel);
   for (const item of rawModels) {
     const model = recordValue(item);
     if (!model) {
@@ -109,11 +111,17 @@ export function sidecarModelOptionsFromInitializationResult(
       continue;
     }
     seen.add(modelValue);
-    const name =
+    const displayName =
       stringValue(model.displayName) ||
       stringValue(model.display_name) ||
       stringValue(model.name) ||
       modelValue;
+    const name =
+      modelValue !== "default" &&
+      source &&
+      !displayName.endsWith(`(${source})`)
+        ? `${displayName} (${source})`
+        : displayName;
     const description = stringValue(model.description);
     options.push({
       value: modelValue,

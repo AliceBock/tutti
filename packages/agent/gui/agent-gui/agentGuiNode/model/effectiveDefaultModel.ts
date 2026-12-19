@@ -61,6 +61,7 @@ function modelIdentityTokens(value: string): string[] {
     .trim()
     .toLowerCase()
     .replace(/\[[^\]]*\]$/u, "")
+    .replace(/\([^)]*\)/g, "")
     .split(/[^a-z0-9]+/u)
     .filter(
       (token) =>

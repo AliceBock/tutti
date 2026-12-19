@@ -2493,8 +2493,15 @@ rendering interactive no-op controls. It projects supported values into the
 same model, reasoning, speed, permission, plan, and browser controls rendered
 by the full Composer; it does not maintain a second menu implementation or
 fetch options itself. Model, reasoning, and permission fill separate footer
-menus. The model menu reads the selected Agent Target's catalog. The reasoning
-menu opens directly with the selected model's advertised levels, and the
+menus. The model menu reads the selected Agent Target's catalog. When a
+provider-qualified model option (`provider::model`) carries a provider
+display-name suffix in its label, the model trigger, option label, and search
+keep that source suffix so identically named models from different providers
+remain distinguishable. Claude Code sidecar model options likewise append the
+configured `ANTHROPIC_BASE_URL` host as their source suffix, and the Composer
+preserves endpoint-shaped source qualifiers in both option and trigger labels.
+The reasoning menu opens directly with the selected
+model's advertised levels, and the
 permission menu uses the target's mapped modes. Opening the reasoning menu
 does not refresh or open the model catalog. `computerUse` and gated
 `codexSaverMode` remain hidden

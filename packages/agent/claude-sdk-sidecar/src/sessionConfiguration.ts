@@ -118,12 +118,15 @@ export class SessionConfiguration {
     }
   }
 
-  applyInitializationResult(value: unknown): void {
+  applyInitializationResult(value: unknown, modelSourceLabel = ""): void {
     const result = recordValue(value);
     if (!result) {
       return;
     }
-    const modelOptions = sidecarModelOptionsFromInitializationResult(result);
+    const modelOptions = sidecarModelOptionsFromInitializationResult(
+      result,
+      modelSourceLabel
+    );
     if (modelOptions.length === 0) {
       return;
     }
@@ -258,7 +261,8 @@ export class SessionConfiguration {
     const matched = modelOption.options.find((option) => {
       const value = option.value.toLowerCase();
       const name = option.name.toLowerCase();
-      return value === lower || name === lower;
+      const baseName = name.replace(/\s*\([^()]*\)\s*$/u, "");
+      return value === lower || name === lower || baseName === lower;
     });
     return matched?.value ?? requested;
   }

@@ -43,7 +43,7 @@ import { ToolActivityProjector } from "./toolActivity.ts";
 import { SidecarTestDriver } from "./testDriver.ts";
 import { SessionConfiguration } from "./sessionConfiguration.ts";
 import { resolveClaudeCodeExecutablePath } from "./executablePath.ts";
-import { claudeSettingsEnv } from "./settingsEnv.ts";
+import { claudeModelSourceLabel, claudeSettingsEnv } from "./settingsEnv.ts";
 import { CompactionTracker } from "./compaction.ts";
 import { MessageProjection } from "./messageProjection.ts";
 import { SDKMessageRouter } from "./messageRouter.ts";
@@ -1019,20 +1019,19 @@ export class SessionRuntime {
     // env, so the two can never disagree (and the settings hierarchy is read
     // once per query creation).
     const settingsEnv = claudeSettingsEnv(this.cwd || process.cwd());
-    // Same merge (and precedence) as queryOptions.env below, so an override
-    // set in Claude settings files is honored exactly like one from the
-    // process or session environment.
-    const claudeExecutablePath = resolveClaudeCodeExecutablePath({
+    const queryEnv = {
       ...process.env,
       ...settingsEnv,
       ...this.env
-    });
+    };
+    // Same merge (and precedence) as queryOptions.env below, so an override
+    // set in Claude settings files is honored exactly like one from the
+    // process or session environment.
+    const claudeExecutablePath = resolveClaudeCodeExecutablePath(queryEnv);
     const queryOptions: ClaudeQueryOptions = {
       cwd: this.cwd || process.cwd(),
       env: {
-        ...process.env,
-        ...settingsEnv,
-        ...this.env,
+        ...queryEnv,
         CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1"
       },
       ...(claudeExecutablePath
@@ -1108,7 +1107,10 @@ export class SessionRuntime {
           ) {
             throw new Error("Claude SDK query generation was retired");
           }
-          this.configuration.applyInitializationResult(initializationResult);
+          this.configuration.applyInitializationResult(
+            initializationResult,
+            claudeModelSourceLabel(queryEnv)
+          );
           this.initialized = true;
           this.resumeQueries = true;
           this.diagnostics.logAuthRefresh("query_initialization.succeeded", {
