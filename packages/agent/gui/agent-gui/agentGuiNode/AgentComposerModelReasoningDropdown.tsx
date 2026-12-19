@@ -203,9 +203,7 @@ export function AgentModelReasoningDropdown({
           : undefined
       }
       data-agent-model-reasoning-trigger="true"
-      data-agent-model-source={
-        menu.trigger.modelSourceSuffix ? "true" : undefined
-      }
+      data-agent-model-source={menu.trigger.modelSource ? "true" : undefined}
       data-agent-composer-options-state={
         composerOptionsError ? "error" : undefined
       }
@@ -244,7 +242,7 @@ export function AgentModelReasoningDropdown({
             ) : null}
             <ComposerModelLabel
               label={menu.trigger.modelLabel}
-              sourceSuffix={menu.trigger.modelSourceSuffix}
+              source={menu.trigger.modelSource}
             />
           </>
         )}
@@ -666,7 +664,7 @@ function ComposerMenuOptionItems({
               <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
                 <ComposerModelLabel
                   label={option.label}
-                  sourceSuffix={option.modelSourceSuffix}
+                  source={option.modelSource}
                   className="leading-[1.15]"
                 />
                 {option.summary && option.summary.length > 0 ? (
@@ -692,7 +690,7 @@ function ComposerMenuOptionItems({
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ComposerModelLabel
                     label={option.label}
-                    sourceSuffix={option.modelSourceSuffix}
+                    source={option.modelSource}
                     className="leading-[1.15]"
                   />
                   {showTooltipDescription && option.description ? (

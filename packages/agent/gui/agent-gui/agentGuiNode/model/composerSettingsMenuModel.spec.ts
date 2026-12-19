@@ -3,6 +3,7 @@ import type { AgentGUIComposerSettingsVM } from "./agentGuiNodeTypes";
 import {
   buildComposerModelMenuModel,
   formatModelDisplayLabel,
+  filterComposerModelMenuOptions,
   type AgentComposerSettingsMenuLabels
 } from "./composerSettingsMenuModel";
 
@@ -393,7 +394,7 @@ describe("buildComposerModelMenuModel", () => {
     expect(menu.trigger.modelLabel).toBe(
       "Deepseek-V4.1-Flash:1214 (ollama-cloud)"
     );
-    expect(menu.trigger.modelSourceSuffix).toBe(" (ollama-cloud)");
+    expect(menu.trigger.modelSource?.name).toBe("ollama-cloud");
     expect(menu.model.options.map((option) => option.label)).toEqual([
       "Deepseek-V4.1-Flash:1214 (ollama-cloud)",
       "DeepSeek-V4.1-Flash (DeepSeek)",
@@ -453,10 +454,13 @@ describe("buildComposerModelMenuModel", () => {
     );
 
     expect(menu.trigger.modelLabel).toBe("Deepseek-Flash (api.deepseek.com)");
-    expect(menu.trigger.modelSourceSuffix).toBe(" (api.deepseek.com)");
+    expect(menu.trigger.modelSource).toEqual({
+      name: "DeepSeek Official",
+      model: "Deepseek-Flash"
+    });
     expect(
-      menu.model.options.map((option) => option.modelSourceSuffix)
-    ).toEqual([undefined, " (api.deepseek.com)", " (api.deepseek.com)"]);
+      menu.model.options.map((option) => option.modelSource?.name)
+    ).toEqual(["DeepSeek Official", "DeepSeek Official", "DeepSeek Official"]);
     expect(menu.model.options.map((option) => option.label)).toEqual([
       "Default",
       "Deepseek-V4-Pro (api.deepseek.com)",
@@ -481,7 +485,45 @@ describe("buildComposerModelMenuModel", () => {
     expect(defaultMenu.trigger.modelLabel).toBe(
       "Default (Deepseek-V4-Pro · api.deepseek.com)"
     );
-    expect(defaultMenu.trigger.modelSourceSuffix).toBe(" · api.deepseek.com)");
+    expect(defaultMenu.trigger.modelSource).toEqual({
+      name: "DeepSeek Official",
+      model: "Default (Deepseek-V4-Pro)"
+    });
+  });
+
+  it("identifies the service by endpoint even for identical models and leaves mixed defaults unassigned", () => {
+    const menu = buildComposerModelMenuModel(
+      vm({
+        selectedModelValue: "sonnet",
+        availableModels: [
+          { value: "default", label: "Default" },
+          { value: "sonnet", label: "deepseek-flash (ollama.com)" },
+          { value: "opus", label: "deepseek-flash (api.deepseek.com)" },
+          {
+            value: "haiku",
+            label: "deepseek-flash (api.deepseek.com.example.org)"
+          }
+        ]
+      }),
+      labels
+    );
+    expect(menu.trigger.modelSource?.name).toBe("Ollama Cloud");
+    expect(
+      filterComposerModelMenuOptions(menu.model.options, "Ollama Cloud").map(
+        (option) => option.value
+      )
+    ).toEqual(["sonnet"]);
+    expect(
+      menu.model.options.map((option) => [
+        option.value,
+        option.modelSource?.name
+      ])
+    ).toEqual([
+      ["default", undefined],
+      ["sonnet", "Ollama Cloud"],
+      ["opus", "DeepSeek Official"],
+      ["haiku", "api.deepseek.com.example.org"]
+    ]);
   });
 
   it("still strips non-provider parenthetical notes from unqualified labels", () => {
@@ -506,7 +548,7 @@ describe("buildComposerModelMenuModel", () => {
     );
 
     expect(menu.trigger.modelLabel).toBe("Claude Sonnet");
-    expect(menu.trigger.modelSourceSuffix).toBeUndefined();
+    expect(menu.trigger.modelSource).toBeUndefined();
     expect(menu.model.options[0]?.label).toBe("Claude Sonnet");
   });
 

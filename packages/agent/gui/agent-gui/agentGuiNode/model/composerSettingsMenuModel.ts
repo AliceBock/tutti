@@ -110,7 +110,7 @@ export interface ComposerModelMenuModel {
   trigger: {
     isFast: boolean;
     modelLabel: string;
-    modelSourceSuffix?: string;
+    modelSource?: ModelDisplayLabel["modelSource"];
     reasoningLabel: string;
     combinedLabel: string;
     /** Render the single combined label vs. model + reasoning separately. */
@@ -189,10 +189,15 @@ export function buildComposerModelMenuModel(
     composerSettings,
     modelItems
   );
-  const { label: modelLabel, modelSourceSuffix } = resolveSelectedModelLabel(
+  const defaultDisplay = defaultModelDisplayLabel(
+    shortModelDisplayLabel(labels.defaultModel),
+    effectiveDefaultModel,
+    composerSettings.availableModels
+  );
+  const { label: modelLabel, modelSource } = resolveSelectedModelLabel(
     composerSettings,
     labels,
-    effectiveDefaultModel
+    defaultDisplay
   );
   // Only surface an effort label when the reasoning control is actually shown.
   // Providers such as Cursor keep a stale/default draft effort ("high") even
@@ -211,7 +216,7 @@ export function buildComposerModelMenuModel(
     trigger: {
       isFast: selectedSpeedValue === "fast",
       modelLabel,
-      modelSourceSuffix,
+      modelSource,
       reasoningLabel,
       combinedLabel:
         modelLabel === reasoningLabel
@@ -221,7 +226,12 @@ export function buildComposerModelMenuModel(
     },
     model: (() => {
       const allOptions = modelItems.map((option) =>
-        modelMenuOptionFromSettingOption(option, labels, effectiveDefaultModel)
+        modelMenuOptionFromSettingOption(
+          option,
+          labels,
+          effectiveDefaultModel,
+          defaultDisplay
+        )
       );
       const searchEnabled = allOptions.length > COMPOSER_MODEL_SEARCH_THRESHOLD;
       const searchQuery = searchEnabled
@@ -320,6 +330,7 @@ export function filterComposerModelMenuOptions(
   return options.filter(
     (option) =>
       option.label.toLowerCase().includes(query) ||
+      option.modelSource?.name.toLowerCase().includes(query) ||
       option.value.toLowerCase().includes(query)
   );
 }
@@ -329,14 +340,14 @@ function modelMenuOptionFromSettingOption(
   labels: AgentComposerSettingsMenuLabels,
   effectiveDefaultModel:
     | AgentGUIComposerSettingsVM["availableModels"][number]
-    | null
+    | null,
+  defaultDisplay: ModelDisplayLabel
 ): ComposerMenuOption {
   const resolvedOption =
     option.value === "default" ? effectiveDefaultModel : null;
-  const defaultLabel = shortModelDisplayLabel(labels.defaultModel);
   const display =
     option.value === "default"
-      ? defaultModelDisplayLabel(defaultLabel, resolvedOption)
+      ? defaultDisplay
       : modelOptionDisplayLabel(option);
   const description = resolveModelDescription(
     option.value === "default"
@@ -568,9 +579,7 @@ function resolveSelectedModelLabel(
     AgentComposerSettingsMenuLabels,
     "defaultModel" | "inheritedUnavailable" | "loadingOptions"
   >,
-  effectiveDefaultModel:
-    | AgentGUIComposerSettingsVM["availableModels"][number]
-    | null
+  defaultDisplay: ModelDisplayLabel
 ): ModelDisplayLabel {
   const selectedValue = selectedComposerModelValue(composerSettings);
   const selected = modelOptionsWithSelectedValue(composerSettings).find(
@@ -578,10 +587,7 @@ function resolveSelectedModelLabel(
   );
   if (selected) {
     if (selected.value === "default") {
-      return defaultModelDisplayLabel(
-        shortModelDisplayLabel(labels.defaultModel),
-        effectiveDefaultModel
-      );
+      return defaultDisplay;
     }
     return modelOptionDisplayLabel(selected);
   }
@@ -598,7 +604,9 @@ function resolveSelectedModelLabel(
   }
   const firstAvailableModel = composerSettings.availableModels[0];
   if (firstAvailableModel) {
-    return modelOptionDisplayLabel(firstAvailableModel);
+    return firstAvailableModel.value === "default"
+      ? defaultDisplay
+      : modelOptionDisplayLabel(firstAvailableModel);
   }
   return { label: labels.defaultModel };
 }
