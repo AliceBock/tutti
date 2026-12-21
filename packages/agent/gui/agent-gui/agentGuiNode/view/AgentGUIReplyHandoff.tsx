@@ -44,11 +44,7 @@ export function useAgentGUIDetailHandoff({
   const { activeConversation, activeConversationId } = viewModel.rail;
   return useOptionalStableEventCallback(
     onHandoffConversation && activeConversationId !== null
-      ? (
-          target: AgentHandoffTarget,
-          draftQuote?: AgentComposerQuoteBlock,
-          emptySession = false
-        ) => {
+      ? (target: AgentHandoffTarget, draftQuote?: AgentComposerQuoteBlock) => {
           const sourceInput = {
             activeConversation,
             labels,
@@ -68,13 +64,12 @@ export function useAgentGUIDetailHandoff({
             agentTargetId: target.agentTargetId ?? target.targetId,
             destinationSessionId: target.destinationSessionId,
             createNewHandoffSession: target.createNewHandoffSession,
-            draftPrompt:
-              draftQuote || emptySession
-                ? ""
-                : buildAgentConversationHandoffPrompt({
-                    ...sourceInput,
-                    sourceDraftPrompt: viewModel.composer.draftPrompt
-                  }),
+            draftPrompt: draftQuote
+              ? ""
+              : buildAgentConversationHandoffPrompt({
+                  ...sourceInput,
+                  sourceDraftPrompt: viewModel.composer.draftPrompt
+                }),
             ...(draftQuote && source
               ? {
                   draftQuote: {
@@ -293,9 +288,7 @@ export function useDetailHandoff({
     targets: composer.handoffAgentTargets,
     conversation,
     fallback: onLinkAction,
-    create: onHandoffConversation
-      ? (target) => stableHandoffConversation?.(target, undefined, true)
-      : undefined
+    source: rail.activeConversation
   });
   const stableLinkAction = useOptionalStableEventCallback(
     navigation.onLinkAction

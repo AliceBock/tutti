@@ -12,6 +12,7 @@ import { CanvasNodePanelLinedIcon } from "../shared/canvasNodeChromeIcons";
 import { useAgentGUINodeController } from "./controller/useAgentGUINodeController";
 import { useAgentGUIStatus } from "./controller/useAgentGUIStatus";
 import { agentTargetForConversation } from "./controller/agentGuiController.providerHelpers";
+import { AgentHandoffCreationProvider } from "./view/AgentHandoffCreateMenu";
 import { AgentGUINodeView } from "./AgentGUINodeView";
 import {
   normalizeAgentGUIProviderIdentity,
@@ -489,7 +490,7 @@ export const AgentGUINode = memo(function AgentGUINode({
               conversationRailWidthPx: state.conversationRailWidthPx
             }).isCollapsed;
 
-          return (
+          const view = (
             <AgentGUINodeView
               viewModel={viewModel}
               mentionAgentTargets={mentionAgentTargets}
@@ -631,6 +632,14 @@ export const AgentGUINode = memo(function AgentGUINode({
                   : renderComposerFooterAccessory
               }}
             />
+          );
+          return (
+            <AgentHandoffCreationProvider
+              targets={viewModel.composer.handoffAgentTargets}
+              onHandoffConversation={onHandoffConversation}
+            >
+              {view}
+            </AgentHandoffCreationProvider>
           );
         }}
       </WorkspaceNodeWindow>

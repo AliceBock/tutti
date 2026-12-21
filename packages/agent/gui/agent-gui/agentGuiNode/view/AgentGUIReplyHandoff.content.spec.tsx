@@ -4,7 +4,14 @@ import type { AgentGUINodeHostActions } from "../AgentGUINode.types";
 import type { AgentGUINodeViewModel } from "../model/agentGuiNodeTypes";
 import { buildAgentComposerDraft } from "../model/agentComposerDraft";
 import { useAgentGUIDetailHandoff } from "./AgentGUIReplyHandoff";
-import type { AgentHandoffTarget } from "../composer/agentHandoffDestinations";
+import {
+  AgentHandoffCreationProvider,
+  AgentHandoffCreateMenu
+} from "./AgentHandoffCreateMenu";
+import {
+  AgentHandoffDestinationLoader,
+  type AgentHandoffTarget
+} from "../composer/agentHandoffDestinations";
 
 const sourceDraft = buildAgentComposerDraft({ prompt: "KEEP USER BODY" });
 const viewModel = {
@@ -76,8 +83,7 @@ function HandoffHarness({
                 type: "quote",
                 replyReference: { turnId: "turn-1", messageId: "reply-1" }
               }
-            : undefined,
-          target.createNewHandoffSession === true && !withQuote
+            : undefined
         )
       }
     >
@@ -100,16 +106,31 @@ function renderHandoff(target: AgentHandoffTarget, withQuote = true) {
 }
 
 describe("Handoff content", () => {
-  it("creates a clean tab without carrying the user's source draft", () => {
-    const create = renderHandoff(
-      { ...deepSeek, createNewHandoffSession: true },
-      false
+  it("creates a clean tab without carrying the user's source draft", async () => {
+    const create = vi.fn<HandoffHandler>();
+    render(
+      <AgentHandoffDestinationLoader.Provider value={async () => []}>
+        <AgentHandoffCreationProvider
+          targets={[deepSeek]}
+          onHandoffConversation={create}
+        >
+          <AgentHandoffCreateMenu source={viewModel.rail.activeConversation} />
+        </AgentHandoffCreationProvider>
+      </AgentHandoffDestinationLoader.Provider>
     );
-    expect(create.mock.calls[0]?.[0]).toMatchObject({
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "New conversation" }),
+      { button: 0, ctrlKey: false }
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "DeepSeek" }));
+    expect(create).toHaveBeenCalledWith({
+      agentTargetId: "local:deepseek",
+      sourceAgentSessionId: "source-session",
+      provider: "codex",
       createNewHandoffSession: true,
+      userProjectPath: null,
       draftPrompt: ""
     });
-    expect(create.mock.calls[0]?.[0].draftQuote).toBeUndefined();
   });
   it("transfers only a reference to a new destination", () => {
     const onHandoff = renderHandoff(deepSeek);

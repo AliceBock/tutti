@@ -1,30 +1,29 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Network,
-  Plus,
   X,
   ArrowRight
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from "@tutti-os/ui-system";
+import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
 import { translate } from "../../../i18n";
 import type { AgentGUIAgentTarget } from "../../../types";
 import type { WorkspaceLinkAction } from "../../../actions/workspaceLinkActions";
 import type { AgentGUIConversationSummary } from "../model/agentGuiConversationTypes";
 import {
   AgentHandoffDestinationLoader,
-  type AgentHandoffDestination,
-  type AgentHandoffTarget
+  type AgentHandoffDestination
 } from "../composer/agentHandoffDestinations";
 import { resolveComposerProviderTargetIconUrl } from "../composer/AgentComposerChrome";
 import { handoffSessionTitleSuffix } from "../model/agentHandoffSessionTitle";
-import { filterAgentHandoffTargets } from "../composer/handoffTargetPresentation";
 import { resolveAgentSessionMentionLinkAction } from "../../../actions/portableWorkspaceNavigationActions";
 import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
 
@@ -57,7 +56,7 @@ interface Input {
   targets: readonly AgentGUIAgentTarget[];
   conversations: readonly AgentGUIConversationSummary[];
   select: (id: string) => void;
-  create?: (target: AgentHandoffTarget) => void;
+  source?: AgentGUIConversationSummary | null;
   fallback?: (action: WorkspaceLinkAction) => void;
   conversation?: AgentConversationVM | null;
 }
@@ -139,7 +138,24 @@ function recentReferences(
   return items;
 }
 
-function revealTab(node: HTMLButtonElement | null) {
+// A leaf occupies one column even when sibling branches end at different depths.
+function mapLayout(ordered: ReturnType<typeof sessionTree>) {
+  let leaves = 0;
+  let depth = 0;
+  for (const [index, node] of ordered.entries()) {
+    depth = Math.max(depth, node.depth);
+    if ((ordered[index + 1]?.depth ?? 0) <= node.depth) leaves++;
+  }
+  return {
+    "data-columns": depth < 4 && leaves <= 3 ? leaves : undefined,
+    // Share a fixed indentation budget across all generations in the outline.
+    style: {
+      "--ah-step": `min(14px, ${14 / Math.max(1, depth)}cqi)`
+    } as CSSProperties
+  };
+}
+
+function revealCurrentSession(node: HTMLButtonElement | null) {
   node?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
@@ -150,7 +166,7 @@ export function useHandoffNavigation({
   targets,
   conversations,
   select,
-  create,
+  source,
   fallback,
   conversation
 }: Input) {
@@ -292,6 +308,7 @@ export function useHandoffNavigation({
       <li key={m.agentSessionId}>
         <button
           type="button"
+          ref={m.agentSessionId === active ? revealCurrentSession : null}
           title={m.title}
           aria-label={m.label}
           aria-current={m.agentSessionId === active ? "page" : undefined}
@@ -309,10 +326,6 @@ export function useHandoffNavigation({
     );
   }
   const title = translate("agentHost.agentGui.handoffMap");
-  const addLabel = translate("agentHost.agentGui.handoffCreateConversation");
-  const createTargets = create
-    ? filterAgentHandoffTargets(targets, null, true)
-    : [];
   const recent = isOpen ? recentItems() : [];
   const tabs = enabled ? (
     <nav className="ah-tabs nodrag" aria-label={title}>
@@ -339,7 +352,7 @@ export function useHandoffNavigation({
           <button
             type="button"
             key={m.agentSessionId}
-            ref={active === m.agentSessionId ? revealTab : null}
+            ref={active === m.agentSessionId ? revealCurrentSession : null}
             aria-label={m.label}
             title={m.title}
             aria-current={m.agentSessionId === active ? "page" : undefined}
@@ -351,35 +364,7 @@ export function useHandoffNavigation({
           </button>
         ))}
       </div>
-      {createTargets.length > 0 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            type="button"
-            aria-label={addLabel}
-            title={addLabel}
-          >
-            <Plus />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent aria-label={addLabel}>
-            {createTargets.map((t) => (
-              <DropdownMenuItem
-                key={t.targetId}
-                onSelect={() =>
-                  create?.({ ...t, createNewHandoffSession: true })
-                }
-              >
-                <img
-                  width={16}
-                  height={16}
-                  src={resolveComposerProviderTargetIconUrl(t)}
-                  alt=""
-                />
-                {t.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      <AgentHandoffCreateMenu source={source?.id === active ? source : null} />
       <button
         className="ah-toggle"
         type="button"
@@ -413,7 +398,7 @@ export function useHandoffNavigation({
           <X />
         </button>
       </div>
-      <div className="ah-tree">
+      <div className="ah-tree" {...mapLayout(ordered)}>
         <ul>
           {ordered.map(({ depth }, i) => (depth === 0 ? branch(i) : null))}
         </ul>

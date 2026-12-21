@@ -461,8 +461,16 @@ for navigation. The daemon derives live membership and the creation parent
 from stored Handoff links. The transfer menu still excludes the source.
 The tab strip and session map select existing sessions through the rail's
 selection action. This keeps drafts and scroll memory owned by each session.
-The plus action explicitly creates a new group member with no draft or Git
-sync. The Orchestrator profile has no role in navigation or draft text.
+The upper-right plus on each grouped rail card shares the tab strip menu.
+A card uses its active member, otherwise its latest-message member, falling back to
+the first member when no messages exist. Opening the menu leaves the current
+selection alone. Choosing a launchable target creates a distinct member in
+that source's group and project, with no draft or Git sync. The Orchestrator
+profile has no role in navigation or draft text.
+
+The map uses a compact outline on narrow panels and for wide or deep trees.
+The same session buttons and creation links remain available in both layouts.
+Opening the panel reveals the selected session within the panel's scroll area.
 
 The map separates creation links from recent reply references found in loaded
 user messages. History belongs to the current group in the mounted detail pane.

@@ -6776,13 +6776,39 @@ button.agent-gui-node__conversation-section-toggle:hover
 
 .agent-gui-node__conversation-handoff-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
-  gap: 2px;
+  row-gap: 2px;
   padding: 3px;
   margin: 2px 0;
   border-radius: 8px;
   border: 1px solid var(--agent-gui-border-subtle, var(--line-2));
   background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.agent-gui-node__conversation-handoff-group > :not(:first-child) {
+  grid-column: 1 / -1;
+}
+
+.agent-gui-node__conversation-handoff-group > .ah-create {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.agent-gui-node__conversation-handoff-group
+  > .ah-create:is(:hover, :focus-visible, [data-state="open"]) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
 .agent-gui-node__conversation-section[data-kind="project"]
@@ -7637,8 +7663,6 @@ button.agent-gui-node__conversation-section-toggle:hover
   white-space: nowrap;
 }
 .ah-tablist span,
-.ah-tree b,
-.ah-tree small,
 .ah-recent span {
   min-width: 0;
   white-space: nowrap;
@@ -7666,14 +7690,20 @@ button.agent-gui-node__conversation-section-toggle:hover
   background: var(--agent-gui-warning);
 }
 .ah-panel {
-  width: min(300px, 100%);
+  container: handoff-map / inline-size;
+  width: min(100%, clamp(480px, 36%, 680px));
   background: var(--agent-gui-surface-raised);
   border-inline-start: 1px solid var(--ah-line);
-  overflow: auto;
+  overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scroll-padding-block: 52px 12px;
 }
 .ah-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
   height: 46px;
   padding: 0 12px 0 16px;
   font-weight: 600;
@@ -7690,9 +7720,8 @@ button.agent-gui-node__conversation-section-toggle:hover
   color: var(--text-secondary);
 }
 .ah-tree {
-  padding: 20px 6px 24px;
-  overflow: auto;
-  scrollbar-width: thin;
+  --connector: 1px solid var(--agent-gui-border, var(--ah-line));
+  padding: 14px;
   border-block: 1px solid var(--ah-line);
   background-image: radial-gradient(var(--ah-line) 0.8px, transparent 0.9px);
   background-size: 13px 13px;
@@ -7700,63 +7729,97 @@ button.agent-gui-node__conversation-section-toggle:hover
 .ah-tree ul,
 .ah-tree li {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: max-content;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.ah-tree li {
-  align-items: center;
-  flex-direction: column;
-  padding-inline: 5px;
-}
-.ah-tree ul ul,
-.ah-tree ul ul > li {
-  padding-top: 15px;
-}
-.ah-tree ul ul::before,
-.ah-tree ul ul > li::after,
-.ah-tree ul ul > li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  height: 15px;
-  left: 50%;
-  border-left: 1px solid var(--agent-gui-border, var(--ah-line));
-}
-.ah-tree ul ul > li:not(:only-child)::before {
-  left: 0;
-  width: 100%;
-  border-top: 1px solid var(--agent-gui-border, var(--ah-line));
-  border-left: 0;
-}
-.ah-tree ul ul > li:first-child:not(:only-child)::before {
-  left: 50%;
-  width: 50%;
-}
-.ah-tree ul ul > li:last-child:not(:only-child)::before {
-  width: 50%;
-}
 .ah-tree li > button {
   position: relative;
+  width: 100%;
+  padding: 7px 20px 7px 10px;
+  border: var(--connector);
+  border-radius: 10px;
   background: var(--agent-gui-surface-raised);
-  border: 1px solid var(--agent-gui-border, var(--ah-line));
-  width: 172px;
-  border-radius: 11px;
-  padding: 11px;
-  gap: 9px;
   text-align: start;
   box-shadow: 0 2px 5px #00000008;
 }
-.ah-tree li:not(:only-child) > button {
-  width: 122px;
-  flex-direction: column;
-  text-align: center;
-  padding: 10px 5px;
-  gap: 5px;
+.ah-tree li + li,
+.ah-tree ul ul {
+  padding-top: 6px;
+}
+.ah-tree ul ul {
+  margin-inline-start: var(--ah-step);
+  padding-inline-start: var(--ah-step);
+  border-inline-start: var(--connector);
+}
+.ah-tree ul ul > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 100%;
+  top: 22px;
+  width: var(--ah-step);
+  border-top: var(--connector);
+}
+/* Keep the family tree when it fits. Wider or deeper groups use the outline. */
+@container handoff-map (min-width: 448px) {
+  .ah-tree[data-columns] {
+    --card-width: min(280px, 80cqi);
+    --branch-width: min(252px, 50cqi - 26px);
+
+    &[data-columns="3"] {
+      --branch-width: min(200px, 33.33cqi - 21px);
+    }
+    li:not(:only-child) {
+      --card-width: var(--branch-width);
+    }
+    ul,
+    li {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    li {
+      flex-direction: column;
+      align-items: center;
+    }
+    li > button {
+      width: var(--card-width);
+      margin-inline: 4px;
+      padding-block: 10px;
+    }
+    li:not(:only-child) > button {
+      flex-direction: column;
+      text-align: center;
+      padding-inline: 8px;
+    }
+    ul ul,
+    ul ul > li {
+      padding-top: 12px;
+    }
+    ul ul::before,
+    ul ul > li::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      height: 12px;
+      left: 50%;
+      border-left: var(--connector);
+    }
+    ul ul > li::before {
+      inset: 0 0 auto;
+      width: auto;
+    }
+    ul ul > li:first-child::before {
+      left: 50%;
+    }
+    ul ul > li:last-child::before {
+      right: 50%;
+    }
+  }
 }
 .ah-tree li > button[aria-current] {
   border-color: var(--ah-accent);
@@ -7777,6 +7840,14 @@ button.agent-gui-node__conversation-section-toggle:hover
 }
 .ah-tree b {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ah-tree small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ah-tree img {
   width: 25px;

@@ -9,10 +9,81 @@ import { TooltipProvider } from "@tutti-os/ui-system";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentGUIViewLabels } from "./AgentGUINodeView.types";
 import type { ConversationSection } from "../agentGuiNodeViewConversation";
+import { AgentHandoffCreationProvider } from "./AgentHandoffCreateMenu";
+import { AgentHandoffDestinationLoader } from "../composer/agentHandoffDestinations";
 import { AgentGUIConversationRailSection } from "./AgentGUIConversationRailSection";
 import { AgentGUIConversationRailSectionPresentationProvider } from "./agentGUIConversationRailSectionPresentationContext";
 
 describe("AgentGUIConversationRailSection project pin presentation", () => {
+  it("adds a clean session to the clicked card without switching to its source", async () => {
+    const onHandoffConversation = vi.fn();
+    const onSelectConversation = vi.fn();
+    const target = {
+      targetId: "codex-row",
+      agentTargetId: "local:codex",
+      provider: "codex",
+      label: "Codex",
+      ref: { kind: "agent-directory", provider: "codex" }
+    } as const;
+    const items = ["a", "b", "c", "d"].map((id, index) => ({
+      ...conversation(id, id, "ready", 100 - index),
+      handoffGroupId: index < 2 ? "first" : "second",
+      latestHandoffMessageAtUnixMs: index + 1
+    }));
+    const { container } = render(
+      <AgentHandoffDestinationLoader.Provider value={async () => []}>
+        <AgentHandoffCreationProvider
+          targets={[
+            target,
+            {
+              ...target,
+              targetId: "off",
+              disabled: true,
+              label: "Unavailable"
+            }
+          ]}
+          onHandoffConversation={onHandoffConversation}
+        >
+          {renderProjectSectionElement({
+            items,
+            activeConversationId: "a",
+            onSelectConversation,
+            pinnedAtUnixMs: 0,
+            onToggleProjectPinned: vi.fn()
+          })}
+        </AgentHandoffCreationProvider>
+      </AgentHandoffDestinationLoader.Provider>
+    );
+    for (const [group, source] of [
+      ["second", "d"],
+      ["first", "a"]
+    ] as const) {
+      const card = container.querySelector<HTMLElement>(
+        `[data-handoff-group-id="${group}"]`
+      )!;
+      const add = within(card).getByRole("button", {
+        name: "New conversation"
+      });
+      fireEvent.pointerDown(add, { button: 0, ctrlKey: false });
+      const item = await screen.findByRole("menuitem", { name: "Codex" });
+      expect(
+        screen.queryByRole("menuitem", { name: "Unavailable" })
+      ).toBeNull();
+      fireEvent.click(item);
+      expect(onHandoffConversation).toHaveBeenLastCalledWith({
+        agentTargetId: "local:codex",
+        provider: "codex",
+        createNewHandoffSession: true,
+        sourceAgentSessionId: source,
+        userProjectPath: "/alpha",
+        draftPrompt: ""
+      });
+      await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+    }
+    expect(onHandoffConversation).toHaveBeenCalledTimes(2);
+    expect(onSelectConversation).not.toHaveBeenCalled();
+  });
+
   it("shows more and less in whole cards even when group members straddle the row limit", () => {
     const firstGroup = [
       {
@@ -311,6 +382,7 @@ function renderProjectSection(
 }
 
 function renderProjectSectionElement(input: {
+  onSelectConversation?: (id: string) => void;
   activeConversationId?: string;
   hasMore?: boolean;
   items?: ConversationSection["items"];
@@ -398,7 +470,7 @@ function renderProjectSectionElement(input: {
           onRequestRenameConversation={() => {}}
           onRequestSectionBatchDeletion={() => {}}
           onRequestProjectRemoval={() => {}}
-          onSelectConversation={() => {}}
+          onSelectConversation={input.onSelectConversation ?? (() => {})}
           onToggleConversationPinned={() => {}}
           onToggleProjectPinned={input.onToggleProjectPinned}
           onToggleProjectSectionCollapsed={() => {}}

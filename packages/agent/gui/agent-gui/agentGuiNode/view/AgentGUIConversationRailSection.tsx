@@ -3,6 +3,7 @@ import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings
 import type { WorkspaceLinkAction } from "../../../actions/workspaceLinkActions";
 import type { ConversationSection } from "../agentGuiNodeViewConversation";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
+import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
 import { AgentGUIConversationRailItem } from "./AgentGUIConversationRailItem";
 import { AgentGUIConversationRailSectionHeader } from "./AgentGUIConversationRailSectionHeader";
 import { projectConversationRailSectionPage } from "../model/agentGuiConversationRailSectionPage";
@@ -361,6 +362,10 @@ export const AgentGUIConversationRailSection = memo(
                     latestTime = time;
                   }
                 }
+                const source =
+                  entry.items.find((item) => item.id === activeId) ??
+                  latestItem ??
+                  entry.items[0];
                 return (
                   <div
                     key={`handoff-group:${entry.groupId}`}
@@ -370,6 +375,10 @@ export const AgentGUIConversationRailSection = memo(
                     {entry.items.map((item) =>
                       renderItem(item, item.id === latestItem?.id)
                     )}
+                    <AgentHandoffCreateMenu
+                      source={source}
+                      isLocked={isRailInteractionLocked}
+                    />
                   </div>
                 );
               }
