@@ -8,10 +8,14 @@ import (
 // Bundled extensions ship as data in the daemon binary. Their snapshots use
 // the same package and profile validation as development overrides.
 //
-//go:embed bundled/qoder
+//go:embed bundled
 var bundledAgentPackages embed.FS
 
-var bundledAgentPackagePaths = map[string]string{"qoder": "bundled/qoder"}
+var bundledAgentPackagePaths = map[string]string{
+	"antigravity": "bundled/antigravity",
+	"dsh":         "bundled/dsh",
+	"qoder":       "bundled/qoder",
+}
 
 func hasBundledAgentPackage(key string) bool {
 	return bundledAgentPackagePaths[key] != ""

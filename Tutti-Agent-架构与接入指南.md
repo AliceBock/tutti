@@ -30,7 +30,7 @@ Qoder 和 Antigravity 的原生路径依赖兼容版本、可用的本地终端�
 
 | 顺序            | 接入工作                                                                                                                   | 通过条件                                                                                                                                                             |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. 注册与登录   | 确定 Agent Target、内置或发布方式、CLI 版本、可执行文件、启动参数、profile 和凭据来源。内置 Qoder 由 daemon 在启动时注册。 | 从正常桌面入口打开就能看见目标，未安装、待登录和已就绪能区分。内置目标需在移除开发目录覆盖后验收。Windows 使用实际安装位置验证启动器和含空格的路径。                 |
+| 1. 注册与登录   | 确定 Agent Target、内置或发布方式、CLI 版本、可执行文件、启动参数、profile 和凭据来源。daemon 启动时注册 Antigravity、DSH 和 Qoder。 | 从正常桌面入口打开就能看见目标，未安装、待登录和已就绪能区分。内置目标需在移除开发目录覆盖后验收。Windows 使用实际安装位置验证启动器和含空格的路径。                 |
 | 2. 会话生命周期 | 接通创建、发送、流式回复、取消、恢复和错误反馈。                                                                           | 发送带唯一标记的问题，看到真实回复。另起一轮并取消，重启 Tutti 后恢复原会话，继续追问该标记。                                                                        |
 | 3. 模型与强度   | 使用当前 Agent 的运行时目录，如 Codex 的 `model/list` 或 ACP 会话选项。提交原生模型 ID，按模型支持范围展示强度。           | 切换两个档位不同的模型，确认菜单随之更新。再核对下一轮实际发送给运行时的模型和强度。                                                                                 |
 | 4. 权限与批准   | 将 Tutti 的公共标签映射到该 Agent 的模式。例如 Qoder 的 `default` 对应请求批准。                                           | 在临时项目触发需要批准的写入。拒绝后文件应保持原内容，再次发起并批准后应看到写入结果。                                                                               |
@@ -38,7 +38,7 @@ Qoder 和 Antigravity 的原生路径依赖兼容版本、可用的本地终端�
 | 6. 跨会话协作   | 接入公共目标选择、创建或复用目标会话、来源引用和回复引用。                                                                 | 首次 Handoff 立即归组，再次交接打开已配对目标。在已有草稿的目标会话中接收一条引用，确认可删除、原草稿仍在，手动发送后才提交。                                        |
 | 7. 回撤与续聊   | 查清 CLI 支持的分叉边界、是否影响文件、如何验证保留的历史，再决定哪些轮次显示按钮。                                        | 连续进行 A、B、C 三轮，从 C 的用户消息回撤。DSH 在原会话只保留 A、B 并能续聊，标题和 Handoff 组也应保留。其他 Agent 区分分支与原会话。另测首轮和缺少绑定的历史会话。 |
 
-**DSH 的配置排查实例。** 先确认 Tutti 这次解析到的命令。当前发现规则优先匹配兼容的 `dsh-acp`，其次是 `dsh --profile acp`。本次 Windows 环境实际使用 `dsh.cmd --profile acp`，当时 ACP 默认是 OpenCode Go 的 `deepseek-v4.1-flash`、强度 `high`，Ollama Cloud 的 `deepseek-v4.1-flash:1017` 也在可选列表。DSH 桌面入口读取另一份 profile。排查默认值差异时，应用同一启动器、参数和 profile 核对合成配置。 [DSH 发现规则](config/agent-extensions/dsh/profiles/discovery.json) · [运行时配置](docs/conventions/runtime-overrides.md) · [Qoder 的模型与权限映射](services/tuttid/service/agentextension/bundled/qoder/profiles/composer.json)
+**DSH 的配置排查实例。** 先确认 Tutti 这次解析到的命令。当前发现规则优先匹配兼容的 `dsh-acp`，其次是 `dsh --profile acp`。本次 Windows 环境实际使用 `dsh.cmd --profile acp`，当时 ACP 默认是 OpenCode Go 的 `deepseek-v4.1-flash`、强度 `high`，Ollama Cloud 的 `deepseek-v4.1-flash:1017` 也在可选列表。DSH 桌面入口读取另一份 profile。排查默认值差异时，应用同一启动器、参数和 profile 核对合成配置。 [DSH 发现规则](services/tuttid/service/agentextension/bundled/dsh/profiles/discovery.json) · [运行时配置](docs/conventions/runtime-overrides.md) · [Qoder 的模型与权限映射](services/tuttid/service/agentextension/bundled/qoder/profiles/composer.json)
 
 **本次实测范围。** 在合入 `9f486ab` 后，隔离的 Windows Tutti Dev 从 DSH 实时目录选中了 Ollama Cloud 模型，保存记录为 `deepseek-v4.1-flash:1017`、`max` 和 `ask-before-write`。输入区宽 436 像素时，三个入口与发送按钮均可独立点击。该场景验证到设置保存，未发送云端推理请求。桌面构建、桌面测试和回撤定向测试通过；仓库变更检查 21 项中仍有 5 项失败，涉及 GUI 基线和 Windows Go 检查。后续接入其他 Agent 时，应针对其实际版本执行上表对应场景。
 

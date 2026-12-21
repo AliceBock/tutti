@@ -139,14 +139,13 @@ A source marked `localPackageOnly` uses the bundled package or a development
 package override. Its activation follows package availability rather than the
 Desktop feature flag. This supports sources that have no signed release index.
 
-The DeepSeek Harness package is in `config/agent-extensions/dsh`. With a
-configured `dsh` on your PATH and the Windows E2E build artifacts ready, run this
-in PowerShell from the repository root:
-
-```powershell
-$env:TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/dsh').Path
-corepack.cmd pnpm@10.11.0 dev:windows:e2e
-```
+Google Antigravity, DeepSeek Harness and Qoder are bundled from
+`services/tuttid/service/agentextension/bundled/`. No package override is
+needed in development or production. If a development launcher still sets
+`TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR` or
+`TUTTI_AGENT_EXTENSION_ANTIGRAVITY_PACKAGE_DIR` to an old source directory,
+unset it before starting Tutti. An explicit override takes precedence even
+when the directory is missing. Rebuild the daemon after changing a bundle.
 
 Select **DeepSeek Harness** in the workspace Agent list. Tutti first looks
 for the OpenMA `dsh-acp` launcher, then for `dsh --profile acp`. The managed
@@ -170,7 +169,6 @@ $preview = Join-Path (Get-Location).Path '.tmp/dsh-openma'
 $env:DSH_HOME = Join-Path $preview 'dsh-home'
 dsh plugin --profile acp add --save-exact --ignore-scripts '@openma/deepseek-harness-acp@0.4.43'
 if ($LASTEXITCODE) { throw 'OpenMA ACP plugin installation failed' }
-$env:TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/dsh').Path
 corepack.cmd pnpm@10.11.0 dev:windows:e2e -StateDir (Join-Path $preview 'tutti-state') -IsolatedUserData
 ```
 
@@ -184,14 +182,6 @@ After two completed exchanges, use the rewind action under the second user
 message. Tutti opens a branch containing the first exchange and the original
 session remains available. The action needs a settled preceding reply with a
 recorded ACP message ID.
-
-The Google Antigravity development package is in
-`config/agent-extensions/antigravity`. Set its package override before starting
-the same Windows E2E launcher:
-
-```powershell
-$env:TUTTI_AGENT_EXTENSION_ANTIGRAVITY_PACKAGE_DIR = (Resolve-Path 'config/agent-extensions/antigravity').Path
-```
 
 Select **Google Antigravity** in the Agent list. Tutti discovers the official
 `agy` CLI (1.5 or newer within the 1.x series) in its default per-user locations
