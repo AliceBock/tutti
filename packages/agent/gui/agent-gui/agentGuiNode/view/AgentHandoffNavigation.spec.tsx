@@ -255,3 +255,73 @@ it("reveals an older reply outside the virtual viewport", async () => {
   expect(screen.queryByText("Latest response")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("names a session and a range separately, preserving both across remounts", async () => {
+  const mount = () =>
+    render(
+      <AgentHandoffDestinationLoader.Provider value={load}>
+        <Harness />
+      </AgentHandoffDestinationLoader.Provider>
+    );
+  const view = mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
+  const panel = within(screen.getByRole("complementary"));
+  fireEvent.click(panel.getByRole("button", { name: "Rename Build" }));
+  fireEvent.change(panel.getByRole("textbox"), { target: { value: "Parser" } });
+  fireEvent.click(panel.getByRole("button", { name: "Save" }));
+  fireEvent.click(panel.getByRole("button", { name: "Source" }), {
+    ctrlKey: true
+  });
+  fireEvent.click(panel.getByRole("button", { name: "Build · Parser" }), {
+    shiftKey: true
+  });
+  fireEvent.click(panel.getByRole("button", { name: "Name selection" }));
+  fireEvent.change(panel.getByRole("textbox"), {
+    target: { value: "Review fixes" }
+  });
+  fireEvent.click(panel.getByRole("button", { name: "Save" }));
+  expect(screen.getByRole("status").textContent?.trim()).toBe("c");
+  view.unmount();
+  mount();
+  const tabs = within(await screen.findByRole("navigation"));
+  expect(tabs.getAllByText("Review fixes")).toHaveLength(2);
+  expect(tabs.getByText("Parser")).toBeTruthy();
+  expect(tabs.getByText("Review")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Session map" }));
+  const map = within(screen.getByRole("complementary"));
+  fireEvent.click(map.getByRole("button", { name: "Select" }));
+  fireEvent.click(map.getByRole("button", { name: /^Build · Parser/ }));
+  fireEvent.click(map.getByRole("button", { name: "Name selection" }));
+  fireEvent.click(map.getByRole("button", { name: "Clear" }));
+  expect(tabs.getAllByText("Review fixes")).toHaveLength(1);
+  expect(tabs.getByText("Parser")).toBeTruthy();
+  localStorage.removeItem("tutti:handoff-names:v1:ws");
+});
+
+it("box selects only intersected cards without jumping to another session", async () => {
+  render(
+    <AgentHandoffDestinationLoader.Provider value={load}>
+      <Harness />
+    </AgentHandoffDestinationLoader.Provider>
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
+  const root = screen.getByRole("complementary");
+  const tree = root.querySelector<HTMLElement>(".ah-tree")!;
+  tree.setPointerCapture = vi.fn();
+  const cards = tree.querySelectorAll<HTMLElement>("[data-map-member]");
+  cards.forEach((card, i) => {
+    card.getBoundingClientRect = () => new DOMRect(20, 20 + 60 * i, 100, 40);
+  });
+  fireEvent.pointerDown(tree, {
+    button: 0,
+    clientX: 5,
+    clientY: 5,
+    pointerId: 1
+  });
+  fireEvent.pointerMove(tree, { clientX: 80, clientY: 105, pointerId: 1 });
+  fireEvent.pointerUp(tree, { clientX: 80, clientY: 105, pointerId: 1 });
+  expect(
+    Array.from(cards, (card) => card.getAttribute("aria-pressed"))
+  ).toEqual(["true", "true", "false"]);
+  expect(screen.getByRole("status").textContent?.trim()).toBe("c");
+});

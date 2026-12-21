@@ -4,10 +4,9 @@ import type { AgentGUINodeHostActions } from "../AgentGUINode.types";
 import type { AgentGUINodeViewModel } from "../model/agentGuiNodeTypes";
 import { buildAgentComposerDraft } from "../model/agentComposerDraft";
 import { useAgentGUIDetailHandoff } from "./AgentGUIReplyHandoff";
-import {
-  AgentHandoffCreationProvider,
-  AgentHandoffCreateMenu
-} from "./AgentHandoffCreateMenu";
+import { WorkspaceNodeWindow } from "../../shared/WorkspaceNodeWindow";
+import { useHandoffNavigation } from "./AgentHandoffNavigation";
+import { AgentHandoffCreationProvider } from "./AgentHandoffCreateMenu";
 import {
   AgentHandoffDestinationLoader,
   type AgentHandoffTarget
@@ -105,21 +104,64 @@ function renderHandoff(target: AgentHandoffTarget, withQuote = true) {
   return onHandoff;
 }
 
+function TopTabs() {
+  const { tabs } = useHandoffNavigation({
+    workspaceId: "workspace-1",
+    active: "source-session",
+    groupId: "group",
+    conversations: [],
+    targets: [deepSeek],
+    source: viewModel.rail.activeConversation,
+    select: vi.fn()
+  });
+  return tabs;
+}
+
 describe("Handoff content", () => {
   it("creates a clean tab without carrying the user's source draft", async () => {
     const create = vi.fn<HandoffHandler>();
     render(
-      <AgentHandoffDestinationLoader.Provider value={async () => []}>
-        <AgentHandoffCreationProvider
-          targets={[deepSeek]}
-          onHandoffConversation={create}
+      <WorkspaceNodeWindow
+        nodeId="node"
+        kind="agentGui"
+        title="Agent"
+        position={{ x: 0, y: 0 }}
+        width={900}
+        height={600}
+        desktopSize={{ width: 900, height: 600 }}
+        minSize={{ width: 350, height: 220 }}
+        onClose={vi.fn()}
+        onResize={vi.fn()}
+        hideHeader
+        appearance="embedded"
+      >
+        <AgentHandoffDestinationLoader.Provider
+          value={async () => [
+            {
+              agentSessionId: "source-session",
+              agentTargetId: "local:codex",
+              title: "Source",
+              ordinal: 1
+            },
+            {
+              agentSessionId: "another",
+              agentTargetId: "local:deepseek",
+              title: "Other",
+              ordinal: 1
+            }
+          ]}
         >
-          <AgentHandoffCreateMenu source={viewModel.rail.activeConversation} />
-        </AgentHandoffCreationProvider>
-      </AgentHandoffDestinationLoader.Provider>
+          <AgentHandoffCreationProvider
+            targets={[deepSeek]}
+            onHandoffConversation={create}
+          >
+            <TopTabs />
+          </AgentHandoffCreationProvider>
+        </AgentHandoffDestinationLoader.Provider>
+      </WorkspaceNodeWindow>
     );
     fireEvent.pointerDown(
-      screen.getByRole("button", { name: "New conversation" }),
+      await screen.findByRole("button", { name: "New conversation" }),
       { button: 0, ctrlKey: false }
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "DeepSeek" }));

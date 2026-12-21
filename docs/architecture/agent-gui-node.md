@@ -472,6 +472,14 @@ The map uses a compact outline on narrow panels and for wide or deep trees.
 The same session buttons and creation links remain available in both layouts.
 Opening the panel reveals the selected session within the panel's scroll area.
 
+The create menu renders in a portal. Its content must carry `nodrag` so
+the workspace window's click capture leaves menu selection to the user.
+The map can also set a local short name for one session and a shared task
+label for a selection (Ctrl/Cmd, Shift range, or drag from empty space).
+Both are workspace preferences keyed by session ID. They survive changes
+to the group root and are shown in the tabs and map. Editing or clearing a
+task label preserves short names, the original session titles and links.
+
 The map separates creation links from recent reply references found in loaded
 user messages. History belongs to the current group in the mounted detail pane.
 Opening a reference requires the same workspace and an active group member.

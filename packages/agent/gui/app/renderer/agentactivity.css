@@ -7621,7 +7621,7 @@ button.agent-gui-node__conversation-section-toggle:hover
 .ah-tablist button {
   position: relative;
   flex: none;
-  height: 42px;
+  min-height: 42px;
   border-radius: 0;
   max-width: 178px;
   padding-inline: 11px;
@@ -7699,17 +7699,19 @@ button.agent-gui-node__conversation-section-toggle:hover
   scrollbar-width: thin;
   scroll-padding-block: 52px 12px;
 }
-.ah-heading {
+.ah-map-tools {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: inherit;
+  background: var(--agent-gui-surface-raised);
+}
+.ah-heading {
   height: 46px;
   padding: 0 12px 0 16px;
   font-weight: 600;
   gap: 8px;
 }
-.ah-heading button {
+.ah-heading button:first-of-type {
   margin-inline-start: auto;
 }
 .ah-heading small,
@@ -7719,7 +7721,69 @@ button.agent-gui-node__conversation-section-toggle:hover
   font-weight: 400;
   color: var(--text-secondary);
 }
+.ah-tablist small {
+  display: block;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+}
+.ah-tabs .ah-task,
+.ah-tree .ah-task {
+  color: var(--ah-accent);
+  font-weight: 600;
+}
+.ah-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 0 12px 8px;
+}
+.ah-name input {
+  flex: 1;
+  min-width: 90px;
+  border: 1px solid var(--ah-line);
+  border-radius: 6px;
+  padding: 6px;
+}
+.ah-name button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ah-name button[type="submit"] {
+  color: var(--ah-accent);
+}
+.ah-hint {
+  display: block;
+  padding: 0 16px 8px;
+  color: var(--text-secondary);
+}
+.ah-map .ah-rename {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  padding: 5px;
+}
+.ah-map .ah-rename svg {
+  width: 14px;
+  height: 14px;
+}
+.ah-node button[data-map-member][aria-pressed="true"],
+.ah-marquee {
+  background: var(--ah-highlight);
+  outline: 2px solid var(--ah-accent);
+}
+.ah-marquee {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.65;
+}
 .ah-tree {
+  position: relative;
+  user-select: none;
   --connector: 1px solid var(--agent-gui-border, var(--ah-line));
   padding: 14px;
   border-block: 1px solid var(--ah-line);
@@ -7734,10 +7798,14 @@ button.agent-gui-node__conversation-section-toggle:hover
   padding: 0;
   list-style: none;
 }
-.ah-tree li > button {
+.ah-node {
   position: relative;
   width: 100%;
-  padding: 7px 20px 7px 10px;
+}
+.ah-node > button[data-map-member] {
+  position: relative;
+  width: 100%;
+  padding: 7px 36px 7px 10px;
   border: var(--connector);
   border-radius: 10px;
   background: var(--agent-gui-surface-raised);
@@ -7786,15 +7854,17 @@ button.agent-gui-node__conversation-section-toggle:hover
       flex-direction: column;
       align-items: center;
     }
-    li > button {
+    .ah-node {
       width: var(--card-width);
       margin-inline: 4px;
+    }
+    .ah-node > button[data-map-member] {
       padding-block: 10px;
     }
-    li:not(:only-child) > button {
+    li:not(:only-child) > .ah-node > button[data-map-member] {
       flex-direction: column;
       text-align: center;
-      padding-inline: 8px;
+      padding-inline: 28px;
     }
     ul ul,
     ul ul > li {
@@ -7821,7 +7891,7 @@ button.agent-gui-node__conversation-section-toggle:hover
     }
   }
 }
-.ah-tree li > button[aria-current] {
+.ah-node > button[data-map-member][aria-current] {
   border-color: var(--ah-accent);
   color: var(--ah-accent);
   box-shadow: 0 0 0 3px var(--ah-highlight);

@@ -6,13 +6,9 @@ import {
   type CSSProperties,
   type ReactNode
 } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Network,
-  X,
-  ArrowRight
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Network, ArrowRight } from "lucide-react";
+import { useHandoffSessionNames } from "./useHandoffSessionNames";
+import { HandoffMapControls, type MapControls } from "./HandoffMapControls";
 import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
 import { translate } from "../../../i18n";
 import type { AgentGUIAgentTarget } from "../../../types";
@@ -38,6 +34,8 @@ type History = {
 };
 type Member = AgentHandoffDestination & {
   label: string;
+  shortName?: string;
+  task?: string;
   target?: AgentGUIAgentTarget;
   status?: string;
 };
@@ -78,6 +76,10 @@ function sessionTree(members: Member[]) {
   // Legacy links may have no root. Show each real session at most once.
   for (const m of members) add(m, 0);
   return ordered;
+}
+
+function displayName(m: Member) {
+  return [m.label, m.shortName, m.task].filter(Boolean).join(" · ");
 }
 
 function badge(m: Member) {
@@ -171,6 +173,7 @@ export function useHandoffNavigation({
   conversation
 }: Input) {
   const load = useContext(AgentHandoffDestinationLoader);
+  const { names, save } = useHandoffSessionNames(workspaceId);
   const scope = JSON.stringify([workspaceId, groupId]);
   const [result, setResult] = useState<{
     scope: string;
@@ -213,6 +216,7 @@ export function useHandoffNavigation({
       );
       members.push({
         ...item,
+        ...names.get(item.agentSessionId),
         target,
         label:
           (target?.label ||
@@ -294,7 +298,7 @@ export function useHandoffNavigation({
     fallback?.(action);
   }
   const ordered = sessionTree(members);
-  function branch(index: number): ReactNode {
+  function branch(index: number, controls: MapControls): ReactNode {
     const { member: m, depth } = ordered[index]!;
     const children: ReactNode[] = [];
     for (
@@ -302,25 +306,36 @@ export function useHandoffNavigation({
       n < ordered.length && ordered[n]!.depth > depth;
       n++
     ) {
-      if (ordered[n]!.depth === depth + 1) children.push(branch(n));
+      if (ordered[n]!.depth === depth + 1) children.push(branch(n, controls));
     }
     return (
       <li key={m.agentSessionId}>
-        <button
-          type="button"
-          ref={m.agentSessionId === active ? revealCurrentSession : null}
-          title={m.title}
-          aria-label={m.label}
-          aria-current={m.agentSessionId === active ? "page" : undefined}
-          onClick={() => visit({ id: m.agentSessionId })}
-        >
-          {badge(m)}
-          <span>
-            <b>{m.label}</b>
-            {m.title && m.title !== m.label ? <small>{m.title}</small> : null}
-          </span>
-          <i data-status={m.status} />
-        </button>
+        <div className="ah-node">
+          <button
+            type="button"
+            ref={m.agentSessionId === active ? revealCurrentSession : null}
+            data-map-member={m.agentSessionId}
+            aria-pressed={controls.selected?.has(m.agentSessionId)}
+            title={m.title}
+            aria-label={displayName(m)}
+            aria-current={m.agentSessionId === active ? "page" : undefined}
+            onClick={(event) => {
+              if (!controls.pick(m.agentSessionId, event))
+                visit({ id: m.agentSessionId });
+            }}
+          >
+            {badge(m)}
+            <span>
+              <b>{m.label}</b>
+              {m.shortName || (m.title && m.title !== m.label) ? (
+                <small>{m.shortName || m.title}</small>
+              ) : null}
+              {m.task && <small className="ah-task">{m.task}</small>}
+            </span>
+            <i data-status={m.status} />
+          </button>
+          {controls.rename(m.agentSessionId, displayName(m))}
+        </div>
         {children.length ? <ul>{children}</ul> : null}
       </li>
     );
@@ -353,13 +368,17 @@ export function useHandoffNavigation({
             type="button"
             key={m.agentSessionId}
             ref={active === m.agentSessionId ? revealCurrentSession : null}
-            aria-label={m.label}
+            aria-label={displayName(m)}
             title={m.title}
             aria-current={m.agentSessionId === active ? "page" : undefined}
             onClick={() => visit({ id: m.agentSessionId })}
           >
             {badge(m)}
-            <span>{m.label}</span>
+            <span>
+              {m.label}
+              {m.shortName && <small>{m.shortName}</small>}
+              {m.task && <small className="ah-task">{m.task}</small>}
+            </span>
             <i data-status={m.status} />
           </button>
         ))}
@@ -387,22 +406,19 @@ export function useHandoffNavigation({
         if (e.key === "Escape") setOpened(null);
       }}
     >
-      <div className="ah-heading">
-        {title}
-        <small>{members.length}</small>
-        <button
-          type="button"
-          aria-label={translate("agentHost.agentGui.handoffCloseMap")}
-          onClick={() => setOpened(null)}
-        >
-          <X />
-        </button>
-      </div>
-      <div className="ah-tree" {...mapLayout(ordered)}>
-        <ul>
-          {ordered.map(({ depth }, i) => (depth === 0 ? branch(i) : null))}
-        </ul>
-      </div>
+      <HandoffMapControls
+        key={scope}
+        members={ordered.map(({ member }) => member)}
+        save={save}
+        close={() => setOpened(null)}
+        layout={mapLayout(ordered)}
+      >
+        {(controls) =>
+          ordered.map(({ depth }, i) =>
+            depth === 0 ? branch(i, controls) : null
+          )
+        }
+      </HandoffMapControls>
       {recent.length > 0 ? (
         <div className="ah-recent">
           <b>{translate("agentHost.agentGui.handoffRecentReferences")}</b>

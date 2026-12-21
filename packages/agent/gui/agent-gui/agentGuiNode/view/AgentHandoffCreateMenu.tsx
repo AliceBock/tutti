@@ -67,7 +67,7 @@ export function AgentHandoffCreateMenu({
       <DropdownMenuContent
         aria-label={label}
         collisionPadding={8}
-        className="w-max min-w-52 max-w-[min(320px,calc(100vw-16px))]"
+        className="nodrag w-max min-w-52 max-w-[min(320px,calc(100vw-16px))]"
       >
         {targets.map((target) => (
           <DropdownMenuItem
