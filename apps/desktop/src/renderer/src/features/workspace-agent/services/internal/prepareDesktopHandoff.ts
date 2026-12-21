@@ -6,7 +6,7 @@ import type { IWorkspaceAgentActivityService } from "../workspaceAgentActivitySe
 import {
   syncDesktopHandoffSharedCommit,
   type DesktopHandoffSharedCommitSyncResult
-} from "./syncDesktopHandoffSharedCommit";
+} from "./syncDesktopHandoffSharedCommit.ts";
 
 export interface PrepareDesktopHandoffInput {
   agentTargetId: string;
