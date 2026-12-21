@@ -147,10 +147,15 @@ export function createWorkspaceAgentClient(
   client: Client
 ): WorkspaceAgentClient {
   return {
-    async listAgentSessionHandoffDestinations(workspaceID, agentSessionID) {
+    async listAgentSessionHandoffDestinations(
+      workspaceID,
+      agentSessionID,
+      includeSource
+    ) {
       return unwrapData(
         await listAgentSessionHandoffDestinations({
           client,
+          ...(includeSource ? { query: { includeSource } } : {}),
           path: { workspaceID, agentSessionID }
         }),
         "List agent handoff destinations request failed."

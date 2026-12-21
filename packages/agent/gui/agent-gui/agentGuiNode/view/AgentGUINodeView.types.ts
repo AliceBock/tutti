@@ -74,6 +74,7 @@ export interface AgentGUIConversationRailLayout {
 export interface AgentGUIViewLabels extends AgentGUIProviderReadinessLabels {
   selectionAddToConversation: string;
   selectionAskInSide: string;
+  handoffSelected: string;
   initialPlaceholder: string;
   followupPlaceholder: string;
   installRequiredPlaceholder: string;

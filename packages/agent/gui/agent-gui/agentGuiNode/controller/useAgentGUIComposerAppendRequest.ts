@@ -14,40 +14,49 @@ import type {
 import { resolveAgentComposerDraftScopeKey } from "../model/agentComposerDraftScope";
 import { setAgentComposerSharedContext } from "../model/agentComposerDraftQuotes";
 
+/**
+ * One host-issued append into an existing composer draft. Quote, prompt, and
+ * shared context are independent, including when the user has an unsent draft.
+ */
 export type AgentGUIComposerAppendRequest = {
+  agentSessionId?: string;
   sharedContext?: AgentComposerQuoteBlock | null;
+  /**
+   * `existing-only` advances an existing reference after a failed target read.
+   * `delivered` advances an existing manual reference and removes a stale
+   * automatic one after the target confirms it already received the revision.
+   */
+  sharedContextRefresh?:
+    | "auto"
+    | "existing-only"
+    | "delivered"
+    | "empty"
+    | "keep";
+  sequence: number;
 } & (
   | {
-      agentSessionId?: string;
       connectorKey: string;
       files?: never;
       prompt?: never;
       quote?: never;
-      sequence: number;
     }
   | {
-      agentSessionId?: string;
       connectorKey?: never;
       files: readonly AgentComposerDraftFile[];
       prompt?: string;
       quote?: never;
-      sequence: number;
     }
   | {
-      agentSessionId?: string;
       connectorKey?: never;
       files?: never;
       prompt: string;
-      quote?: never;
-      sequence: number;
+      quote?: AgentComposerQuoteBlock;
     }
   | {
-      agentSessionId: string;
       connectorKey?: never;
       files?: never;
-      prompt?: never;
+      prompt?: string;
       quote: AgentComposerQuoteBlock;
-      sequence: number;
     }
 );
 
@@ -76,9 +85,10 @@ export function appendAgentGUIComposerPrompt(
   draft: AgentComposerDraft,
   incomingPrompt: string
 ): AgentComposerDraft {
-  const currentPrompt = agentComposerDraftPrompt(draft);
   const normalizedPrompt = incomingPrompt.trim();
-  if (!normalizedPrompt || currentPrompt.includes(normalizedPrompt)) {
+  if (!normalizedPrompt) return draft;
+  const currentPrompt = agentComposerDraftPrompt(draft);
+  if (currentPrompt.includes(normalizedPrompt)) {
     return draft;
   }
   const separator = currentPrompt && !/\s$/u.test(currentPrompt) ? " " : "";
@@ -132,21 +142,26 @@ export function resolveAgentGUIComposerAppendRequest(input: {
     agentSessionId: activeConversationId
   });
   const currentDraft = draftByScopeKey[draftKey] ?? emptyAgentComposerDraft();
-  const nextDraft = request.quote
-    ? appendAgentComposerDraftQuote(currentDraft, request.quote)
-    : appendAgentGUIComposerConnector(
-        appendAgentGUIComposerFiles(
-          appendAgentGUIComposerPrompt(currentDraft, request.prompt ?? ""),
-          request.files ?? []
-        ),
-        request.connectorKey ?? ""
-      );
+  const nextDraft = appendAgentGUIComposerConnector(
+    appendAgentGUIComposerFiles(
+      appendAgentGUIComposerPrompt(
+        request.quote
+          ? appendAgentComposerDraftQuote(currentDraft, request.quote)
+          : currentDraft,
+        request.prompt ?? ""
+      ),
+      request.files ?? []
+    ),
+    request.connectorKey ?? ""
+  );
   return {
     draftKey,
     nextDraft:
       request.sharedContext === undefined
         ? nextDraft
-        : setAgentComposerSharedContext(nextDraft, request.sharedContext),
+        : setAgentComposerSharedContext(nextDraft, request.sharedContext, {
+            mode: request.sharedContextRefresh ?? "auto"
+          }),
     sequence: request.sequence
   };
 }

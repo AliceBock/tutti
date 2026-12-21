@@ -651,6 +651,10 @@ function AgentMentionPresentationView({
     );
   }
 
+  const sessionLink =
+    mention.kind === "session" &&
+    Wrapper === AgentMentionStaticWrapper &&
+    !!mention.href;
   return (
     <Wrapper
       className={`agent-rich-text-mention-node inline-flex max-w-[min(100%,var(--agent-mention-max-width,16rem))] align-middle ${
@@ -660,7 +664,19 @@ function AgentMentionPresentationView({
     >
       <MentionPill
         aria-label={mention.ariaLabel}
-        className="top-0 h-6 py-0 align-middle leading-6"
+        className={`top-0 h-6 py-0 align-middle leading-6 ${sessionLink ? "cursor-pointer" : ""}`}
+        role={sessionLink ? "link" : undefined}
+        tabIndex={sessionLink ? 0 : undefined}
+        onKeyDown={
+          sessionLink
+            ? (event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }
+            : undefined
+        }
         data-agent-mention-href={mention.href}
         data-agent-mention-kind={mention.kind}
         kind={mention.kind === "session" ? "session" : "issue"}

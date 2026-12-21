@@ -16,6 +16,7 @@ export interface OpenWorkspaceUrlLinkAction {
 
 export interface OpenAgentSessionLinkAction {
   type: "open-agent-session";
+  replyReference?: { turnId: string; messageId: string };
   workspaceId: string;
   agentSessionId: string;
   agentTargetId?: string | null;
@@ -63,9 +64,12 @@ export function resolveAgentSessionMentionLinkAction({
     return null;
   }
 
+  const turnId = mention.scope?.turnId;
+  const messageId = mention.scope?.messageId;
   const agentTargetId = mention.scope?.agentTargetId?.trim() || null;
   return {
     type: "open-agent-session",
+    ...(turnId && messageId ? { replyReference: { turnId, messageId } } : {}),
     workspaceId,
     agentSessionId,
     ...(agentTargetId ? { agentTargetId } : {}),

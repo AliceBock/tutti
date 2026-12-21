@@ -39,8 +39,11 @@ type sessionGetTurnResult struct {
 }
 
 type sessionGetTraceResult struct {
-	Turn agentactivitybiz.SessionTurnSummary
-	Page agentservice.SessionMessagesPage
+	Turn     agentactivitybiz.SessionTurnSummary
+	Page     agentservice.SessionMessagesPage
+	Message  *agentservice.SessionMessage
+	Query    string
+	MaxChars *int64
 }
 
 func (p Provider) getSessionContext(ctx context.Context, workspaceID string, input getSessionInput) (any, error) {
@@ -114,6 +117,19 @@ func validateGetSessionInput(input getSessionInput) (string, error) {
 	}
 	turnID := strings.TrimSpace(input.TurnID)
 	beforeTurnID := strings.TrimSpace(input.BeforeTurnID)
+	messageID := ""
+	if input.MessageID != nil {
+		messageID = strings.TrimSpace(*input.MessageID)
+		if messageID == "" {
+			return "", fmt.Errorf("%w: --message-id must not be empty", cliservice.ErrInvalidInput)
+		}
+	}
+	if messageID != "" && view != getViewTrace {
+		return "", fmt.Errorf("%w: --message-id requires --view trace", cliservice.ErrInvalidInput)
+	}
+	if (strings.TrimSpace(input.Query) != "" || input.MaxChars != nil) && messageID == "" {
+		return "", fmt.Errorf("%w: --query and --max-chars require --message-id", cliservice.ErrInvalidInput)
+	}
 	switch view {
 	case getViewSession:
 		if input.Turns != nil || turnID != "" || beforeTurnID != "" || input.Messages != nil || input.BeforeVersion > 0 {
@@ -142,6 +158,14 @@ func validateGetSessionInput(input getSessionInput) (string, error) {
 		}
 		if beforeTurnID != "" {
 			return "", fmt.Errorf("%w: --before-turn-id is not supported with --view trace", cliservice.ErrInvalidInput)
+		}
+		if messageID != "" {
+			if input.Messages != nil {
+				return "", fmt.Errorf("%w: --message-id cannot be combined with --messages", cliservice.ErrInvalidInput)
+			}
+			if input.BeforeVersion > 0 {
+				return "", fmt.Errorf("%w: --message-id cannot be combined with --before-version", cliservice.ErrInvalidInput)
+			}
 		}
 	default:
 		return "", fmt.Errorf("%w: unsupported view %q", cliservice.ErrInvalidInput, view)
@@ -214,6 +238,17 @@ func (p Provider) getSessionTrace(
 	if err != nil {
 		return sessionGetTraceResult{}, err
 	}
+	if input.MessageID != nil {
+		return p.getSessionTraceMessage(
+			ctx,
+			workspaceID,
+			input.SessionID,
+			turn,
+			strings.TrimSpace(*input.MessageID),
+			strings.TrimSpace(input.Query),
+			input.MaxChars,
+		)
+	}
 	limit := defaultTraceMessages
 	if input.Messages != nil {
 		limit = int(*input.Messages)
@@ -229,6 +264,59 @@ func (p Provider) getSessionTrace(
 	}
 	reverseSessionGetMessages(page.Messages)
 	return sessionGetTraceResult{Turn: turn, Page: page}, nil
+}
+
+// getSessionTraceMessage reads exactly one persisted message by id within the
+// requested turn. It never falls back to the turn's final assistant message, so
+// callers can read a non-final reply without receiving unrelated trace records.
+func (p Provider) getSessionTraceMessage(
+	ctx context.Context,
+	workspaceID string,
+	sessionID string,
+	turn agentactivitybiz.SessionTurnSummary,
+	messageID string,
+	query string,
+	maxChars *int64,
+) (sessionGetTraceResult, error) {
+	turnID := strings.TrimSpace(turn.TurnID)
+	page, err := p.sessions.ListMessages(ctx, workspaceID, sessionID, agentservice.ListMessagesInput{
+		MessageID: messageID,
+		TurnID:    turnID,
+		Limit:     1,
+		Order:     agentactivitybiz.MessageOrderDesc,
+	})
+	if err != nil {
+		return sessionGetTraceResult{}, err
+	}
+	if len(page.Messages) != 1 {
+		return sessionGetTraceResult{}, fmt.Errorf(
+			"%w: message %q was not found in turn %q",
+			cliservice.ErrInvalidInput, messageID, turnID,
+		)
+	}
+	message := page.Messages[0]
+	if messageTurnID := strings.TrimSpace(message.TurnID); messageTurnID != "" && messageTurnID != turnID {
+		return sessionGetTraceResult{}, fmt.Errorf(
+			"%w: message %q belongs to turn %q, not turn %q",
+			cliservice.ErrInvalidInput, messageID, messageTurnID, turnID,
+		)
+	}
+	if !isTraceMessage(message) {
+		return sessionGetTraceResult{}, fmt.Errorf(
+			"%w: message %q is not a conversation or tool message",
+			cliservice.ErrInvalidInput, messageID,
+		)
+	}
+	return sessionGetTraceResult{
+		Turn:     turn,
+		Message:  &message,
+		Query:    query,
+		MaxChars: maxChars,
+	}, nil
+}
+
+func isTraceMessage(message agentservice.SessionMessage) bool {
+	return isConversationMessage(message) || strings.TrimSpace(message.Kind) == "tool_call"
 }
 
 func (p Provider) resolveSessionTurn(ctx context.Context, workspaceID string, sessionID string, turnID string) (agentactivitybiz.SessionTurnSummary, error) {
@@ -302,11 +390,92 @@ func sessionGetJSONValue(result any) map[string]any {
 	case getViewTrace:
 		trace := got.Trace
 		value["turn"] = sessionGetTurnValue(trace.Turn)
+		if trace.Message != nil {
+			delete(value, "session")
+			value["message"] = messageReferenceValue(
+				*trace.Message,
+				got.ImageLocalPath,
+				trace.Query,
+				trace.MaxChars,
+			)
+			return value
+		}
 		value["messages"] = messageTraceValues(trace.Page.Messages, got.ImageLocalPath)
 		value["latestVersion"] = trace.Page.LatestVersion
 		value["hasMoreMessages"] = trace.Page.HasMore
 	}
 	return value
+}
+
+func messageReferenceValue(
+	message agentservice.SessionMessage,
+	imageLocalPath imageLocalPathResolver,
+	query string,
+	maxChars *int64,
+) map[string]any {
+	value := messageCompactValue(message, imageLocalPath)
+	fullText, _ := value["text"].(string)
+	text, matched, truncated := clipExactMessageText(fullText, query, maxChars)
+	if text == "" {
+		delete(value, "text")
+	} else {
+		value["text"] = text
+	}
+	if strings.TrimSpace(query) != "" {
+		value["matched"] = matched
+	}
+	if truncated {
+		value["truncated"] = true
+	}
+	return value
+}
+
+func clipExactMessageText(
+	text string,
+	query string,
+	maxChars *int64,
+) (string, bool, bool) {
+	trimmedQuery := strings.TrimSpace(query)
+	matched := true
+	if trimmedQuery != "" {
+		matched = false
+		lowerQuery := strings.ToLower(trimmedQuery)
+		blocks := strings.Split(text, "\n\n")
+		selectedBlocks := make([]string, 0, len(blocks))
+		for _, block := range blocks {
+			if strings.Contains(strings.ToLower(block), lowerQuery) {
+				selectedBlocks = append(selectedBlocks, block)
+			}
+		}
+		if len(selectedBlocks) > 0 {
+			text = strings.Join(selectedBlocks, "\n\n")
+			matched = true
+		} else {
+			lines := strings.Split(text, "\n")
+			selectedLines := make([]string, 0, len(lines))
+			for _, line := range lines {
+				if strings.Contains(strings.ToLower(line), lowerQuery) {
+					selectedLines = append(selectedLines, line)
+				}
+			}
+			if len(selectedLines) > 0 {
+				text = strings.Join(selectedLines, "\n")
+				matched = true
+			}
+		}
+		if !matched {
+			return "", false, false
+		}
+	}
+	truncated := false
+	if maxChars != nil && *maxChars > 0 {
+		runes := []rune(text)
+		if int64(len(runes)) > *maxChars {
+			text = string(runes[:*maxChars]) + "\n…[truncated]"
+			truncated = true
+		}
+	}
+	return text, matched, truncated
 }
 
 func sessionGetTurnSummaryValues(turns []agentactivitybiz.SessionTurnSummary) []any {

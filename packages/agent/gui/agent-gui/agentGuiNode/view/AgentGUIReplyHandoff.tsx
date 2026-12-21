@@ -1,3 +1,7 @@
+import { useHandoffNavigation } from "./AgentHandoffNavigation";
+import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
+import type { AgentGUITextSelectionHandoff } from "./AgentGUITextSelectionActions";
+import type { AgentGUIDetailPaneProps } from "./AgentGUIDetailPane.types";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { translate } from "../../../i18n";
 import type { AgentGUIAgentTarget } from "../../../types";
@@ -40,7 +44,11 @@ export function useAgentGUIDetailHandoff({
   const { activeConversation, activeConversationId } = viewModel.rail;
   return useOptionalStableEventCallback(
     onHandoffConversation && activeConversationId !== null
-      ? (target: AgentHandoffTarget, draftQuote?: AgentComposerQuoteBlock) => {
+      ? (
+          target: AgentHandoffTarget,
+          draftQuote?: AgentComposerQuoteBlock,
+          emptySession = false
+        ) => {
           const sourceInput = {
             activeConversation,
             labels,
@@ -60,12 +68,13 @@ export function useAgentGUIDetailHandoff({
             agentTargetId: target.agentTargetId ?? target.targetId,
             destinationSessionId: target.destinationSessionId,
             createNewHandoffSession: target.createNewHandoffSession,
-            draftPrompt: draftQuote
-              ? ""
-              : buildAgentConversationHandoffPrompt({
-                  ...sourceInput,
-                  sourceDraftPrompt: viewModel.composer.draftPrompt
-                }),
+            draftPrompt:
+              draftQuote || emptySession
+                ? ""
+                : buildAgentConversationHandoffPrompt({
+                    ...sourceInput,
+                    sourceDraftPrompt: viewModel.composer.draftPrompt
+                  }),
             ...(draftQuote && source
               ? {
                   draftQuote: {
@@ -126,7 +135,7 @@ export function AgentGUIReplyHandoff({
     handoffTargetShared
   } = labels;
   const renderReplyHandoff = useCallback(
-    (reply: { id: string; text: string }) => (
+    (reply: { id: string; text: string; turnId: string }) => (
       <AgentHandoffMenu
         iconOnly
         isolateTriggerEvents
@@ -138,7 +147,17 @@ export function AgentGUIReplyHandoff({
           shared: handoffTargetShared,
           tooltip: label
         }}
-        onSelect={(target) => onHandoff?.(target, { ...reply, type: "quote" })}
+        onSelect={(target) =>
+          onHandoff?.(target, {
+            type: "quote",
+            id: reply.id,
+            text: reply.text,
+            replyReference: {
+              turnId: reply.turnId,
+              messageId: reply.id
+            }
+          })
+        }
         showOwnershipLabels={showOwnershipLabels}
         targets={menuTargets}
         triggerClassName="size-[22px] min-h-0 p-0"
@@ -166,4 +185,129 @@ export function AgentGUIReplyHandoff({
       {children}
     </AgentReplyActionContext.Provider>
   );
+}
+
+export function useDetailHandoff({
+  actions,
+  onLinkAction,
+  conversation,
+  viewModel,
+  homeTargetProjection,
+  labels,
+  uiLanguage,
+  onHandoffConversation,
+  showHandoffTargetOwnershipLabels = false
+}: Pick<
+  AgentGUIDetailPaneProps,
+  | "actions"
+  | "onLinkAction"
+  | "homeTargetProjection"
+  | "labels"
+  | "uiLanguage"
+  | "onHandoffConversation"
+  | "showHandoffTargetOwnershipLabels"
+> & {
+  viewModel: AgentGUINodeViewModel;
+  conversation: AgentConversationVM | null;
+}) {
+  const selectedHomeComposerTarget = homeTargetProjection.selectedAgentTarget;
+  const composerProviderTargets =
+    viewModel.rail.activeConversationId === null
+      ? homeTargetProjection.agentTargets
+      : viewModel.rail.agentTargets;
+  const composerHandoffProviderTargets = viewModel.composer.handoffAgentTargets;
+  const composerProvider =
+    viewModel.rail.activeConversationId === null
+      ? (selectedHomeComposerTarget?.provider ?? viewModel.shell.data.provider)
+      : viewModel.shell.data.provider;
+  const composerSelectedProviderTarget =
+    viewModel.rail.activeConversationId === null
+      ? selectedHomeComposerTarget
+      : (viewModel.rail.agentTargets.find((target) => {
+          if (target.provider !== viewModel.shell.data.provider) {
+            return false;
+          }
+          const agentTargetId = viewModel.shell.data.agentTargetId;
+          return (
+            !agentTargetId ||
+            target.targetId === agentTargetId ||
+            target.agentTargetId === agentTargetId
+          );
+        }) ?? viewModel.rail.selectedAgentTarget);
+  const stableHandoffConversation = useAgentGUIDetailHandoff({
+    labels,
+    onHandoffConversation,
+    sourceTarget: composerSelectedProviderTarget,
+    uiLanguage,
+    viewModel
+  });
+  const handoffSelection = useMemo<AgentGUITextSelectionHandoff | null>(() => {
+    if (!stableHandoffConversation || !viewModel.rail.activeConversationId)
+      return null;
+    return {
+      labels: {
+        action: labels.handoffSelected,
+        deviceSource: labels.handoffTargetDeviceSource,
+        menu: labels.handoffConversationMenu,
+        self: labels.handoffTargetSelf,
+        shared: labels.handoffTargetShared,
+        tooltip: labels.handoffSelected
+      },
+      onSelect: (target, text, sourceAgentSessionId) => {
+        if (
+          !sourceAgentSessionId ||
+          sourceAgentSessionId !== viewModel.rail.activeConversationId
+        ) {
+          return;
+        }
+        void stableHandoffConversation(target, {
+          type: "quote",
+          id: crypto.randomUUID(),
+          text
+        });
+      },
+      showOwnershipLabels: showHandoffTargetOwnershipLabels,
+      sourceTarget: composerSelectedProviderTarget,
+      targets: composerHandoffProviderTargets
+    };
+  }, [
+    composerHandoffProviderTargets,
+    composerSelectedProviderTarget,
+    labels.handoffConversationMenu,
+    labels.handoffSelected,
+    labels.handoffTargetDeviceSource,
+    labels.handoffTargetSelf,
+    labels.handoffTargetShared,
+    showHandoffTargetOwnershipLabels,
+    stableHandoffConversation,
+    viewModel.rail.activeConversationId
+  ]);
+
+  const { rail, shell, composer } = viewModel;
+  const navigation = useHandoffNavigation({
+    workspaceId: shell.workspaceId,
+    active: rail.activeConversationId,
+    groupId: rail.activeConversation?.handoffGroupId,
+    select: actions.selectConversation,
+    conversations: rail.conversations,
+    targets: composer.handoffAgentTargets,
+    conversation,
+    fallback: onLinkAction,
+    create: onHandoffConversation
+      ? (target) => stableHandoffConversation?.(target, undefined, true)
+      : undefined
+  });
+  const stableLinkAction = useOptionalStableEventCallback(
+    navigation.onLinkAction
+  );
+  return {
+    navigation,
+    stableLinkAction,
+    composerProviderTargets,
+    composerHandoffProviderTargets,
+    composerProvider,
+    composerSelectedProviderTarget,
+    stableHandoffConversation,
+    handoffSelection
+  };
 }

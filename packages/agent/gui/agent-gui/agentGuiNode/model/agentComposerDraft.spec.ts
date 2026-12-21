@@ -22,6 +22,7 @@ import {
   projectAgentComposerDraftSubmission,
   updateAgentComposerDraft
 } from "./agentComposerDraft";
+import { setAgentComposerSharedContext } from "./agentComposerDraftQuotes";
 import { createAgentComposerFileMentionMarkdown } from "../agentRichText/agentMentionMarkdown";
 
 describe("agentComposerDraft", () => {
@@ -62,6 +63,88 @@ describe("agentComposerDraft", () => {
     expect(agentComposerDraftQuotes(restored)).toEqual([latest]);
   });
 
+  it("refreshes a manually inserted shared context when the group advances", () => {
+    const manual = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: second",
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 2,
+        manual: true
+      }
+    };
+    const latest = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: third",
+      handoffSharedContext: { sharedId: "shared-record", revision: 3 }
+    };
+    const draft = setAgentComposerSharedContext(
+      appendAgentComposerDraftQuote(
+        buildAgentComposerDraft({ prompt: "Keep my draft" }),
+        manual
+      ),
+      latest
+    );
+
+    expect(agentComposerDraftPrompt(draft)).toBe("Keep my draft");
+    expect(agentComposerDraftQuotes(draft)).toEqual([
+      {
+        ...latest,
+        handoffSharedContext: {
+          sharedId: "shared-record",
+          revision: 3,
+          manual: true
+        }
+      }
+    ]);
+    expect(
+      projectAgentComposerDraftSubmission({ draft, skills: [] }).content[1]
+    ).toEqual({
+      type: "text",
+      text: latest.text,
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 3,
+        manual: true
+      }
+    });
+  });
+
+  it("keeps a manual shared context against stale or unrelated automatic updates", () => {
+    const manual = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: third",
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 3,
+        manual: true
+      }
+    };
+    const draft = appendAgentComposerDraftQuote(
+      buildAgentComposerDraft({ prompt: "Keep my draft" }),
+      manual
+    );
+    const stale = {
+      ...manual,
+      text: "Repository: example\nCommit SHA: second",
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 2
+      }
+    };
+    const otherGroup = {
+      ...manual,
+      handoffSharedContext: { sharedId: "other-group", revision: 9 }
+    };
+
+    expect(setAgentComposerSharedContext(draft, stale)).toBe(draft);
+    expect(setAgentComposerSharedContext(draft, otherGroup)).toBe(draft);
+    expect(setAgentComposerSharedContext(draft, null)).toBe(draft);
+  });
+
   it("keeps transcript selections as visible draft quotes and submits blockquotes", () => {
     const draft = appendAgentComposerDraftQuote(
       buildAgentComposerDraft({ prompt: "Why does this happen?" }),
@@ -90,6 +173,54 @@ describe("agentComposerDraft", () => {
     ).toEqual([
       { type: "quote", id: "quote-1", text: "First line\nSecond line" }
     ]);
+  });
+
+  it("submits a reply locator without the preview body", () => {
+    const draft = appendAgentComposerDraftQuote(
+      buildAgentComposerDraft({ prompt: "Continue from this reply" }),
+      {
+        type: "quote",
+        id: "reply-ref",
+        text: "PREVIEW BODY MUST STAY LOCAL",
+        source: {
+          agentLabel: "Source agent",
+          agentSessionId: "session-1",
+          title: "QUESTION_MARKER",
+          workspaceId: "workspace-1"
+        },
+        replyReference: {
+          turnId: "turn-1",
+          messageId: "message-1"
+        }
+      }
+    );
+
+    const submission = projectAgentComposerDraftSubmission({
+      draft,
+      skills: []
+    });
+    const modelText = submission.content
+      .map((block) => ("text" in block ? block.text : ""))
+      .join("\n");
+
+    expect(submission.displayPrompt).toContain(
+      "mention://agent-session/session-1"
+    );
+    expect(submission.displayPrompt).toContain("turnId=turn-1");
+    expect(submission.displayPrompt).toContain("messageId=message-1");
+    expect(modelText).toContain(
+      "Reply reference: session-1 / turn-1 / message-1"
+    );
+    expect(modelText).toContain("--query/--max-chars");
+    expect(modelText).not.toContain("tutti-dev agent get");
+    expect(modelText).not.toContain("mention://agent-session");
+    expect(modelText).not.toContain("PREVIEW BODY MUST STAY LOCAL");
+    expect(modelText).not.toContain("QUESTION_MARKER");
+    expect(submission.displayPrompt).not.toContain("QUESTION_MARKER");
+    expect(submission.displayPrompt).not.toContain(
+      "PREVIEW BODY MUST STAY LOCAL"
+    );
+    expect(submission.displayPrompt).toContain("Source agent");
   });
 
   it("deduplicates the same selected transcript quote", () => {

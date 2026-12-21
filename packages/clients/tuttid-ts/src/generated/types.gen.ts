@@ -2768,6 +2768,10 @@ export type ForkWorkspaceAgentSessionRequest = {
 };
 
 export type AgentHandoffDestination = {
+  /**
+   * Live session that created this destination within the same group.
+   */
+  sourceSessionId?: string;
   agentSessionId: string;
   agentTargetId: string;
   title: string;
@@ -8357,7 +8361,9 @@ export type ListAgentSessionHandoffDestinationsData = {
     workspaceID: string;
     agentSessionID: string;
   };
-  query?: never;
+  query?: {
+    includeSource?: boolean;
+  };
   url: "/v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff";
 };
 

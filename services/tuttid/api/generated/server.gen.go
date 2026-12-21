@@ -350,9 +350,9 @@ type ServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
-	// List other live sessions in this Handoff group
+	// List live Handoff destinations, optionally including the active session for navigation
 	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
-	ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
+	ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params ListAgentSessionHandoffDestinationsParams)
 	// Resolve the paired session for a Handoff target
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
 	ReserveAgentSessionHandoff(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID)
@@ -4833,8 +4833,24 @@ func (siw *ServerInterfaceWrapper) ListAgentSessionHandoffDestinations(w http.Re
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentSessionHandoffDestinationsParams
+
+	// ------------- Optional query parameter "includeSource" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeSource", r.URL.Query(), &params.IncludeSource, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeSource"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeSource", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgentSessionHandoffDestinations(w, r, workspaceID, agentSessionID)
+		siw.Handler.ListAgentSessionHandoffDestinations(w, r, workspaceID, agentSessionID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22915,6 +22931,7 @@ func (response ReconcileWorkspaceAgentSessionGoal503JSONResponse) VisitReconcile
 type ListAgentSessionHandoffDestinationsRequestObject struct {
 	WorkspaceID    WorkspaceID    `json:"workspaceID"`
 	AgentSessionID AgentSessionID `json:"agentSessionID"`
+	Params         ListAgentSessionHandoffDestinationsParams
 }
 
 type ListAgentSessionHandoffDestinationsResponseObject interface {
@@ -43383,7 +43400,7 @@ type StrictServerInterface interface {
 	// Reconcile the durable goal projection with provider evidence
 	// (POST /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/goal/reconcile)
 	ReconcileWorkspaceAgentSessionGoal(ctx context.Context, request ReconcileWorkspaceAgentSessionGoalRequestObject) (ReconcileWorkspaceAgentSessionGoalResponseObject, error)
-	// List other live sessions in this Handoff group
+	// List live Handoff destinations, optionally including the active session for navigation
 	// (GET /v1/workspaces/{workspaceID}/agent-sessions/{agentSessionID}/handoff)
 	ListAgentSessionHandoffDestinations(ctx context.Context, request ListAgentSessionHandoffDestinationsRequestObject) (ListAgentSessionHandoffDestinationsResponseObject, error)
 	// Resolve the paired session for a Handoff target
@@ -47132,11 +47149,12 @@ func (sh *strictHandler) ReconcileWorkspaceAgentSessionGoal(w http.ResponseWrite
 }
 
 // ListAgentSessionHandoffDestinations operation middleware
-func (sh *strictHandler) ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID) {
+func (sh *strictHandler) ListAgentSessionHandoffDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentSessionID AgentSessionID, params ListAgentSessionHandoffDestinationsParams) {
 	var request ListAgentSessionHandoffDestinationsRequestObject
 
 	request.WorkspaceID = workspaceID
 	request.AgentSessionID = agentSessionID
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListAgentSessionHandoffDestinations(ctx, request.(ListAgentSessionHandoffDestinationsRequestObject))

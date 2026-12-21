@@ -23,6 +23,7 @@ export function AgentHandoffQuoteDraft({
     end: number;
   } | null>(null);
   const text = quote.text.replace(/\r\n?/gu, "\n");
+  const isReference = Boolean(quote.replyReference);
   const removeSelection = () => {
     if (!selection) return;
     onTrim(
@@ -44,7 +45,11 @@ export function AgentHandoffQuoteDraft({
         <span>{source.title}</span>
       </div>
       <label className="flex flex-col gap-1.5 text-xs text-[var(--text-secondary)]">
-        {translate("agentHost.agentGui.handoffReplyTrimLabel")}
+        {translate(
+          isReference
+            ? "agentHost.agentGui.handoffReplyReferencePreview"
+            : "agentHost.agentGui.handoffReplyTrimLabel"
+        )}
         <Textarea
           readOnly
           rows={5}
@@ -68,16 +73,18 @@ export function AgentHandoffQuoteDraft({
         />
       </label>
       <div className="flex flex-wrap items-center gap-1">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={!selection}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={removeSelection}
-        >
-          {translate("agentHost.agentGui.handoffReplyTrimSelection")}
-        </Button>
+        {!isReference ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={!selection}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={removeSelection}
+          >
+            {translate("agentHost.agentGui.handoffReplyTrimSelection")}
+          </Button>
+        ) : null}
         {onLinkAction ? (
           <Button
             type="button"
@@ -86,6 +93,7 @@ export function AgentHandoffQuoteDraft({
             onClick={() =>
               onLinkAction({
                 type: "open-agent-session",
+                replyReference: quote.replyReference,
                 agentSessionId: source.agentSessionId,
                 agentTargetId: source.agentTargetId,
                 workspaceId: source.workspaceId,

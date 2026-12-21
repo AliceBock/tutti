@@ -6,8 +6,8 @@ export function useDesktopHandoffDestinationLoader(
   workspaceId: string
 ) {
   return useCallback(
-    (sourceId: string) =>
-      service.listHandoffDestinations(workspaceId, sourceId),
+    (sourceId: string, includeSource?: boolean) =>
+      service.listHandoffDestinations(workspaceId, sourceId, includeSource),
     [service, workspaceId]
   );
 }

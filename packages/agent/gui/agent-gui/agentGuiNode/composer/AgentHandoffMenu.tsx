@@ -52,6 +52,7 @@ export interface AgentHandoffMenuProps {
   iconOnly?: boolean;
   isolateTriggerEvents?: boolean;
   labels: AgentHandoffMenuLabels;
+  onOpenChange?: (open: boolean) => void;
   onSelect: (target: AgentHandoffTarget) => void;
   showOwnershipLabels?: boolean;
   targets: readonly AgentGUIAgentTarget[];
@@ -68,6 +69,7 @@ export function AgentHandoffMenu({
   iconOnly = false,
   isolateTriggerEvents = false,
   labels,
+  onOpenChange,
   onSelect,
   showOwnershipLabels = false,
   targets,
@@ -101,6 +103,7 @@ export function AgentHandoffMenu({
     if (!open) {
       setCreateOpen(false);
     }
+    onOpenChange?.(open);
     if (!open || !destinationSource) return;
     const { load, source } = destinationSource;
     const request = ++destinationRequest.current;

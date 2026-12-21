@@ -1,3 +1,4 @@
+import type { HandoffJump } from "./useHandoffReplyJump";
 import type { MutableRefObject, RefObject } from "react";
 import type { AgentTranscriptVirtualScrollController } from "../../../shared/agentConversation/components/AgentTranscriptView";
 import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
@@ -12,6 +13,7 @@ export interface AgentGUIPendingPrependScrollAnchor {
 }
 
 export interface AgentGUIDetailScrollInput {
+  navigation?: { jump?: HandoffJump; unavailable: () => void };
   actions: AgentGUINodeViewProps["actions"];
   bottomDockRef: RefObject<HTMLDivElement | null>;
   bottomDockStoreRevision: string;

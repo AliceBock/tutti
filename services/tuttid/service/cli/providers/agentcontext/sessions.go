@@ -30,13 +30,16 @@ type sessionSummaryInput struct {
 }
 
 type getSessionInput struct {
-	SessionID     string `cli:"session-id" validate:"required" description:"Agent session id to inspect."`
-	View          string `cli:"view" enum:"session,turns,conversation,trace" description:"Context view: session, turns, conversation, or trace."`
-	Turns         *int64 `cli:"turns" validate:"min=1,max=20" description:"Number of recent turns for turns or conversation view; defaults to 3."`
-	TurnID        string `cli:"turn-id" description:"Exact turn to inspect in conversation or trace view."`
-	BeforeTurnID  string `cli:"before-turn-id" description:"Return an older turns or conversation page before this turn."`
-	Messages      *int64 `cli:"messages" validate:"min=1,max=100" description:"Number of recent trace messages; defaults to 20."`
-	BeforeVersion int64  `cli:"before-version" validate:"min=0" description:"Return an older trace page before this message version."`
+	SessionID     string  `cli:"session-id" validate:"required" description:"Agent session id to inspect."`
+	View          string  `cli:"view" enum:"session,turns,conversation,trace" description:"Context view: session, turns, conversation, or trace."`
+	Turns         *int64  `cli:"turns" validate:"min=1,max=20" description:"Number of recent turns for turns or conversation view; defaults to 3."`
+	TurnID        string  `cli:"turn-id" description:"Exact turn to inspect in conversation or trace view."`
+	MessageID     *string `cli:"message-id" description:"Exact message to read in trace view; requires --turn-id and cannot page other messages."`
+	Query         string  `cli:"query" description:"Restrict exact-message text to paragraphs or lines matching this plain-text query."`
+	MaxChars      *int64  `cli:"max-chars" validate:"min=1,max=200000" description:"Maximum characters of exact-message text."`
+	BeforeTurnID  string  `cli:"before-turn-id" description:"Return an older turns or conversation page before this turn."`
+	Messages      *int64  `cli:"messages" validate:"min=1,max=100" description:"Number of recent trace messages; defaults to 20."`
+	BeforeVersion int64   `cli:"before-version" validate:"min=0" description:"Return an older trace page before this message version."`
 }
 
 type waitInput struct {

@@ -3,6 +3,7 @@ package agentcontext
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -2297,6 +2298,263 @@ func TestGetCommandReturnsBoundedTurnTraceInChronologicalOrder(t *testing.T) {
 	}
 	if len(sessions.turnInputs) != 0 || len(sessions.getTurnIDs) != 1 || sessions.getTurnIDs[0] != "turn-1" {
 		t.Fatalf("trace turn reads = %#v list inputs = %#v", sessions.getTurnIDs, sessions.turnInputs)
+	}
+}
+
+func TestGetCommandMessageIDReadsExactlyOneTraceMessage(t *testing.T) {
+	title := "QUESTION_MARKER"
+	sessions := &fakeAgentSessions{
+		getSession: agentservice.Session{
+			ID: "SESSION-1", Title: &title, Provider: "codex",
+		},
+		turns: []agentactivitybiz.Turn{{
+			TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled,
+			Outcome: agentactivitybiz.TurnOutcomeCompleted, FinalAssistantMessageID: "final-1",
+		}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {
+			{
+				AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "final-1",
+				Role: "assistant", Kind: "text", Payload: map[string]any{"content": "final reply"}, Version: 9,
+			},
+			{
+				AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "reply-1",
+				Role: "assistant", Kind: "text", Payload: map[string]any{"content": "interim reply", "text": "interim reply"}, Version: 4,
+			},
+		}},
+	}
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions,
+	).newGetCommand()
+
+	output, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+		Input: map[string]any{
+			"session-id": "SESSION-1", "view": getViewTrace,
+			"turn-id": "turn-1", "message-id": "reply-1",
+		},
+		OutputMode: cliservice.OutputModeJSON,
+	})
+	if err != nil {
+		t.Fatalf("Handler: %v", err)
+	}
+	if output.Value["view"] != getViewTrace || output.Value["turn"].(map[string]any)["turnId"] != "turn-1" {
+		t.Fatalf("output = %#v", output.Value)
+	}
+	message := output.Value["message"].(map[string]any)
+	if message["messageId"] != "reply-1" || message["text"] != "interim reply" {
+		t.Fatalf("message = %#v", message)
+	}
+	if _, ok := message["payload"]; ok {
+		t.Fatalf("message must not repeat payload: %#v", message)
+	}
+	encoded, err := json.Marshal(output.Value)
+	if err != nil {
+		t.Fatalf("marshal output: %v", err)
+	}
+	if count := strings.Count(string(encoded), "interim reply"); count != 1 {
+		t.Fatalf("reply body appears %d times: %s", count, encoded)
+	}
+	if strings.Contains(string(encoded), "QUESTION_MARKER") {
+		t.Fatalf("exact read leaked the session title: %s", encoded)
+	}
+	if _, ok := output.Value["session"]; ok {
+		t.Fatalf("exact read must not include session metadata: %#v", output.Value)
+	}
+	if _, ok := output.Value["messages"]; ok {
+		t.Fatalf("exact read must not return messages: %#v", output.Value)
+	}
+	if output.Value["latestVersion"] != nil || output.Value["hasMoreMessages"] != nil {
+		t.Fatalf("exact read must not return trace paging fields: %#v", output.Value)
+	}
+	if len(sessions.messageInputs) != 1 {
+		t.Fatalf("message inputs = %#v", sessions.messageInputs)
+	}
+	input := sessions.messageInputs[0]
+	if input.MessageID != "reply-1" || input.TurnID != "turn-1" || input.Limit != 1 ||
+		input.Order != agentactivitybiz.MessageOrderDesc || input.BeforeVersion != 0 {
+		t.Fatalf("message input = %#v", input)
+	}
+}
+
+func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
+	body := "Intro\n\n## R4\nR4 details\n\n## R5\nR5 details"
+	sessions := &fakeAgentSessions{
+		turns: []agentactivitybiz.Turn{{
+			TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled,
+		}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {{
+			AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "reply-1",
+			Role: "assistant", Kind: "text",
+			Payload: map[string]any{"content": body, "text": body}, Version: 4,
+		}}},
+	}
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions,
+	).newGetCommand()
+
+	for name, input := range map[string]map[string]any{
+		"query": {
+			"query": "R4", "max-chars": "1000",
+		},
+		"limit": {"max-chars": "12"},
+		"miss":  {"query": "missing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := map[string]any{
+				"session-id": "SESSION-1", "view": getViewTrace,
+				"turn-id": "turn-1", "message-id": "reply-1",
+			}
+			for key, value := range input {
+				args[key] = value
+			}
+			output, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+				Input: args, OutputMode: cliservice.OutputModeJSON,
+			})
+			if err != nil {
+				t.Fatalf("Handler: %v", err)
+			}
+			message := output.Value["message"].(map[string]any)
+			switch name {
+			case "query":
+				if message["text"] != "## R4\nR4 details" || message["matched"] != true {
+					t.Fatalf("message = %#v", message)
+				}
+			case "limit":
+				if message["truncated"] != true || !strings.Contains(message["text"].(string), "[truncated]") {
+					t.Fatalf("message = %#v", message)
+				}
+			case "miss":
+				if message["matched"] != false {
+					t.Fatalf("message = %#v", message)
+				}
+				if _, ok := message["text"]; ok {
+					t.Fatalf("missing query must not return text: %#v", message)
+				}
+			}
+		})
+	}
+}
+
+func TestGetCommandMessageIDUnknownReturnsInvalidInput(t *testing.T) {
+	sessions := &fakeAgentSessions{
+		turns: []agentactivitybiz.Turn{{TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {{
+			AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "reply-1",
+			Role: "assistant", Kind: "text", Payload: map[string]any{"content": "reply"}, Version: 1,
+		}}},
+	}
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions,
+	).newGetCommand()
+
+	_, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+		Input: map[string]any{
+			"session-id": "SESSION-1", "view": getViewTrace,
+			"turn-id": "turn-1", "message-id": "missing-1",
+		},
+	})
+	if !errors.Is(err, cliservice.ErrInvalidInput) {
+		t.Fatalf("error = %v, want invalid input", err)
+	}
+}
+
+func TestGetCommandMessageIDTurnMismatchRejected(t *testing.T) {
+	sessions := &fakeAgentSessions{
+		turns: []agentactivitybiz.Turn{{TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {{
+			AgentSessionID: "SESSION-1", TurnID: "turn-2", MessageID: "reply-2",
+			Role: "assistant", Kind: "text", Payload: map[string]any{"content": "other turn"}, Version: 2,
+		}}},
+	}
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions,
+	).newGetCommand()
+
+	_, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+		Input: map[string]any{
+			"session-id": "SESSION-1", "view": getViewTrace,
+			"turn-id": "turn-1", "message-id": "reply-2",
+		},
+	})
+	if !errors.Is(err, cliservice.ErrInvalidInput) {
+		t.Fatalf("error = %v, want invalid input", err)
+	}
+}
+
+func TestGetCommandMessageIDRejectsNonConversationMessage(t *testing.T) {
+	sessions := &fakeAgentSessions{
+		turns: []agentactivitybiz.Turn{{TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {{
+			AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "audit-1",
+			Role: "system", Kind: "audit", Payload: map[string]any{"text": "audit"}, Version: 3,
+		}}},
+	}
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions,
+	).newGetCommand()
+
+	_, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+		Input: map[string]any{
+			"session-id": "SESSION-1", "view": getViewTrace,
+			"turn-id": "turn-1", "message-id": "audit-1",
+		},
+	})
+	if !errors.Is(err, cliservice.ErrInvalidInput) {
+		t.Fatalf("error = %v, want invalid input", err)
+	}
+}
+
+func TestGetCommandValidatesMessageIDSelector(t *testing.T) {
+	command := newTestProvider(
+		fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, &fakeAgentSessions{},
+	).newGetCommand()
+	for name, input := range map[string]map[string]any{
+		"conversation view rejects message": {
+			"session-id": "SESSION-1", "turn-id": "turn-1", "message-id": "reply-1",
+		},
+		"session view rejects message": {
+			"session-id": "SESSION-1", "view": getViewSession, "turn-id": "turn-1", "message-id": "reply-1",
+		},
+		"turns view rejects message": {
+			"session-id": "SESSION-1", "view": getViewTurns, "turn-id": "turn-1", "message-id": "reply-1",
+		},
+		"message requires turn": {
+			"session-id": "SESSION-1", "view": getViewTrace, "message-id": "reply-1",
+		},
+		"query requires message": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"query": "R4",
+		},
+		"max chars requires message": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"max-chars": "100",
+		},
+		"empty message": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"message-id": "",
+		},
+		"message rejects messages": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"message-id": "reply-1", "messages": "2",
+		},
+		"message rejects before version": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"message-id": "reply-1", "before-version": "9",
+		},
+		"message rejects turns": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"message-id": "reply-1", "turns": "2",
+		},
+		"message rejects before turn": {
+			"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+			"message-id": "reply-1", "before-turn-id": "turn-0",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := command.Handler(context.Background(), cliservice.InvokeRequest{Input: input})
+			if !errors.Is(err, cliservice.ErrInvalidInput) {
+				t.Fatalf("error = %v, want invalid input", err)
+			}
+		})
 	}
 }
 

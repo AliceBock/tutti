@@ -1,3 +1,4 @@
+import { useHandoffReplyJump } from "./useHandoffReplyJump";
 import {
   useCallback,
   useEffect,
@@ -777,6 +778,17 @@ export function useAgentGUIDetailScroll(input: AgentGUIDetailScrollInput) {
     writeTimelineScrollAnchor
   ]);
 
+  useHandoffReplyJump({
+    jump:
+      isVisible && !showTimelineSkeleton ? input.navigation?.jump : undefined,
+    conversation,
+    detail: viewModel.detail,
+    timeline: timelineRef,
+    controller: virtualScrollControllerRef,
+    loadOlder: actions.loadOlderConversationMessages,
+    detach: () => dispatchFollowEnd("user-scrolled-away"),
+    unavailable: () => input.navigation?.unavailable()
+  });
   return {
     followEndMode,
     isTimelineScrolledToBottom: followEndMode === "following",

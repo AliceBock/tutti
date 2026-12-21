@@ -115,7 +115,7 @@ FROM unnumbered u CROSS JOIN previous
 	return id, nil
 }
 
-func (s *SQLiteStore) ListAgentSessionHandoffDestinations(ctx context.Context, workspaceID, sourceID string) ([]workspacebiz.AgentHandoffDestination, error) {
+func (s *SQLiteStore) ListAgentSessionHandoffDestinations(ctx context.Context, workspaceID, sourceID string, includeSource bool) ([]workspacebiz.AgentHandoffDestination, error) {
 	tx, err := s.readDB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func (s *SQLiteStore) ListAgentSessionHandoffDestinations(ctx context.Context, w
 	}
 	var ids []string
 	for id, other := range groups {
-		if id != sourceID && other == group {
+		if (includeSource || id != sourceID) && other == group {
 			ids = append(ids, id)
 		}
 	}
@@ -141,7 +141,10 @@ func (s *SQLiteStore) ListAgentSessionHandoffDestinations(ctx context.Context, w
 		return nil, err
 	}
 	rows, err := tx.QueryContext(ctx, `
-SELECT s.agent_session_id, s.agent_target_id, s.title, COALESCE(o.ordinal, 0)
+SELECT s.agent_session_id, COALESCE(s.agent_target_id, ''), s.title, COALESCE(o.ordinal, 0),
+       COALESCE((SELECT h.source_agent_session_id FROM agent_session_handoffs h
+                 WHERE h.workspace_id = s.workspace_id AND h.target_agent_session_id = s.agent_session_id
+                 LIMIT 1), '')
 FROM workspace_agent_sessions s
 LEFT JOIN agent_session_handoff_ordinals o ON o.workspace_id = s.workspace_id AND o.session_id = s.agent_session_id
 WHERE s.workspace_id = ? AND s.agent_session_id IN (SELECT value FROM json_each(?))
@@ -153,8 +156,11 @@ ORDER BY s.agent_target_id, COALESCE(o.ordinal, 0), s.created_at_unix_ms, s.agen
 	defer rows.Close()
 	for rows.Next() {
 		var dest workspacebiz.AgentHandoffDestination
-		if err := rows.Scan(&dest.SessionID, &dest.TargetID, &dest.Title, &dest.Ordinal); err != nil {
+		if err := rows.Scan(&dest.SessionID, &dest.TargetID, &dest.Title, &dest.Ordinal, &dest.SourceSessionID); err != nil {
 			return nil, err
+		}
+		if groups[dest.SourceSessionID] != group {
+			dest.SourceSessionID = ""
 		}
 		destinations = append(destinations, dest)
 	}

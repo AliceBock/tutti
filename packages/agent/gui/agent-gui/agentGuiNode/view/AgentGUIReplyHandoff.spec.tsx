@@ -102,6 +102,10 @@ it("hands off only the reply whose footer opened the target picker", async () =>
   expect(onHandoff).toHaveBeenCalledExactlyOnceWith(destination, {
     id: "reply-2",
     text: "Second answer",
-    type: "quote"
+    type: "quote",
+    replyReference: {
+      turnId: "turn-2",
+      messageId: "reply-2"
+    }
   });
 });

@@ -5657,7 +5657,10 @@ type AgentHandoffDestination struct {
 	AgentSessionId string `json:"agentSessionId"`
 	AgentTargetId  string `json:"agentTargetId"`
 	Ordinal        int    `json:"ordinal"`
-	Title          string `json:"title"`
+
+	// SourceSessionId Live session that created this destination within the same group.
+	SourceSessionId *string `json:"sourceSessionId,omitempty"`
+	Title           string  `json:"title"`
 }
 
 // AgentModelBinding Per-workspace default model configuration for one agent target. Empty modelPlanId means the target keeps its provider-native model source.
@@ -11570,6 +11573,11 @@ type GoalControlWorkspaceAgentSessionParams struct {
 
 // GoalControlWorkspaceAgentSessionParamsXTuttiAgentCommandOrigin defines parameters for GoalControlWorkspaceAgentSession.
 type GoalControlWorkspaceAgentSessionParamsXTuttiAgentCommandOrigin string
+
+// ListAgentSessionHandoffDestinationsParams defines parameters for ListAgentSessionHandoffDestinations.
+type ListAgentSessionHandoffDestinationsParams struct {
+	IncludeSource *bool `form:"includeSource,omitempty" json:"includeSource,omitempty"`
+}
 
 // ReserveAgentSessionHandoffJSONBody defines parameters for ReserveAgentSessionHandoff.
 type ReserveAgentSessionHandoffJSONBody struct {

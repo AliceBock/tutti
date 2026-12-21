@@ -2015,7 +2015,7 @@ export const recordHandoffSharedCommit = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * List other live sessions in this Handoff group
+ * List live Handoff destinations, optionally including the active session for navigation
  */
 export const listAgentSessionHandoffDestinations = <
   ThrowOnError extends boolean = false

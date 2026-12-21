@@ -236,7 +236,11 @@ export function AgentMessageBlock({
         : null;
     const replyAction =
       !isUser && message.isTurnFinalText && message.copyText && !recoveredError
-        ? renderReplyAction?.({ id: message.id, text: message.copyText })
+        ? renderReplyAction?.({
+            id: message.id,
+            text: message.copyText,
+            turnId: message.turnId
+          })
         : null;
     const messageFooterAction = replyAction ? (
       <>
@@ -341,7 +345,7 @@ export function AgentMessageBlock({
           onKeyDown={handleEditorKeyDown}
         />
       ) : null;
-    const content =
+    const messageContent =
       editor && message.contentKind !== "image-grid" ? (
         editor
       ) : editor ? (
@@ -351,6 +355,17 @@ export function AgentMessageBlock({
         </>
       ) : (
         renderedContent
+      );
+    const content =
+      !isUser && message.isTurnFinalText ? (
+        <div
+          data-handoff-message={message.id}
+          data-handoff-turn={message.turnId}
+        >
+          {messageContent}
+        </div>
+      ) : (
+        messageContent
       );
     const editAction =
       isEditTarget && !isEditing && editRetry

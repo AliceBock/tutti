@@ -322,6 +322,7 @@ export const zhCN = {
       opening: "正在打开配对会话…",
       ready: "交接草稿已就绪",
       readyWithoutSharedContext: "交接草稿已就绪，无法读取组内共享",
+      referenceUnavailable: "引用的回复已失效，请重新发起交接",
       failed: "无法打开配对会话"
     },
     agentEnv: {

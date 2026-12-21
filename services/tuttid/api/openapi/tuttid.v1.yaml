@@ -1750,7 +1750,12 @@ paths:
       operationId: listAgentSessionHandoffDestinations
       tags:
         - agent-session
-      summary: List other live sessions in this Handoff group
+      summary: List live Handoff destinations, optionally including the active session for navigation
+      parameters:
+        - name: includeSource
+          in: query
+          schema:
+            type: boolean
       responses:
         "200":
           description: Handoff group destinations
@@ -14108,6 +14113,9 @@ components:
       type: object
       required: [agentSessionId, agentTargetId, title, ordinal]
       properties:
+        sourceSessionId:
+          type: string
+          description: Live session that created this destination within the same group.
         agentSessionId:
           type: string
         agentTargetId:

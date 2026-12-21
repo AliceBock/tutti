@@ -339,7 +339,18 @@ func TestSQLiteStoreHandoffNewDestinationKeepsDistinctStableOrdinals(t *testing.
 		t.Fatalf("retry destination = %q, %v, want %q", retry, err, second)
 	}
 	addTarget(second)
-	members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+	group, err := store.ListAgentSessionHandoffDestinations(ctx, ws, second, true)
+	if err != nil || len(group) != 3 {
+		t.Fatalf("navigation must include the active leaf and siblings: %#v, %v", group, err)
+	}
+	parents := map[string]string{}
+	for _, member := range group {
+		parents[member.SessionID] = member.SourceSessionID
+	}
+	if parents[first] != source || parents[second] != source || parents[source] != "" {
+		t.Fatalf("handoff ancestry from a leaf = %#v", parents)
+	}
+	members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source, false)
 	if err != nil || len(members) != 2 || members[0].SessionID != first || members[0].Ordinal != 1 ||
 		members[1].SessionID != second || members[1].Ordinal != 2 {
 		t.Fatalf("destinations = %#v, %v, want first (1) and second (2)", members, err)
@@ -352,7 +363,7 @@ func TestSQLiteStoreHandoffNewDestinationKeepsDistinctStableOrdinals(t *testing.
 		t.Fatalf("third destination = %q, %v", third, err)
 	}
 	addTarget(third)
-	members, err = store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+	members, err = store.ListAgentSessionHandoffDestinations(ctx, ws, source, false)
 	if err != nil || len(members) != 2 || members[0].SessionID != second || members[0].Ordinal != 2 ||
 		members[1].SessionID != third || members[1].Ordinal != 3 {
 		t.Fatalf("destinations after deletion = %#v, %v, want second (2) and third (3)", members, err)
@@ -387,7 +398,7 @@ func TestSQLiteStoreHandoffBackfillsLegacyDuplicateDestinations(t *testing.T) {
 		if err := store.Migrate(ctx); err != nil {
 			t.Fatal(err)
 		}
-		members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source)
+		members, err := store.ListAgentSessionHandoffDestinations(ctx, ws, source, false)
 		if err != nil {
 			t.Fatal(err)
 		}

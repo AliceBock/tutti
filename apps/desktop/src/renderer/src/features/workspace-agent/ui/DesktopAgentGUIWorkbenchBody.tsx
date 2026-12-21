@@ -13,6 +13,7 @@ import { AgentGUI } from "@tutti-os/agent-gui/agent-gui";
 import {
   AgentHandoffDestinationLoader,
   AgentTargetUsageTooltipContent,
+  type AgentGUIComposerAppendRequest,
   type AgentGUIAgentTargetInfoRenderer,
   type AgentGUIProps,
   type AgentGUISessionLaunchMode,
@@ -79,6 +80,10 @@ import { shouldShowDesktopAgentConfigSystemActions } from "./desktopAgentConfigS
 import { hasDesktopLocalTuttiAgent } from "./desktopAgentConfigCommerceContext.ts";
 import { useDesktopAgentGUIComposerFooterAccessory } from "./useDesktopAgentGUIComposerFooterAccessory.tsx";
 import { useDesktopHandoffDestinationLoader } from "./useDesktopHandoffDestinationLoader.ts";
+import {
+  DesktopHandoffReferenceError,
+  prepareDesktopHandoff
+} from "../services/internal/prepareDesktopHandoff.ts";
 import { desktopHandoffSharedContext } from "./desktopHandoffSharedContext.ts";
 import { useDesktopAgentGUIOpenSessionComposerRequest } from "./useDesktopAgentGUIOpenSessionComposerRequest.ts";
 import { useDesktopAgentGUIProviderAuthAccountLabels } from "./useDesktopAgentGUIProviderAuthAccountLabels.ts";
@@ -728,30 +733,24 @@ function DesktopAgentGUISurfaceImpl({
       handoffInProgressRef.current = true;
       const toast = Toast.Loading(t("workspace.agentHandoff.opening"));
       try {
-        const agentSessionId =
-          await workspaceAgentActivityService.resolveHandoffSession({
+        const prepared = await prepareDesktopHandoff(
+          {
+            ...request,
             agentTargetId,
-            destinationSessionId: request.destinationSessionId,
-            createRequestId: request.createNewHandoffSession
-              ? crypto.randomUUID()
-              : undefined,
-            sourceAgentSessionId: request.sourceAgentSessionId,
-            userProjectPath: request.userProjectPath,
             workspaceId
-          });
-        let sharedContextReadFailed = false;
-        const sharedContext = await workspaceAgentActivityService
-          .getHandoffShared(
-            workspaceId,
-            request.sourceAgentSessionId,
-            undefined,
-            agentSessionId
-          )
-          .then((snapshot) => desktopHandoffSharedContext(snapshot, t))
-          .catch(() => {
-            sharedContextReadFailed = true;
-            return null;
-          });
+          },
+          {
+            service: workspaceAgentActivityService
+          }
+        );
+        const agentSessionId = prepared.agentSessionId;
+        const sharedContext = desktopHandoffSharedContext(
+          prepared.sharedSnapshot ?? undefined,
+          t
+        );
+        const sharedContextRefresh = prepared.sharedContextRefresh;
+        const targetSharedState = prepared.targetSharedState;
+        const finalDraftPrompt = prepared.draftPrompt;
         const targetProvider = request.provider
           ? normalizeDesktopAgentGUIProvider(request.provider)
           : null;
@@ -778,15 +777,16 @@ function DesktopAgentGUISurfaceImpl({
           agentTargetId,
           sequence
         });
-        const normalizedDraftPrompt = request.draftPrompt?.trim() ?? "";
+        const normalizedDraftPrompt = finalDraftPrompt.trim();
         setOpenSessionComposerRequest(
-          normalizedDraftPrompt || request.draftQuote
+          normalizedDraftPrompt || prepared.draftQuote
             ? {
                 agentSessionId,
                 draftPrompt: normalizedDraftPrompt,
                 sharedContext,
-                ...(request.draftQuote
-                  ? { draftQuote: request.draftQuote }
+                ...(sharedContextRefresh ? { sharedContextRefresh } : {}),
+                ...(prepared.draftQuote
+                  ? { draftQuote: prepared.draftQuote }
                   : {}),
                 focusComposer: true,
                 mode: "append",
@@ -796,13 +796,19 @@ function DesktopAgentGUISurfaceImpl({
         );
         toast.resolve(
           t(
-            sharedContextReadFailed
+            targetSharedState === "failed"
               ? "workspace.agentHandoff.readyWithoutSharedContext"
               : "workspace.agentHandoff.ready"
           )
         );
-      } catch {
-        toast.reject(t("workspace.agentHandoff.failed"));
+      } catch (error) {
+        toast.reject(
+          t(
+            error instanceof DesktopHandoffReferenceError
+              ? "workspace.agentHandoff.referenceUnavailable"
+              : "workspace.agentHandoff.failed"
+          )
+        );
       } finally {
         handoffInProgressRef.current = false;
       }
@@ -834,6 +840,37 @@ function DesktopAgentGUISurfaceImpl({
       sharingService: workspaceAgentActivityService,
       workspaceId
     });
+  const openSessionComposerAppend: AgentGUIComposerAppendRequest | null =
+    openSessionComposerRequest?.draftQuote
+      ? {
+          agentSessionId: openSessionComposerRequest.agentSessionId,
+          sharedContext: openSessionComposerRequest.sharedContext,
+          ...(openSessionComposerRequest.sharedContextRefresh
+            ? {
+                sharedContextRefresh:
+                  openSessionComposerRequest.sharedContextRefresh
+              }
+            : {}),
+          quote: openSessionComposerRequest.draftQuote,
+          ...(openSessionComposerRequest.draftPrompt.trim()
+            ? { prompt: openSessionComposerRequest.draftPrompt }
+            : {}),
+          sequence: openSessionComposerRequest.sequence
+        }
+      : openSessionComposerRequest
+        ? {
+            agentSessionId: openSessionComposerRequest.agentSessionId,
+            sharedContext: openSessionComposerRequest.sharedContext,
+            ...(openSessionComposerRequest.sharedContextRefresh
+              ? {
+                  sharedContextRefresh:
+                    openSessionComposerRequest.sharedContextRefresh
+                }
+              : {}),
+            prompt: openSessionComposerRequest.draftPrompt,
+            sequence: openSessionComposerRequest.sequence
+          }
+        : null;
   const agentGUIHostProps = useStableDesktopAgentGUIHostProps({
     identity: {
       nodeId: surface.nodeId,
@@ -857,16 +894,7 @@ function DesktopAgentGUISurfaceImpl({
       agentSettings: DESKTOP_AGENT_GUI_AGENT_SETTINGS
     },
     runtimeRequests: {
-      composerAppend: openSessionComposerRequest
-        ? {
-            agentSessionId: openSessionComposerRequest.agentSessionId,
-            sharedContext: openSessionComposerRequest.sharedContext,
-            ...(openSessionComposerRequest.draftQuote
-              ? { quote: openSessionComposerRequest.draftQuote }
-              : { prompt: openSessionComposerRequest.draftPrompt }),
-            sequence: openSessionComposerRequest.sequence
-          }
-        : composerAppendRequest,
+      composerAppend: openSessionComposerAppend ?? composerAppendRequest,
       composerFocusSequence: composerFocusRequestSequence,
       workbench: {
         instanceId: surface.instanceId,

@@ -329,6 +329,8 @@ export const en = {
       ready: "Handoff draft ready",
       readyWithoutSharedContext:
         "Handoff draft ready. Group sharing could not be loaded.",
+      referenceUnavailable:
+        "The referenced reply is unavailable. Create the handoff again.",
       failed: "Could not open the paired conversation"
     },
     agentEnv: {

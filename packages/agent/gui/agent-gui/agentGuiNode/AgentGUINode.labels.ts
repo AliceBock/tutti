@@ -411,6 +411,7 @@ export function useAgentGUIViewLabels(input: {
         "agentHost.agentGui.selectionAddToConversation"
       ),
       selectionAskInSide: t("agentHost.agentGui.selectionAskInSide"),
+      handoffSelected: t("agentHost.agentGui.handoffSelected"),
       scrollToBottom: t("agentHost.agentGui.scrollToBottom"),
       fallbackAgentTitle,
       untitledConversationTitle: t(

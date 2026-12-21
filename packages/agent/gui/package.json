@@ -53,7 +53,8 @@
     "./workbench/tool-sidebar": "./workbench/tool-sidebar/index.ts",
     "./workbench/types": "./workbench/types.ts",
     "./styles.css": "./app/renderer/agentactivity.css",
-    "./agent-sidebar-preferences": "./agent-sidebar-preferences.ts"
+    "./agent-sidebar-preferences": "./agent-sidebar-preferences.ts",
+    "./composer-quote-reference": "./agent-gui/agentGuiNode/model/agentComposerQuoteReference.ts"
   },
   "files": [
     "dist",
