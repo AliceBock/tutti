@@ -336,7 +336,18 @@ true. `--view session` returns session metadata without messages. `--view
 turns` returns the same newest-first Turn metadata without reading message
 records. `--view trace --turn-id <id>` returns one Turn's tool-level message
 records and full payloads, bounded by `--messages <1-100>` and pageable
-backwards with `--before-version`.
+backwards with `--before-version`. Adding `--message-id <id>` to that trace
+selects exactly one persisted message by id from the same Turn and returns it
+as a compact top-level `message` object (one text field, no `payload` echo);
+`messages`, `latestVersion`, and `hasMoreMessages` are omitted on this exact
+path. `--query` keeps only matching paragraphs (or matching lines when no
+paragraph matches) and reports `matched`; `--max-chars` bounds the returned
+text and reports `truncated`. `--message-id` requires `--turn-id`, rejects an
+empty id, rejects a message whose stored Turn differs from the requested Turn,
+accepts only conversation or tool messages, and cannot be combined with
+`--turns`, `--before-turn-id`, `--messages`, or `--before-version`; it is
+rejected by the `session`, `turns`, and `conversation` views. `--query` and
+`--max-chars` require `--message-id`.
 
 Turns are the outer ordering unit: recent Turns come first, while messages
 inside a Turn never reverse. The session record includes exact `agentTargetId`

@@ -19,6 +19,7 @@ import {
   appendAgentComposerDraftText
 } from "../model/agentComposerDraft";
 import type { AgentComposerQuoteBlock } from "../model/agentGuiNodeTypes";
+import type { AgentGUITextSelectionHandoff } from "./AgentGUITextSelectionActions";
 import { AgentGUISideConversationPresentationPublisher } from "./AgentGUISideConversationPresentationPublisher";
 
 const EMPTY_WORKSPACE_APP_ICONS: NonNullable<
@@ -31,6 +32,7 @@ interface UseAgentGUIDetailSideChromeInput {
   handoffGroupId?: string | null;
   controller: ReturnType<typeof useAgentGUIDetailSideConversation>;
   conversationFlowLabels: AgentGUISideConversationPaneProps["conversationFlowLabels"];
+  handoffSelection?: AgentGUITextSelectionHandoff | null;
   isVisible: boolean;
   presentation?: AgentGUISideConversationPresentation | null;
   textSelectionActionsEnabled: boolean;
@@ -44,6 +46,7 @@ export function useAgentGUIDetailSideChrome({
   handoffGroupId,
   controller,
   conversationFlowLabels,
+  handoffSelection = null,
   isVisible,
   presentation = null,
   textSelectionActionsEnabled,
@@ -54,6 +57,7 @@ export function useAgentGUIDetailSideChrome({
   selectionProps: {
     onAddSelectionToConversation: (text: string) => void;
     onAskSelectionInSide?: (text: string) => void;
+    handoffSelection?: AgentGUITextSelectionHandoff | null;
     textSelectionActionsEnabled: boolean;
   };
   sidePane: ReactNode;
@@ -170,12 +174,14 @@ export function useAgentGUIDetailSideChrome({
     () => ({
       onAddSelectionToConversation: addSelectionToConversation,
       onAskSelectionInSide: controller.canOpen ? askSelectionInSide : undefined,
+      handoffSelection,
       textSelectionActionsEnabled
     }),
     [
       addSelectionToConversation,
       askSelectionInSide,
       controller.canOpen,
+      handoffSelection,
       textSelectionActionsEnabled
     ]
   );

@@ -32,3 +32,30 @@ export function desktopHandoffSharedContext(
     }
   };
 }
+
+import {
+  desktopHandoffTargetSharedState,
+  type DesktopHandoffTargetSharedState
+} from "@shared/agentHandoffSharedState";
+
+export { desktopHandoffTargetSharedState };
+export type { DesktopHandoffTargetSharedState };
+
+/**
+ * If the target read failed after a successful group sync, the recorded
+ * snapshot may advance an existing reference. It is not an automatic
+ * delivery: the append path applies it with `existing-only`.
+ */
+export function desktopHandoffSharedContextFallback(
+  sync: {
+    status: "updated" | "unchanged" | "skipped";
+    snapshot?: HandoffSharedSnapshot;
+  },
+  t: ReturnType<typeof useTranslation>["t"],
+  targetReadFailed: boolean
+): DesktopHandoffSharedContext | null {
+  if (!targetReadFailed || !sync.snapshot) {
+    return null;
+  }
+  return desktopHandoffSharedContext(sync.snapshot, t);
+}

@@ -23,8 +23,10 @@ import type { AgentActivityEditRetryRecoveryAction } from "@tutti-os/agent-activ
 import type { AgentGUIEditRetryPresentation } from "../model/agentGUIEditRetryModel";
 import { AgentGUIEditRetryStatus } from "./AgentGUIEditRetryStatus";
 import {
+  activeAgentGUITextSelection,
   AgentGUITextSelectionActions,
   readAgentGUITextSelection,
+  type AgentGUITextSelectionHandoff,
   type AgentGUITextSelectionSnapshot
 } from "./AgentGUITextSelectionActions";
 
@@ -72,6 +74,7 @@ interface AgentGUIDetailTimelineProps {
   onLinkAction?: (action: WorkspaceLinkAction) => void;
   onAddSelectionToConversation: (text: string) => void;
   onAskSelectionInSide?: (text: string) => void;
+  handoffSelection?: AgentGUITextSelectionHandoff | null;
   textSelectionActionsEnabled?: boolean;
   showTimelineSkeleton: boolean;
   showUnavailableChatEmpty: boolean;
@@ -102,6 +105,7 @@ export const AgentGUIDetailTimeline = memo(function AgentGUIDetailTimeline({
   onLinkAction,
   onAddSelectionToConversation,
   onAskSelectionInSide,
+  handoffSelection = null,
   textSelectionActionsEnabled = true,
   showTimelineSkeleton,
   showUnavailableChatEmpty,
@@ -113,6 +117,14 @@ export const AgentGUIDetailTimeline = memo(function AgentGUIDetailTimeline({
   "use memo";
   const [textSelection, setTextSelection] =
     useState<AgentGUITextSelectionSnapshot | null>(null);
+  const activeAgentSessionId = conversation?.activity.sessionId ?? null;
+  if (textSelection && textSelection.agentSessionId !== activeAgentSessionId) {
+    setTextSelection(null);
+  }
+  const activeTextSelection = activeAgentGUITextSelection(
+    textSelection,
+    activeAgentSessionId
+  );
   const forkLineageAttachments = useMemo(
     () =>
       forkedFrom?.targetTurnId
@@ -174,8 +186,14 @@ export const AgentGUIDetailTimeline = memo(function AgentGUIDetailTimeline({
         } ${showUnavailableChatEmpty ? styles.timelineUnavailableChatEmpty : ""}`.trim()}
         viewportContentStyle={TIMELINE_CONTENT_STYLE}
         viewportProps={{
-          onMouseUp: (event) =>
-            setTextSelection(readAgentGUITextSelection(event.currentTarget)),
+          onMouseUp: (event) => {
+            const snapshot = readAgentGUITextSelection(event.currentTarget);
+            setTextSelection(
+              snapshot
+                ? { ...snapshot, agentSessionId: activeAgentSessionId }
+                : null
+            );
+          },
           onPointerDown: () => setTextSelection(null),
           onScroll: () => setTextSelection(null)
         }}
@@ -214,14 +232,15 @@ export const AgentGUIDetailTimeline = memo(function AgentGUIDetailTimeline({
       </ScrollArea>
       {textSelectionActionsEnabled &&
       hasActiveConversation &&
-      textSelection &&
+      activeTextSelection &&
       timelineRef.current ? (
         <AgentGUITextSelectionActions
           labels={{
             addToConversation: labels.selectionAddToConversation,
             askInSide: labels.selectionAskInSide
           }}
-          snapshot={textSelection}
+          snapshot={activeTextSelection}
+          handoff={handoffSelection}
           portalTarget={timelineRef.current.ownerDocument.body}
           onAddToConversation={onAddSelectionToConversation}
           onAskInSide={onAskSelectionInSide}

@@ -37,7 +37,9 @@ export function useComposerDraftQuoteActions(
       updateScopedDraft(draftScopeKey, (currentDraft) =>
         updateAgentComposerDraft(currentDraft, {
           quotes: agentComposerDraftQuotes(currentDraft).flatMap((quote) => {
-            if (quote.id !== id || !quote.source) return [quote];
+            if (quote.id !== id || !quote.source || quote.replyReference) {
+              return [quote];
+            }
             return text.trim()
               ? [
                   {

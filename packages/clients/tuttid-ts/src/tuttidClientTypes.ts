@@ -411,7 +411,8 @@ export interface TuttidClient
   ): Promise<string>;
   listAgentSessionHandoffDestinations(
     workspaceID: string,
-    sourceAgentSessionID: string
+    sourceAgentSessionID: string,
+    includeSource?: boolean
   ): Promise<AgentHandoffDestination[]>;
   forkWorkspaceAgentSession(
     workspaceID: string,

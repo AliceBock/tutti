@@ -8,6 +8,7 @@ import { desktopAgentGUIOpenSessionActivationType } from "../desktopAgentGUINode
 export interface DesktopAgentGUIOpenSessionComposerRequest {
   agentSessionId: string;
   draftPrompt: string;
+  sharedContextRefresh?: AgentGUIComposerAppendRequest["sharedContextRefresh"];
   draftQuote?: Parameters<
     NonNullable<AgentGUIProps["hostActions"]["onHandoffConversation"]>
   >[0]["draftQuote"];

@@ -1,0 +1,475 @@
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Network,
+  Plus,
+  X,
+  ArrowRight
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from "@tutti-os/ui-system";
+import { translate } from "../../../i18n";
+import type { AgentGUIAgentTarget } from "../../../types";
+import type { WorkspaceLinkAction } from "../../../actions/workspaceLinkActions";
+import type { AgentGUIConversationSummary } from "../model/agentGuiConversationTypes";
+import {
+  AgentHandoffDestinationLoader,
+  type AgentHandoffDestination,
+  type AgentHandoffTarget
+} from "../composer/agentHandoffDestinations";
+import { resolveComposerProviderTargetIconUrl } from "../composer/AgentComposerChrome";
+import { handoffSessionTitleSuffix } from "../model/agentHandoffSessionTitle";
+import { filterAgentHandoffTargets } from "../composer/handoffTargetPresentation";
+import { resolveAgentSessionMentionLinkAction } from "../../../actions/portableWorkspaceNavigationActions";
+import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
+
+import type { HandoffJump as Jump } from "./useHandoffReplyJump";
+type Visit = { id: string; jump?: Jump };
+type History = {
+  scope: string;
+  recent: Transfer[];
+  back: Visit[];
+  next: Visit[];
+  current: Visit;
+};
+type Member = AgentHandoffDestination & {
+  label: string;
+  target?: AgentGUIAgentTarget;
+  status?: string;
+};
+type Transfer = {
+  id: string;
+  snippet: string;
+  from: string;
+  to: string;
+  at: number;
+  jump?: Jump;
+};
+interface Input {
+  workspaceId: string;
+  active: string | null;
+  groupId?: string | null;
+  targets: readonly AgentGUIAgentTarget[];
+  conversations: readonly AgentGUIConversationSummary[];
+  select: (id: string) => void;
+  create?: (target: AgentHandoffTarget) => void;
+  fallback?: (action: WorkspaceLinkAction) => void;
+  conversation?: AgentConversationVM | null;
+}
+
+function sessionTree(members: Member[]) {
+  const byId = new Map(members.map((m) => [m.agentSessionId, m]));
+  const seen = new Set<string>();
+  const ordered: { member: Member; depth: number }[] = [];
+  function add(member: Member, depth: number) {
+    if (seen.has(member.agentSessionId)) return;
+    seen.add(member.agentSessionId);
+    ordered.push({ member, depth });
+    for (const child of members)
+      if (child.sourceSessionId === member.agentSessionId)
+        add(child, depth + 1);
+  }
+  for (const m of members)
+    if (!m.sourceSessionId || !byId.has(m.sourceSessionId)) add(m, 0);
+  // Legacy links may have no root. Show each real session at most once.
+  for (const m of members) add(m, 0);
+  return ordered;
+}
+
+function badge(m: Member) {
+  return m.target ? (
+    <img
+      width={18}
+      height={18}
+      src={resolveComposerProviderTargetIconUrl(m.target)}
+      alt=""
+    />
+  ) : (
+    <span aria-hidden="true" className="ah-initial">
+      {m.label.slice(0, 1)}
+    </span>
+  );
+}
+
+// The map shows creation links. Recent references come only from visible user messages.
+function recentReferences(
+  conversation: AgentConversationVM | null | undefined,
+  workspaceId: string
+) {
+  const items: Transfer[] = [];
+  if (!conversation) return items;
+  const to = conversation.sourceDetail.session.agentSessionId;
+  for (
+    let i = conversation.rows.length - 1;
+    i >= Math.max(0, conversation.rows.length - 64) && items.length < 6;
+    i--
+  ) {
+    const row = conversation.rows[i];
+    if (row?.kind !== "message" || row.speaker !== "user") continue;
+    for (const message of row.messages) {
+      for (const link of message.body.matchAll(
+        /\]\((mention:\/\/agent-session\/[^)\s]+)\)/gu
+      )) {
+        const action = resolveAgentSessionMentionLinkAction({
+          href: link[1]!,
+          source: "agent-markdown"
+        });
+        if (!action?.replyReference || action.workspaceId !== workspaceId)
+          continue;
+        items.push({
+          id: JSON.stringify([to, message.id, link.index]),
+          snippet: message.body
+            .slice(0, 100)
+            .split("\n", 1)[0]!
+            .split("[", 1)[0]!
+            .trim(),
+          to,
+          from: action.agentSessionId,
+          at: message.occurredAtUnixMs ?? 0,
+          jump: { sessionId: action.agentSessionId, ...action.replyReference }
+        });
+      }
+    }
+  }
+  return items;
+}
+
+function revealTab(node: HTMLButtonElement | null) {
+  node?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
+export function useHandoffNavigation({
+  workspaceId,
+  active,
+  groupId,
+  targets,
+  conversations,
+  select,
+  create,
+  fallback,
+  conversation
+}: Input) {
+  const load = useContext(AgentHandoffDestinationLoader);
+  const scope = JSON.stringify([workspaceId, groupId]);
+  const [result, setResult] = useState<{
+    scope: string;
+    items: readonly AgentHandoffDestination[];
+  }>();
+  const [opened, setOpened] = useState<string | null>(null);
+  const [history, setHistory] = useState<History>();
+  const [error, setError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const signature = groupId
+    ? conversations
+        .filter((s) => s.handoffGroupId === groupId)
+        .map((s) => s.id)
+        .sort()
+        .join("\n")
+    : "";
+  useEffect(() => {
+    if (!load || !groupId || !active) return;
+    let live = true;
+    void load(active, true).then(
+      (items) => {
+        if (live) setResult({ scope, items });
+      },
+      () => {
+        if (live) setResult(undefined);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [load, active, groupId, scope, signature]);
+
+  const members: Member[] = [];
+  if (load && active && groupId && result?.scope === scope) {
+    for (const item of result.items) {
+      const summary = conversations.find((s) => s.id === item.agentSessionId);
+      if (summary?.hiddenFromRail) continue;
+      const target = targets.find(
+        (t) => (t.agentTargetId ?? t.targetId) === item.agentTargetId
+      );
+      members.push({
+        ...item,
+        target,
+        label:
+          (target?.label ||
+            item.title ||
+            translate("agentHost.agentGui.handoffUnnamedSession")) +
+          handoffSessionTitleSuffix(item.ordinal),
+        status: summary?.needsUserAction
+          ? "waiting"
+          : summary?.hasUnreadCompletion
+            ? "unread"
+            : summary?.status
+      });
+    }
+  }
+  const find = (id: string) => members.find((m) => m.agentSessionId === id);
+  const enabled = !!active && members.length > 1 && !!find(active);
+  const current =
+    history?.scope === scope && history.current.id === active
+      ? history
+      : undefined;
+  const isOpen = enabled && scope === opened;
+  const back = current?.back.filter((v) => find(v.id)) ?? [];
+  const next = current?.next.filter((v) => find(v.id)) ?? [];
+  const here = current?.current ?? { id: active ?? "" };
+  function recentItems() {
+    const previous = current?.recent ?? [];
+    if (
+      !conversation ||
+      conversation.sourceDetail.session.agentSessionId !== active
+    )
+      return previous;
+    return [
+      ...recentReferences(conversation, workspaceId),
+      ...previous.filter((it) => it.to !== active)
+    ]
+      .filter((it) => find(it.from) && find(it.to))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 6);
+  }
+  function visit(v: Visit, direction?: "back" | "next") {
+    if (!find(v.id)) {
+      setError(scope);
+      return;
+    }
+    if (
+      panelRef.current &&
+      getComputedStyle(panelRef.current).position === "absolute"
+    )
+      setOpened(null);
+    if (v.id === active && !v.jump) return;
+    setError(null);
+    setHistory({
+      scope,
+      recent: recentItems(),
+      current: v,
+      back:
+        direction === "back" ? back.slice(0, -1) : [...back, here].slice(-32),
+      next:
+        direction === "back"
+          ? [...next, here]
+          : direction === "next"
+            ? next.slice(0, -1)
+            : []
+    });
+    if (active !== v.id) select(v.id);
+  }
+  function onLinkAction(action: WorkspaceLinkAction) {
+    if (action.type === "open-agent-session" && action.replyReference && load) {
+      if (action.workspaceId !== workspaceId || !enabled) {
+        setError(scope);
+        return;
+      }
+      visit({
+        id: action.agentSessionId,
+        jump: { sessionId: action.agentSessionId, ...action.replyReference }
+      });
+      return;
+    }
+    fallback?.(action);
+  }
+  const ordered = sessionTree(members);
+  function branch(index: number): ReactNode {
+    const { member: m, depth } = ordered[index]!;
+    const children: ReactNode[] = [];
+    for (
+      let n = index + 1;
+      n < ordered.length && ordered[n]!.depth > depth;
+      n++
+    ) {
+      if (ordered[n]!.depth === depth + 1) children.push(branch(n));
+    }
+    return (
+      <li key={m.agentSessionId}>
+        <button
+          type="button"
+          title={m.title}
+          aria-label={m.label}
+          aria-current={m.agentSessionId === active ? "page" : undefined}
+          onClick={() => visit({ id: m.agentSessionId })}
+        >
+          {badge(m)}
+          <span>
+            <b>{m.label}</b>
+            {m.title && m.title !== m.label ? <small>{m.title}</small> : null}
+          </span>
+          <i data-status={m.status} />
+        </button>
+        {children.length ? <ul>{children}</ul> : null}
+      </li>
+    );
+  }
+  const title = translate("agentHost.agentGui.handoffMap");
+  const addLabel = translate("agentHost.agentGui.handoffCreateConversation");
+  const createTargets = create
+    ? filterAgentHandoffTargets(targets, null, true)
+    : [];
+  const recent = isOpen ? recentItems() : [];
+  const tabs = enabled ? (
+    <nav className="ah-tabs nodrag" aria-label={title}>
+      <button
+        type="button"
+        disabled={!back.length}
+        title={back.length ? find(back.at(-1)!.id)?.label : undefined}
+        aria-label={translate("agentHost.agentGui.handoffBack")}
+        onClick={() => visit(back.at(-1)!, "back")}
+      >
+        <ChevronLeft />
+      </button>
+      <button
+        type="button"
+        disabled={!next.length}
+        title={next.length ? find(next.at(-1)!.id)?.label : undefined}
+        aria-label={translate("agentHost.agentGui.handoffForward")}
+        onClick={() => visit(next.at(-1)!, "next")}
+      >
+        <ChevronRight />
+      </button>
+      <div className="ah-tablist">
+        {ordered.map(({ member: m }) => (
+          <button
+            type="button"
+            key={m.agentSessionId}
+            ref={active === m.agentSessionId ? revealTab : null}
+            aria-label={m.label}
+            title={m.title}
+            aria-current={m.agentSessionId === active ? "page" : undefined}
+            onClick={() => visit({ id: m.agentSessionId })}
+          >
+            {badge(m)}
+            <span>{m.label}</span>
+            <i data-status={m.status} />
+          </button>
+        ))}
+      </div>
+      {createTargets.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            type="button"
+            aria-label={addLabel}
+            title={addLabel}
+          >
+            <Plus />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={addLabel}>
+            {createTargets.map((t) => (
+              <DropdownMenuItem
+                key={t.targetId}
+                onSelect={() =>
+                  create?.({ ...t, createNewHandoffSession: true })
+                }
+              >
+                <img
+                  width={16}
+                  height={16}
+                  src={resolveComposerProviderTargetIconUrl(t)}
+                  alt=""
+                />
+                {t.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      <button
+        className="ah-toggle"
+        type="button"
+        aria-label={title}
+        title={title}
+        aria-expanded={isOpen}
+        onClick={() => setOpened(isOpen ? null : scope)}
+      >
+        <Network />
+        <span>{title}</span>
+      </button>
+    </nav>
+  ) : null;
+  const panel = isOpen ? (
+    <aside
+      ref={panelRef}
+      className="ah-panel nodrag"
+      aria-label={title}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpened(null);
+      }}
+    >
+      <div className="ah-heading">
+        {title}
+        <small>{members.length}</small>
+        <button
+          type="button"
+          aria-label={translate("agentHost.agentGui.handoffCloseMap")}
+          onClick={() => setOpened(null)}
+        >
+          <X />
+        </button>
+      </div>
+      <div className="ah-tree">
+        <ul>
+          {ordered.map(({ depth }, i) => (depth === 0 ? branch(i) : null))}
+        </ul>
+      </div>
+      {recent.length > 0 ? (
+        <div className="ah-recent">
+          <b>{translate("agentHost.agentGui.handoffRecentReferences")}</b>
+          {recent.map((it) => {
+            const source = find(it.from),
+              dest = find(it.to);
+            return source && dest ? (
+              <button
+                type="button"
+                key={it.id}
+                onClick={() => visit({ id: it.from, jump: it.jump })}
+              >
+                <span className="ah-route">
+                  {badge(source)}
+                  <span>{source.label}</span>
+                  <ArrowRight />
+                  {badge(dest)}
+                  <span>{dest.label}</span>
+                  {it.at ? (
+                    <time>
+                      {new Date(it.at).toLocaleTimeString(undefined, {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                      })}
+                    </time>
+                  ) : null}
+                </span>
+                {it.snippet ? (
+                  <span className="ah-snippet">{it.snippet}</span>
+                ) : null}
+              </button>
+            ) : null;
+          })}
+        </div>
+      ) : null}
+    </aside>
+  ) : null;
+  const alert =
+    error === scope ? (
+      <div role="alert" className="ah-alert">
+        {translate("agentHost.agentGui.handoffJumpUnavailable")}
+        <button type="button" onClick={() => setError(null)}>
+          {translate("agentHost.agentGui.handoffDismiss")}
+        </button>
+      </div>
+    ) : null;
+  return {
+    tabs,
+    panel,
+    alert,
+    onLinkAction: load ? onLinkAction : fallback,
+    jump: current?.current.jump,
+    unavailable: () => setError(scope)
+  };
+}

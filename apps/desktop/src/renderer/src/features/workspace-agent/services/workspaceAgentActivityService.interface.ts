@@ -188,7 +188,8 @@ export interface IWorkspaceAgentActivityService {
   }): Promise<string>;
   listHandoffDestinations(
     workspaceId: string,
-    agentSessionId: string
+    agentSessionId: string,
+    includeSource?: boolean
   ): Promise<AgentHandoffDestination[]>;
   getComposerOptions(input: {
     agentSessionId?: string | null;

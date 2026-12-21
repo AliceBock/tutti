@@ -23,10 +23,7 @@ import {
 } from "./AgentGUIEmptyState";
 import { AgentGUIContentToast } from "./AgentGUIContentToast";
 import { AgentGUIDetailTimeline } from "./AgentGUIDetailTimeline";
-import {
-  AgentGUIReplyHandoff,
-  useAgentGUIDetailHandoff
-} from "./AgentGUIReplyHandoff";
+import { AgentGUIReplyHandoff, useDetailHandoff } from "./AgentGUIReplyHandoff";
 import {
   useOptionalStableEventCallback,
   useStableEventCallback
@@ -259,7 +256,26 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
   const submitInteractivePrompt = useStableEventCallback(
     actions.submitInteractivePrompt
   );
-  const stableLinkAction = useOptionalStableEventCallback(onLinkAction);
+  const {
+    composerProviderTargets,
+    composerHandoffProviderTargets,
+    composerProvider,
+    composerSelectedProviderTarget,
+    stableHandoffConversation,
+    handoffSelection,
+    navigation,
+    stableLinkAction
+  } = useDetailHandoff({
+    conversation,
+    actions,
+    onLinkAction,
+    viewModel,
+    homeTargetProjection,
+    labels,
+    uiLanguage,
+    onHandoffConversation,
+    showHandoffTargetOwnershipLabels
+  });
   const tuttiWorkflow = useAgentGUITuttiWorkflow({
     viewModel,
     labels,
@@ -311,37 +327,6 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
       composerActivePrompt?.kind,
       viewModel.interaction
     );
-  const selectedHomeComposerTarget = homeTargetProjection.selectedAgentTarget;
-  const composerProviderTargets =
-    viewModel.rail.activeConversationId === null
-      ? homeTargetProjection.agentTargets
-      : viewModel.rail.agentTargets;
-  const composerHandoffProviderTargets = viewModel.composer.handoffAgentTargets;
-  const composerProvider =
-    viewModel.rail.activeConversationId === null
-      ? (selectedHomeComposerTarget?.provider ?? viewModel.shell.data.provider)
-      : viewModel.shell.data.provider;
-  const composerSelectedProviderTarget =
-    viewModel.rail.activeConversationId === null
-      ? selectedHomeComposerTarget
-      : (viewModel.rail.agentTargets.find((target) => {
-          if (target.provider !== viewModel.shell.data.provider) {
-            return false;
-          }
-          const agentTargetId = viewModel.shell.data.agentTargetId;
-          return (
-            !agentTargetId ||
-            target.targetId === agentTargetId ||
-            target.agentTargetId === agentTargetId
-          );
-        }) ?? viewModel.rail.selectedAgentTarget);
-  const stableHandoffConversation = useAgentGUIDetailHandoff({
-    labels,
-    onHandoffConversation,
-    sourceTarget: composerSelectedProviderTarget,
-    uiLanguage,
-    viewModel
-  });
   const composerInputHistoryProps = useAgentGUIComposerInputHistoryProps({
     actions,
     conversation,
@@ -620,9 +605,11 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
     handoffGroupId: viewModel.rail.activeConversation?.handoffGroupId,
     controller: sideConversation,
     conversationFlowLabels,
+    handoffSelection,
     isVisible,
     presentation: sideConversationPresentation,
-    textSelectionActionsEnabled: sideConversationEnabled,
+    textSelectionActionsEnabled:
+      sideConversationEnabled || handoffSelection !== null,
     onRequestComposerFocus,
     composerAccessories
   });
@@ -650,6 +637,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
     setVirtualScrollController,
     scrollTimelineToBottom
   } = useAgentGUIDetailScroll({
+    navigation,
     actions,
     bottomDockRef,
     bottomDockStoreRevision,
@@ -697,6 +685,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
   const content = (
     <main
       className={styles.detail}
+      data-handoff-navigation={navigation.tabs ? true : undefined}
       aria-busy={timelineInteractionLocked || undefined}
       data-agent-session-id={viewModel.rail.activeConversationId ?? undefined}
     >
@@ -707,6 +696,8 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
           message={labels.goalRemoved}
         />
       ) : null}
+      {navigation.tabs}
+      {navigation.alert}
       <div className={styles.detailWorkbench}>
         <section
           className={styles.detailPrimary}
@@ -793,6 +784,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
           ) : null}
         </section>
         {hasActiveConversation ? sidePane : null}
+        {navigation.panel}
       </div>
     </main>
   );

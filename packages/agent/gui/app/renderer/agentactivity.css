@@ -7519,6 +7519,326 @@ button.agent-gui-node__conversation-section-toggle:hover
   background: inherit;
 }
 
+.agent-gui-node__detail[data-handoff-navigation] {
+  --ah-accent: var(--tutti-purple, var(--agent-gui-accent));
+  --ah-highlight: color-mix(in srgb, var(--ah-accent) 11%, transparent);
+  --ah-line: var(--agent-gui-border-subtle);
+  container: handoff / inline-size;
+}
+.agent-gui-node__detail
+  [data-agent-mention-kind="session"][data-agent-mention-href*="messageId="] {
+  color: var(--tutti-purple, var(--agent-gui-accent));
+  cursor: pointer;
+  background: var(--ah-highlight);
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.ah-tabs,
+.ah-tablist,
+.ah-heading,
+.ah-alert,
+.ah-recent button {
+  display: flex;
+  align-items: center;
+}
+.ah-tabs,
+.ah-panel,
+.ah-alert {
+  font-size: 13px;
+  color: var(--text-primary);
+  flex: none;
+}
+.ah-tabs {
+  gap: 2px;
+  padding: 0 10px;
+  min-width: 0;
+  border-bottom: 1px solid var(--ah-line);
+}
+.ah-tabs button,
+.ah-panel button,
+.ah-alert button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 7px;
+}
+.ah-tabs svg,
+.ah-panel svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ah-tabs button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ah-tabs button:not(:disabled):hover,
+.ah-panel button:hover,
+.ah-alert button:hover {
+  background-color: var(--agent-gui-surface-muted, var(--ah-highlight));
+}
+.ah-tabs button:focus-visible,
+.ah-panel button:focus-visible {
+  outline: 2px solid var(--agent-gui-border-focus);
+  outline-offset: -2px;
+}
+.ah-tablist {
+  margin-inline: 5px;
+  overflow-x: auto;
+  min-width: 0;
+  gap: 3px;
+  scrollbar-width: thin;
+}
+.ah-tablist button {
+  position: relative;
+  flex: none;
+  height: 42px;
+  border-radius: 0;
+  max-width: 178px;
+  padding-inline: 11px;
+}
+.ah-tablist button[aria-current],
+.ah-toggle[aria-expanded="true"] {
+  background: var(--ah-highlight);
+  color: var(--ah-accent);
+  font-weight: 600;
+}
+.ah-tablist button[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  inset-inline: 4px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.ah-tabs img,
+.ah-panel img,
+.ah-initial {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 5px;
+  flex: none;
+}
+.ah-initial {
+  background: var(--ah-highlight);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: var(--ah-accent);
+}
+.ah-tabs .ah-toggle {
+  margin-inline-start: auto;
+  flex: none;
+  white-space: nowrap;
+}
+.ah-tablist span,
+.ah-tree b,
+.ah-tree small,
+.ah-recent span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ah-tabs
+  i:is(
+    [data-status="unread"],
+    [data-status="working"],
+    [data-status="waiting"]
+  ),
+.ah-tree button[aria-current] i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: var(--ah-accent);
+  border-radius: 50%;
+  flex: none;
+}
+.ah-tabs i[data-status="working"] {
+  background: var(--agent-gui-success);
+}
+.ah-tabs i[data-status="waiting"] {
+  background: var(--agent-gui-warning);
+}
+.ah-panel {
+  width: min(300px, 100%);
+  background: var(--agent-gui-surface-raised);
+  border-inline-start: 1px solid var(--ah-line);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ah-heading {
+  height: 46px;
+  padding: 0 12px 0 16px;
+  font-weight: 600;
+  gap: 8px;
+}
+.ah-heading button {
+  margin-inline-start: auto;
+}
+.ah-heading small,
+.ah-recent time,
+.ah-tree small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.ah-tree {
+  padding: 20px 6px 24px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--ah-line);
+  background-image: radial-gradient(var(--ah-line) 0.8px, transparent 0.9px);
+  background-size: 13px 13px;
+}
+.ah-tree ul,
+.ah-tree li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ah-tree li {
+  align-items: center;
+  flex-direction: column;
+  padding-inline: 5px;
+}
+.ah-tree ul ul,
+.ah-tree ul ul > li {
+  padding-top: 15px;
+}
+.ah-tree ul ul::before,
+.ah-tree ul ul > li::after,
+.ah-tree ul ul > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: 15px;
+  left: 50%;
+  border-left: 1px solid var(--agent-gui-border, var(--ah-line));
+}
+.ah-tree ul ul > li:not(:only-child)::before {
+  left: 0;
+  width: 100%;
+  border-top: 1px solid var(--agent-gui-border, var(--ah-line));
+  border-left: 0;
+}
+.ah-tree ul ul > li:first-child:not(:only-child)::before {
+  left: 50%;
+  width: 50%;
+}
+.ah-tree ul ul > li:last-child:not(:only-child)::before {
+  width: 50%;
+}
+.ah-tree li > button {
+  position: relative;
+  background: var(--agent-gui-surface-raised);
+  border: 1px solid var(--agent-gui-border, var(--ah-line));
+  width: 172px;
+  border-radius: 11px;
+  padding: 11px;
+  gap: 9px;
+  text-align: start;
+  box-shadow: 0 2px 5px #00000008;
+}
+.ah-tree li:not(:only-child) > button {
+  width: 122px;
+  flex-direction: column;
+  text-align: center;
+  padding: 10px 5px;
+  gap: 5px;
+}
+.ah-tree li > button[aria-current] {
+  border-color: var(--ah-accent);
+  color: var(--ah-accent);
+  box-shadow: 0 0 0 3px var(--ah-highlight);
+}
+.ah-tree i {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.ah-tree span,
+.ah-tree b,
+.ah-tree small {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.ah-tree b {
+  font-weight: 600;
+}
+.ah-tree img {
+  width: 25px;
+  height: 25px;
+}
+.ah-recent {
+  padding: 15px;
+}
+.ah-route {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+}
+.ah-snippet {
+  color: var(--text-secondary);
+  max-width: 100%;
+}
+.ah-recent button {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.ah-recent time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.ah-alert {
+  padding: 5px 12px;
+  justify-content: space-between;
+  background: var(--agent-gui-surface-raised);
+}
+@container handoff (max-width: 840px) {
+  .ah-panel {
+    position: absolute;
+    inset: 43px 0 0 auto;
+    z-index: 16;
+    box-shadow: -8px 0 20px #0001;
+  }
+  .ah-toggle span {
+    display: none;
+  }
+}
+@container handoff (max-width: 480px) {
+  .ah-tabs {
+    padding-inline: 3px;
+  }
+  .ah-tablist button {
+    padding-inline: 7px;
+  }
+  .ah-tablist button:not([aria-current]) span:not(.ah-initial) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-tabs * {
+    transition: none;
+  }
+}
+
 .agent-gui-node__detail-workbench {
   display: flex;
   flex: 1 1 auto;

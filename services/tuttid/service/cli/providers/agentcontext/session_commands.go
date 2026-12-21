@@ -279,7 +279,7 @@ func (p Provider) newGetCommand() cliservice.Command {
 		ID:          appID + ".agent.get",
 		Path:        []string{"agent", "get"},
 		Summary:     "Get an agent session",
-		Description: "Get recent turn conversation by default, session metadata only, or a detailed trace for one turn.",
+		Description: "Get recent turn conversation by default, session metadata only, or a detailed trace for one turn. Add --view trace --message-id to read exactly one persisted message from that same turn.",
 		Kind:        framework.KindGet,
 		Workspace:   framework.WorkspaceRequired,
 		Workspaces:  p.workspaces,

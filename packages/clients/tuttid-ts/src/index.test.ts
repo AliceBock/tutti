@@ -2701,3 +2701,27 @@ test("shared tuttid connector client preserves category and cursor pagination", 
     }
   });
 });
+
+test("Handoff navigation requests the source without changing the transfer menu", async () => {
+  const group = [
+    {
+      agentSessionId: "child",
+      agentTargetId: "agent",
+      title: "Child",
+      ordinal: 1,
+      sourceSessionId: "parent"
+    }
+  ];
+  const { client, requests } = captureClient(() => jsonResponse(group));
+  await client.listAgentSessionHandoffDestinations("ws", "parent");
+  const members = await client.listAgentSessionHandoffDestinations(
+    "ws",
+    "parent",
+    true
+  );
+  assert.deepEqual(
+    requests.map((request) => request.query),
+    [{}, { includeSource: "true" }]
+  );
+  assert.equal(members[0]?.sourceSessionId, "parent");
+});

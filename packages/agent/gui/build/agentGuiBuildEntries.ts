@@ -48,7 +48,9 @@ export const agentGUIBuildEntries = {
   "conversation-rail-runtime": "agentConversationRailRuntime.ts",
   "conversation-rail-projection": "conversationRailProjection.ts",
   "conversation-projection": "conversationProjection.ts",
-  "composer-projection": "composerProjection.ts"
+  "composer-projection": "composerProjection.ts",
+  "composer-quote-reference":
+    "agent-gui/agentGuiNode/model/agentComposerQuoteReference.ts"
 } as const;
 
 type AgentGUIBuildEntry = keyof typeof agentGUIBuildEntries;
@@ -97,6 +99,7 @@ export const agentGUIDtsEntryGroups = [
     "conversation-rail-projection",
     "conversation-projection",
     "composer-projection",
+    "composer-quote-reference",
     "composer-settings-core/index"
   ],
   [

@@ -11,6 +11,8 @@ import type { AgentTranscriptTurnGroup } from "./agentTranscriptModel";
 
 const AGENT_TRANSCRIPT_VIRTUALIZATION_OVERSCAN = 6;
 export const AGENT_TRANSCRIPT_ESTIMATED_TURN_HEIGHT_PX = 280;
+const virtualTurnKey = (session: string, turn: string) =>
+  `${session}\u0000${turn}`;
 const preventVirtualScrollAdjustment = () => false;
 
 export interface AgentTranscriptVirtualScrollController {
@@ -18,6 +20,7 @@ export interface AgentTranscriptVirtualScrollController {
   enabled: boolean;
   isAtEnd(threshold?: number): boolean;
   scrollToOffset(offset: number, options?: { behavior?: ScrollBehavior }): void;
+  scrollToTurn?(turnId: string): void;
   scrollToEnd(options?: { behavior?: ScrollBehavior }): void;
 }
 
@@ -50,7 +53,7 @@ export function useAgentTranscriptVirtualizer({
   const followsEnd = followEndMode === "following";
   const getVirtualItemKey = useCallback(
     (index: number) =>
-      `${agentSessionId}\u0000${turnGroups[index]?.key ?? index}`,
+      virtualTurnKey(agentSessionId, turnGroups[index]?.key ?? String(index)),
     [agentSessionId, turnGroups]
   );
   const rowVirtualizer = useVirtualizer<HTMLElement, Element>({
@@ -81,6 +84,17 @@ export function useAgentTranscriptVirtualizer({
       scrollToOffset: (offset, options) => {
         if (shouldVirtualize) {
           rowVirtualizer.scrollToOffset(offset, options);
+        }
+      },
+      scrollToTurn: (turnId) => {
+        if (!shouldVirtualize) return;
+        const { count, getItemKey } = rowVirtualizer.options;
+        const key = virtualTurnKey(agentSessionId, turnId);
+        for (let index = 0; index < count; index++) {
+          if (getItemKey(index) === key) {
+            rowVirtualizer.scrollToIndex(index, { align: "center" });
+            return;
+          }
         }
       },
       scrollToEnd: (options) => {

@@ -11,6 +11,7 @@ export interface AgentHandoffDestination {
   agentTargetId: string;
   title: string;
   ordinal: number;
+  sourceSessionId?: string;
 }
 
 export type AgentHandoffTarget = AgentGUIAgentTarget & {
@@ -19,7 +20,10 @@ export type AgentHandoffTarget = AgentGUIAgentTarget & {
 };
 
 export const AgentHandoffDestinationLoader = createContext<
-  | ((sourceSessionId: string) => Promise<readonly AgentHandoffDestination[]>)
+  | ((
+      sourceSessionId: string,
+      includeSource?: boolean
+    ) => Promise<readonly AgentHandoffDestination[]>)
   | null
 >(null);
 const AgentHandoffSourceSession = createContext<string | null>(null);

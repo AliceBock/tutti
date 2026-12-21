@@ -119,6 +119,7 @@ export function formatAgentFileMentionMarkdown(
 }
 
 export function createAgentSessionMentionHref(input: {
+  replyReference?: { turnId: string; messageId: string };
   agentSessionId: string;
   agentTargetId?: string | null;
   label: string;
@@ -132,12 +133,14 @@ export function createAgentSessionMentionHref(input: {
     label,
     scope: {
       ...(agentTargetId ? { agentTargetId } : {}),
+      ...input.replyReference,
       workspaceId: input.workspaceId
     }
   });
 }
 
 export interface CreateAgentSessionMarkdownLinkInput {
+  replyReference?: { turnId: string; messageId: string };
   agentSessionId: string;
   agentTargetId?: string | null;
   label: string;
@@ -150,6 +153,7 @@ export function createAgentSessionMarkdownLink(
 ): string {
   const label = normalizeAgentSessionMarkdownLabel(input.label);
   const href = createAgentSessionMentionHref({
+    replyReference: input.replyReference,
     agentSessionId: input.agentSessionId,
     agentTargetId: input.agentTargetId,
     label,

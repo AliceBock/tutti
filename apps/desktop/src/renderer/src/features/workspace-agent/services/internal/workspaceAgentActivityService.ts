@@ -889,10 +889,15 @@ export class WorkspaceAgentActivityService
     return detail.session;
   }
 
-  listHandoffDestinations(workspaceId: string, agentSessionId: string) {
+  listHandoffDestinations(
+    workspaceId: string,
+    agentSessionId: string,
+    includeSource?: boolean
+  ) {
     return this.dependencies.tuttidClient.listAgentSessionHandoffDestinations(
       normalizeWorkspaceId(workspaceId),
-      agentSessionId
+      agentSessionId,
+      includeSource
     );
   }
 

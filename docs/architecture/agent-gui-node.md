@@ -378,11 +378,14 @@ transport adapter. AgentGUI owns capability gating, the transient event
 projection, and presentation; it contains no provider-name branches.
 
 Side has no persistent button in the main composer. Desktop exposes Side and
-the transcript text-selection action toolbar only after the user enables the
-default-off `lab.agentSideConversation` developer preference. The host passes
+the Side-specific transcript selection action only after the user enables the
+default-off `lab.agentSideConversation` developer preference. A transcript
+selection toolbar may still appear for Handoff selection transfer and
+**Add to conversation** without that preference; it never offers **Ask in
+Side** unless the exact source Session resolves Side support. The host passes
 that preference as an explicit AgentGUI capability and omits the Side runtime
 while it is disabled; AgentGUI therefore does not resolve provider support,
-show the toolbar or slash entry, or intercept typed `/side` input. After the
+show the slash entry, or intercept typed `/side` input. After the
 host opt-in, AgentGUI injects the provider-neutral `/side` entry into the slash
 command palette with a local `submitImmediate` selection effect only when the
 exact source Session reports every required Side capability. Selecting the
@@ -450,6 +453,58 @@ the Side lane.
 Handed-off replies keep their structured quote in the submitted-draft snapshot.
 Editing a queued handoff restores that snapshot, including attribution and the
 extra user instructions. The provider still receives the normal text projection.
+
+### Handoff group navigation and references
+
+Desktop requests the existing Handoff destinations with `includeSource=true`
+for navigation. The daemon derives live membership and the creation parent
+from stored Handoff links. The transfer menu still excludes the source.
+The tab strip and session map select existing sessions through the rail's
+selection action. This keeps drafts and scroll memory owned by each session.
+The plus action explicitly creates a new group member with no draft or Git
+sync. The Orchestrator profile has no role in navigation or draft text.
+
+The map separates creation links from recent reply references found in loaded
+user messages. History belongs to the current group in the mounted detail pane.
+Opening a reference requires the same workspace and an active group member.
+The reader loads older pages as needed, reveals the exact final assistant
+message by turn and message ID, and reports an unavailable source if missing.
+
+A reply quote keeps its preview locally. The display projection includes a
+clickable session mention with the turn and message IDs. The provider receives
+only attribution and a compact locator. The CLI resolves an exact message on
+demand. Selected excerpts and older plain quotes keep their original text.
+Whole-session handoff keeps the existing background-only reference.
+
+Desktop prepares transfers through `prepareDesktopHandoff`. It validates the
+reference, resolves the destination and collects shared Git state. The
+workbench activates the session and delivers the resulting draft once.
+
+A newer shared-context revision refreshes an existing draft reference even when
+the user inserted it manually; the manual intent and draft body stay, only the
+stale revision is advanced so the send is not rejected. Sync reports its
+operation result separately from an optional trusted snapshot, so a failed
+preview or write can still carry the group record already read. A failed target
+read advances an existing manual or automatic reference from that snapshot. A
+delivered target response advances only an existing manual reference and removes
+an automatic one; an explicitly empty target clears a stale automatic reference
+and keeps a manual one. If neither sync nor target read yields a trusted
+snapshot, the append keeps every existing reference unchanged. No path injects a
+new automatic context without a target record.
+
+The transcript selection toolbar's **Transfer selection** entry reuses the
+same Handoff destination menu and reply path as a single-reply handoff. Each
+selection snapshot is bound to the Session where it was captured and is
+discarded when that Session is no longer active; the transfer path rechecks the
+source identity before staging the quote. Opening the menu locks the selected
+snapshot; choosing a target dismisses the toolbar, clears the browser selection,
+and stages only that excerpt as the quote.
+
+The host also refreshes the group's shared Git snapshot before reading the
+destination's shared context. The refresh is bounded, records only a changed
+`{Repository, Branch, SHA}`, reuses the optimistic revision and note, and
+returns silently on non-Git, unavailable, conflict, or transport failure so it
+cannot fail the handoff.
 
 The transcript selection toolbar stages selected text as a removable quote in
 the target composer. **Add to conversation** updates only the main draft.

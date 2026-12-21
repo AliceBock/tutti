@@ -12,6 +12,7 @@ import {
   agentComposerDraftPrompt,
   agentComposerDraftQuotes,
   agentComposerDraftToPromptContent,
+  appendAgentComposerDraftQuote,
   buildAgentComposerDraft
 } from "../model/agentComposerDraft";
 
@@ -112,9 +113,7 @@ describe("appendAgentGUIComposerPrompt", () => {
     ]);
     expect(agentComposerDraftFiles(withBoth)).toHaveLength(0);
   });
-});
 
-describe("resolveAgentGUIComposerAppendRequest", () => {
   it("stages a handed-off reply as a quote only in the requested session", () => {
     const quote = {
       id: "reply-2",
@@ -155,6 +154,261 @@ describe("resolveAgentGUIComposerAppendRequest", () => {
       { type: "text", text: "Check this claim" },
       { type: "text", text: "> The second answer\n> Its supporting evidence" }
     ]);
+  });
+
+  it("writes the quoted reply and the explicit user prompt together", () => {
+    const quote = {
+      id: "reply-3",
+      text: "Apply these four fixes",
+      type: "quote" as const
+    };
+    const request: AgentGUIComposerAppendRequest = {
+      agentSessionId: "paired-session",
+      prompt: "按引用清单修改，不 commit。",
+      quote,
+      sequence: 11
+    };
+    const resolution = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey: {
+        "session:paired-session": buildAgentComposerDraft({
+          prompt: "Keep this unsent draft"
+        })
+      },
+      handledSequence: null,
+      request
+    });
+
+    expect(resolution).not.toBeNull();
+    expect(agentComposerDraftPrompt(resolution!.nextDraft)).toBe(
+      "Keep this unsent draft 按引用清单修改，不 commit。 "
+    );
+    expect(agentComposerDraftQuotes(resolution!.nextDraft)).toEqual([quote]);
+  });
+
+  it("only advances an existing shared reference from a fallback snapshot", () => {
+    const manual = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: second",
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 2,
+        manual: true
+      }
+    };
+    const automatic = {
+      ...manual,
+      handoffSharedContext: { sharedId: "shared-record", revision: 2 }
+    };
+    const fallback = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: third",
+      handoffSharedContext: { sharedId: "shared-record", revision: 3 }
+    };
+    const request: AgentGUIComposerAppendRequest = {
+      agentSessionId: "paired-session",
+      prompt: "",
+      sharedContext: fallback,
+      sharedContextRefresh: "existing-only",
+      sequence: 14
+    };
+    const withManual = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey: {
+        "session:paired-session": appendAgentComposerDraftQuote(
+          buildAgentComposerDraft({ prompt: "Keep my draft" }),
+          manual
+        )
+      },
+      handledSequence: null,
+      request
+    });
+    const withAutomatic = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey: {
+        "session:paired-session": appendAgentComposerDraftQuote(
+          buildAgentComposerDraft({ prompt: "Keep my draft" }),
+          automatic
+        )
+      },
+      handledSequence: null,
+      request: { ...request, sequence: 15 }
+    });
+
+    expect(agentComposerDraftPrompt(withManual!.nextDraft)).toBe(
+      "Keep my draft"
+    );
+    expect(agentComposerDraftQuotes(withManual!.nextDraft)).toEqual([
+      {
+        ...fallback,
+        handoffSharedContext: {
+          sharedId: "shared-record",
+          revision: 3,
+          manual: true
+        }
+      }
+    ]);
+    expect(agentComposerDraftQuotes(withAutomatic!.nextDraft)).toEqual([
+      {
+        ...fallback,
+        handoffSharedContext: { sharedId: "shared-record", revision: 3 }
+      }
+    ]);
+
+    const withoutReference = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey: {
+        "session:paired-session": buildAgentComposerDraft({
+          prompt: "Keep my draft"
+        })
+      },
+      handledSequence: null,
+      request: { ...request, sequence: 16 }
+    });
+    expect(agentComposerDraftQuotes(withoutReference!.nextDraft)).toEqual([]);
+  });
+
+  it("advances only an existing manual reference after a delivered target response", () => {
+    const fallback = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Repository: example\nCommit SHA: third",
+      handoffSharedContext: { sharedId: "shared-record", revision: 3 }
+    };
+    const manual = {
+      ...fallback,
+      text: "Repository: example\nCommit SHA: second",
+      handoffSharedContext: {
+        sharedId: "shared-record",
+        revision: 2,
+        manual: true
+      }
+    };
+    const automatic = {
+      ...manual,
+      handoffSharedContext: { sharedId: "shared-record", revision: 2 }
+    };
+    const request: AgentGUIComposerAppendRequest = {
+      agentSessionId: "paired-session",
+      prompt: "",
+      sharedContext: fallback,
+      sharedContextRefresh: "delivered",
+      sequence: 20
+    };
+    const resolve = (
+      draft: ReturnType<typeof buildAgentComposerDraft>,
+      sequence: number
+    ) =>
+      resolveAgentGUIComposerAppendRequest({
+        activeConversationId: "paired-session",
+        draftByScopeKey: { "session:paired-session": draft },
+        handledSequence: null,
+        request: { ...request, sequence }
+      })!;
+
+    const withManual = resolve(
+      appendAgentComposerDraftQuote(
+        buildAgentComposerDraft({ prompt: "K" }),
+        manual
+      ),
+      20
+    );
+    expect(agentComposerDraftQuotes(withManual.nextDraft)).toEqual([
+      {
+        ...fallback,
+        handoffSharedContext: {
+          sharedId: "shared-record",
+          revision: 3,
+          manual: true
+        }
+      }
+    ]);
+
+    const withAutomatic = resolve(
+      appendAgentComposerDraftQuote(
+        buildAgentComposerDraft({ prompt: "K" }),
+        automatic
+      ),
+      21
+    );
+    expect(agentComposerDraftQuotes(withAutomatic.nextDraft)).toEqual([]);
+
+    const withoutReference = resolve(
+      buildAgentComposerDraft({ prompt: "K" }),
+      22
+    );
+    expect(agentComposerDraftQuotes(withoutReference.nextDraft)).toEqual([]);
+  });
+
+  it("clears an automatic reference for an explicitly empty target", () => {
+    const request = (sequence: number): AgentGUIComposerAppendRequest => ({
+      agentSessionId: "paired-session",
+      prompt: "",
+      sharedContext: null,
+      sharedContextRefresh: "empty",
+      sequence
+    });
+    const resolve = (
+      quote: NonNullable<AgentGUIComposerAppendRequest["quote"]>,
+      sequence: number
+    ) =>
+      resolveAgentGUIComposerAppendRequest({
+        activeConversationId: "paired-session",
+        draftByScopeKey: {
+          "session:paired-session": appendAgentComposerDraftQuote(
+            buildAgentComposerDraft({ prompt: "K" }),
+            quote
+          )
+        },
+        handledSequence: null,
+        request: request(sequence)
+      })!;
+
+    const automatic = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "shared",
+      handoffSharedContext: { sharedId: "group-1", revision: 3 }
+    };
+    const manual = {
+      ...automatic,
+      handoffSharedContext: { ...automatic.handoffSharedContext, manual: true }
+    };
+    expect(agentComposerDraftQuotes(resolve(automatic, 40).nextDraft)).toEqual(
+      []
+    );
+    expect(agentComposerDraftQuotes(resolve(manual, 41).nextDraft)).toEqual([
+      manual
+    ]);
+  });
+
+  it("keeps an existing reference when no trusted shared update exists", () => {
+    const automatic = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "shared",
+      handoffSharedContext: { sharedId: "group-1", revision: 3 }
+    };
+    const resolved = resolveAgentGUIComposerAppendRequest({
+      activeConversationId: "paired-session",
+      draftByScopeKey: {
+        "session:paired-session": appendAgentComposerDraftQuote(
+          buildAgentComposerDraft({ prompt: "K" }),
+          automatic
+        )
+      },
+      handledSequence: null,
+      request: {
+        agentSessionId: "paired-session",
+        prompt: "",
+        sharedContext: null,
+        sharedContextRefresh: "keep",
+        sequence: 42
+      }
+    })!;
+    expect(agentComposerDraftQuotes(resolved.nextDraft)).toEqual([automatic]);
   });
 
   it("routes a connector selection to the exact active draft once", () => {

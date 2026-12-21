@@ -12,21 +12,26 @@ import (
 type AgentSessionHandoffStore interface {
 	ReserveAgentSessionHandoff(ctx context.Context, workspaceID, sourceID, targetID string) (string, error)
 	ReserveNewAgentSessionHandoff(ctx context.Context, workspaceID, sourceID, targetID, requestID string) (string, error)
-	ListAgentSessionHandoffDestinations(ctx context.Context, workspaceID, sourceID string) ([]workspacebiz.AgentHandoffDestination, error)
+	ListAgentSessionHandoffDestinations(ctx context.Context, workspaceID, sourceID string, includeSource bool) ([]workspacebiz.AgentHandoffDestination, error)
 }
 
 func (api DaemonAPI) ListAgentSessionHandoffDestinations(ctx context.Context, request tuttigenerated.ListAgentSessionHandoffDestinationsRequestObject) (tuttigenerated.ListAgentSessionHandoffDestinationsResponseObject, error) {
 	if api.AgentSessionHandoffs == nil {
 		return tuttigenerated.ListAgentSessionHandoffDestinations503JSONResponse{ServiceUnavailableErrorJSONResponse: serviceUnavailableError(apierrors.WorkspaceAgentSessionServiceUnavailable())}, nil
 	}
-	members, err := api.AgentSessionHandoffs.ListAgentSessionHandoffDestinations(ctx, string(request.WorkspaceID), string(request.AgentSessionID))
+	members, err := api.AgentSessionHandoffs.ListAgentSessionHandoffDestinations(ctx, string(request.WorkspaceID), string(request.AgentSessionID), request.Params.IncludeSource != nil && *request.Params.IncludeSource)
 	if err != nil {
 		return tuttigenerated.ListAgentSessionHandoffDestinations502JSONResponse{WorkspaceOperationErrorJSONResponse: workspaceOperationError(apierrors.WorkspaceOperationFailed(apierrors.WithCause(err)))}, nil
 	}
 	response := make(tuttigenerated.ListAgentSessionHandoffDestinations200JSONResponse, 0, len(members))
 	for _, member := range members {
+		var source *string
+		if member.SourceSessionID != "" {
+			source = &member.SourceSessionID
+		}
 		response = append(response, tuttigenerated.AgentHandoffDestination{
-			AgentSessionId: member.SessionID, AgentTargetId: member.TargetID, Title: member.Title, Ordinal: member.Ordinal,
+			SourceSessionId: source,
+			AgentSessionId:  member.SessionID, AgentTargetId: member.TargetID, Title: member.Title, Ordinal: member.Ordinal,
 		})
 	}
 	return response, nil
@@ -53,7 +58,7 @@ func (api DaemonAPI) ReserveAgentSessionHandoff(ctx context.Context, request tut
 	switch {
 	case existing != nil:
 		var members []workspacebiz.AgentHandoffDestination
-		members, err = api.AgentSessionHandoffs.ListAgentSessionHandoffDestinations(ctx, workspaceID, sourceID)
+		members, err = api.AgentSessionHandoffs.ListAgentSessionHandoffDestinations(ctx, workspaceID, sourceID, false)
 		for _, member := range members {
 			if member.SessionID == strings.TrimSpace(*existing) && member.TargetID == targetID {
 				id = member.SessionID
