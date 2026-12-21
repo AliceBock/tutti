@@ -855,59 +855,7 @@ func TestManagerStartupAndPreferenceReconcileUseDesktopAgentExtensionFeatureFlag
 	}
 }
 
-func TestDSHLocalPackageRegistersOnlyWhenConfiguredInDevelopment(t *testing.T) {
-	packageDir, err := filepath.Abs("../../../../config/agent-extensions/dsh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := &targetStoreStub{targets: map[string]agenttargetbiz.Target{}}
-	manager := Manager{
-		Installations: agentextensiondata.NewFileInstallationStore(t.TempDir()),
-		Store:         store,
-		Preferences: &preferencesStoreStub{preferences: preferencesbiz.DesktopPreferences{
-			FeatureFlags: map[string]bool{"agent.extension.dsh": true},
-		}},
-	}
-	for _, scenario := range []struct {
-		name       string
-		env        string
-		packageDir string
-		visible    bool
-	}{
-		{name: "configured in development", env: "development", packageDir: packageDir, visible: true},
-		{name: "configured in production", env: "production", packageDir: packageDir},
-		{name: "unconfigured in development", env: "development"},
-	} {
-		t.Run(scenario.name, func(t *testing.T) {
-			t.Setenv("TUTTI_ENV", scenario.env)
-			t.Setenv("TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR", scenario.packageDir)
-			sources := tuttitypes.ResolveAgentExtensionSources()
-			index := slices.IndexFunc(sources, func(source tuttitypes.AgentExtensionSource) bool {
-				return source.Key == "dsh"
-			})
-			if index == -1 {
-				t.Fatal("dsh extension source is missing")
-			}
-			manager.Sources = sources[index : index+1]
-			if errs := manager.Reconcile(context.Background()); len(errs) != 0 {
-				t.Fatalf("Reconcile() errors = %v", errs)
-			}
-			target, visible := store.targets["extension:dsh"]
-			if visible != scenario.visible {
-				t.Fatalf("dsh Agent Target visible = %t, want %t", visible, scenario.visible)
-			}
-			if visible && (target.Provider != "acp:dsh" || !strings.Contains(target.LaunchRefJSON, "+local.")) {
-				t.Fatalf("dsh Agent Target does not use a fixed local ACP installation: %#v", target)
-			}
-		})
-	}
-}
-
 func TestDSHDiscoveryPrefersOpenMAAndRetainsLegacyProfile(t *testing.T) {
-	packageDir, err := filepath.Abs("../../../../config/agent-extensions/dsh")
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, withOpenMA := range []bool{false, true} {
 		name := "legacy profile only"
 		if withOpenMA {
@@ -927,7 +875,7 @@ func TestDSHDiscoveryPrefersOpenMAAndRetainsLegacyProfile(t *testing.T) {
 					Environ: func() []string { return []string{"PATH=" + bin} },
 				},
 			}
-			installation, err := manager.installLocalPackage("dsh", packageDir)
+			installation, err := manager.installBundledAgentPackage("dsh")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -942,33 +890,58 @@ func TestDSHDiscoveryPrefersOpenMAAndRetainsLegacyProfile(t *testing.T) {
 	}
 }
 
-func TestQoderIsRegisteredOnStartupWithoutAPackageOverride(t *testing.T) {
+func TestBundledAgentsRegisterOnStartupWithoutPackageOverrides(t *testing.T) {
+	keys := []string{"antigravity", "dsh", "qoder"}
 	for _, environment := range []string{"development", "production"} {
 		t.Run(environment, func(t *testing.T) {
 			t.Setenv("TUTTI_ENV", environment)
-			t.Setenv("TUTTI_AGENT_EXTENSION_QODER_PACKAGE_DIR", "")
-			sources := tuttitypes.ResolveAgentExtensionSources()
-			index := slices.IndexFunc(sources, func(source tuttitypes.AgentExtensionSource) bool {
-				return source.Key == "qoder"
-			})
-			if index < 0 {
-				t.Fatal("Qoder source is missing")
+			for _, key := range keys {
+				t.Setenv("TUTTI_AGENT_EXTENSION_"+strings.ToUpper(key)+"_PACKAGE_DIR", "")
 			}
 			store := &targetStoreStub{targets: map[string]agenttargetbiz.Target{}}
 			manager := Manager{
-				Sources:       sources[index : index+1],
 				Store:         store,
 				Installations: agentextensiondata.NewFileInstallationStore(t.TempDir()),
 			}
-			needsReconcile, errs := manager.RestoreActive(context.Background())
+			for _, source := range tuttitypes.ResolveAgentExtensionSources() {
+				if slices.Contains(keys, source.Key) {
+					manager.Sources = append(manager.Sources, source)
+				}
+			}
+			needsReconcile, errs := manager.RestoreActive(t.Context())
 			if needsReconcile || len(errs) != 0 {
 				t.Fatalf("cold startup needs reconcile = %t, errors = %v", needsReconcile, errs)
 			}
-			target, ok := store.targets["extension:qoder"]
-			if !ok || !target.Enabled || target.Provider != "acp:qoder" {
-				t.Fatalf("Qoder is missing from the startup Agent catalog: %+v", target)
+			for _, key := range keys {
+				target, ok := store.targets["extension:"+key]
+				if !ok || !target.Enabled || target.Provider != "acp:"+key || !strings.Contains(target.LaunchRefJSON, "+local.") {
+					t.Errorf("%s missing or not bound to a local ACP installation: %+v", key, target)
+				}
 			}
 		})
+	}
+}
+
+func TestBundledPackageOverrideOnlyAppliesInDevelopment(t *testing.T) {
+	t.Setenv("TUTTI_AGENT_EXTENSION_DSH_PACKAGE_DIR", filepath.Join(t.TempDir(), "missing"))
+	store := &targetStoreStub{targets: map[string]agenttargetbiz.Target{}}
+	manager := Manager{Store: store, Installations: agentextensiondata.NewFileInstallationStore(t.TempDir())}
+	for _, environment := range []string{"production", "development"} {
+		t.Setenv("TUTTI_ENV", environment)
+		manager.Sources = nil
+		for _, source := range tuttitypes.ResolveAgentExtensionSources() {
+			if source.Key == "dsh" {
+				manager.Sources = append(manager.Sources, source)
+			}
+		}
+		errs := manager.Reconcile(t.Context())
+		_, registered := store.targets["extension:dsh"]
+		if environment == "production" && (!registered || len(errs) != 0) {
+			t.Fatalf("production did not use the bundled package: %v", errs)
+		}
+		if environment == "development" && (registered || len(errs) == 0) {
+			t.Fatalf("missing development override was masked by the bundled package: %v", errs)
+		}
 	}
 }
 

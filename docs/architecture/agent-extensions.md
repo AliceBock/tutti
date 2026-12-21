@@ -66,12 +66,10 @@ snapshots and validates the currently configured directory before serving the
 Agent Target. A cached `+local` snapshot is never an offline fallback for a
 missing or invalid development directory; reconciliation removes the stale
 Target while preserving its enabled preference when a valid new snapshot is
-registered. Removing the override requires the signed remote source again.
-Production ignores this override and continues to require the signed HTTPS
-release path. A configured `localPackageOnly` source has no remote
-release authority and is active only while the development package override is
-present. Disabling that override removes its Target at reconciliation, even
-if a Desktop feature flag for that source is still set.
+registered. Production ignores the override. Without an override, a remote
+source requires its signed release and a bundled source uses the package
+embedded in the daemon. A `localPackageOnly` source without either a bundle
+or a development override is inactive regardless of its feature flag.
 
 Development clients may use synthetic or zero application versions while the
 desktop is running from source. Remote extension selection still requires the
@@ -728,16 +726,16 @@ up. Active conversations are never replaced by setup UI.
 
 Source defaults come from generated configuration. A source with `enabled:
 true` is a stable integration and is always reconciled; historical
-`agent.extension.<key>` preference values no longer override it. Sources with
+`agent.extension.<key>` preference values no longer override it. Remote sources with
 `enabled: false` remain Early Access integrations that Desktop settings can
 activate through the generic `agent.extension.<key>` feature flag. A preference
 write reconciles only when one of those opt-in sources changes effective
 activation, then the desktop refreshes its Agent Target catalog. The daemon
-snapshots the bundled Qoder package and registers its Target during startup.
-Bundled packages and development overrides use the same manifest, profile, and
-content verification. The Qoder Target is visible without Early Access, as
-are the DeepSeek Harness and Google Antigravity Targets enabled by their
-development package overrides.
+snapshots the bundled Google Antigravity, DeepSeek Harness and Qoder packages
+and registers their Targets at startup, without Early Access or a release
+index request. Bundles contain the extension declarations and assets. CLI
+discovery and sign-in still use the local environment. Bundled packages and
+development overrides use the same manifest, profile and content verification.
 
 Disabled Early Access sources do not perform network requests and their system
 Target is removed. When an active source cannot reach its index, a previously
