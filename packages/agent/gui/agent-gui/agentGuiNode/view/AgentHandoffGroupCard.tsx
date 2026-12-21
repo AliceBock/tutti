@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ComponentProps } from "react";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Network } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutti-os/ui-system";
 import { translate } from "../../../i18n";
 import {
@@ -142,7 +142,7 @@ export function AgentHandoffGroupCard({
     >
       <button
         type="button"
-        className="ah-group-title"
+        className={`ah-group-title ${styles.conversationTitleRow}`}
         title={title}
         onClick={resume}
         onDoubleClick={() => {
@@ -150,7 +150,11 @@ export function AgentHandoffGroupCard({
             row.onRequestRenameConversation(source);
         }}
       >
-        {title}
+        <Network
+          aria-hidden="true"
+          className={styles.conversationProviderIcon}
+        />
+        <span className={styles.conversationTitle}>{title}</span>
       </button>
       <AgentHandoffCreateMenu
         source={source}

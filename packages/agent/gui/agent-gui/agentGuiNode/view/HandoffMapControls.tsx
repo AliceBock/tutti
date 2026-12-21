@@ -53,10 +53,14 @@ export function HandoffMapControls({
   const selected = selection && new Set(ids.filter((id) => selection.has(id)));
   const [edit, setEdit] = useState<Edit>();
   const anchor = useRef<string | undefined>(undefined);
-  const drag = useRef<{ start: Point; initial: Set<string> } | undefined>(
-    undefined
-  );
-  const [box, setBox] = useState<ReturnType<typeof bounds>>();
+  const drag = useRef<
+    { start: Point; initial: Set<string>; pointerId: number } | undefined
+  >(undefined);
+  const [box, setBox] = useState<{
+    rect: ReturnType<typeof bounds>;
+    hits: Set<string>;
+  }>();
+  const suppressClick = useRef(false);
   const cancel = translate("agentHost.agentGui.handoffCancelName");
   const name = translate(
     edit?.field === "task"
@@ -104,13 +108,13 @@ export function HandoffMapControls({
       reset();
     else setEdit({ ...edit, failed: true });
   }
-  function move(e: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return;
-    const rect = bounds(drag.current.start, { x: e.clientX, y: e.clientY });
+  function hitTest(e: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.current;
+    if (!gesture || gesture.pointerId !== e.pointerId) return;
+    const rect = bounds(gesture.start, { x: e.clientX, y: e.clientY });
     if (!box && rect.width + rect.height < 5) return;
     const area = e.currentTarget.getBoundingClientRect();
-    setBox({ ...rect, left: rect.left - area.left, top: rect.top - area.top });
-    const next = new Set(drag.current.initial);
+    const hits = new Set(gesture.initial);
     for (const node of e.currentTarget.querySelectorAll<HTMLElement>(
       "[data-map-member]"
     )) {
@@ -121,11 +125,15 @@ export function HandoffMapControls({
         r.top <= rect.top + rect.height &&
         r.bottom >= rect.top
       )
-        next.add(node.dataset.mapMember!);
+        hits.add(node.dataset.mapMember!);
     }
-    setSelection(next);
+    return {
+      rect: { ...rect, left: rect.left - area.left, top: rect.top - area.top },
+      hits
+    };
   }
-  function stop() {
+  function stop(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId !== e.pointerId) return;
     drag.current = undefined;
     setBox(undefined);
   }
@@ -215,6 +223,13 @@ export function HandoffMapControls({
             <button
               type="button"
               disabled={!selected.size}
+              onClick={() => begin("shortName", [...selected])}
+            >
+              {translate("agentHost.agentGui.handoffRenameSelection")}
+            </button>
+            <button
+              type="button"
+              disabled={!selected.size}
               onClick={() => begin("task", [...selected])}
             >
               {translate("agentHost.agentGui.handoffNameSelection")}
@@ -231,23 +246,49 @@ export function HandoffMapControls({
         className="ah-tree"
         {...layout}
         onPointerDown={(e) => {
-          if (edit || e.button !== 0 || (e.target as Element).closest("button"))
+          if (edit || e.button !== 0 || drag.current) return;
+          suppressClick.current = false;
+          const button = (e.target as Element).closest("button");
+          if (
+            button &&
+            (!button.hasAttribute("data-map-member") ||
+              e.pointerType === "touch")
+          )
             return;
-          e.currentTarget.setPointerCapture(e.pointerId);
+          (button ?? e.currentTarget).setPointerCapture(e.pointerId);
           drag.current = {
+            pointerId: e.pointerId,
             start: { x: e.clientX, y: e.clientY },
             initial: new Set(e.ctrlKey || e.metaKey ? selected : undefined)
           };
-          anchor.current = undefined;
         }}
-        onPointerMove={move}
-        onPointerUp={stop}
+        onPointerMove={(e) => {
+          const preview = hitTest(e);
+          if (preview) setBox(preview);
+        }}
+        onPointerUp={(e) => {
+          // Opening the selection toolbar sooner would shift cards under the pointer.
+          const result = hitTest(e);
+          if (result) {
+            suppressClick.current = true;
+            anchor.current = undefined;
+            setSelection(result.hits);
+          }
+          stop(e);
+        }}
+        onClickCapture={(e) => {
+          // A captured pointer also produces a click on the starting card after drag.
+          if (suppressClick.current && e.detail > 0) {
+            e.stopPropagation();
+            suppressClick.current = false;
+          }
+        }}
         onPointerCancel={stop}
         onLostPointerCapture={stop}
       >
         <ul>
           {children({
-            selected,
+            selected: box?.hits ?? selected,
             pick,
             rename: (id, label) =>
               selected || edit ? null : (
@@ -265,7 +306,7 @@ export function HandoffMapControls({
               )
           })}
         </ul>
-        {box && <div className="ah-marquee" style={box} />}
+        {box && <div className="ah-marquee" style={box.rect} />}
       </div>
     </div>
   );

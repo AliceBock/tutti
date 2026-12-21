@@ -89,6 +89,7 @@ function badge(m: Member) {
     <img
       width={18}
       height={18}
+      draggable={false}
       src={resolveComposerProviderTargetIconUrl(m.target)}
       alt=""
     />

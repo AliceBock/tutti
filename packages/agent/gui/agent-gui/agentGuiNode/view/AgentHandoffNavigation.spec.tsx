@@ -357,7 +357,7 @@ it("names a session and a range separately, preserving both across remounts", as
   fireEvent.click(panel.getByRole("button", { name: "Build · Parser" }), {
     shiftKey: true
   });
-  fireEvent.click(panel.getByRole("button", { name: "Name selection" }));
+  fireEvent.click(panel.getByRole("button", { name: "Set task name" }));
   fireEvent.change(panel.getByRole("textbox"), {
     target: { value: "Review fixes" }
   });
@@ -373,37 +373,139 @@ it("names a session and a range separately, preserving both across remounts", as
   const map = within(screen.getByRole("complementary"));
   fireEvent.click(map.getByRole("button", { name: "Select" }));
   fireEvent.click(map.getByRole("button", { name: /^Build · Parser/ }));
-  fireEvent.click(map.getByRole("button", { name: "Name selection" }));
+  fireEvent.click(map.getByRole("button", { name: "Set task name" }));
   fireEvent.click(map.getByRole("button", { name: "Clear" }));
   expect(tabs.getAllByText("Review fixes")).toHaveLength(1);
   expect(tabs.getByText("Parser")).toBeTruthy();
   localStorage.removeItem("tutti:handoff-names:v1:ws");
 });
 
-it("box selects only intersected cards without jumping to another session", async () => {
+it("batch renames a range without replacing its task, then clears only the selected names", async () => {
+  const mount = () =>
+    render(
+      <AgentHandoffDestinationLoader.Provider value={load}>
+        <Harness />
+      </AgentHandoffDestinationLoader.Provider>
+    );
+  const view = mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
+  const panel = within(screen.getByRole("complementary"));
+  const range = (suffix = "") => {
+    fireEvent.click(panel.getByRole("button", { name: "Source" + suffix }), {
+      ctrlKey: true
+    });
+    fireEvent.click(panel.getByRole("button", { name: "Build" + suffix }), {
+      shiftKey: true
+    });
+  };
+  const save = (value: string) => {
+    fireEvent.change(panel.getByRole("textbox"), { target: { value } });
+    fireEvent.click(panel.getByRole("button", { name: "Save" }));
+  };
+  range();
+  fireEvent.click(panel.getByRole("button", { name: "Set task name" }));
+  save("Release");
+  range(" · Release");
+  fireEvent.click(panel.getByRole("button", { name: "Rename selected" }));
+  save("Parser");
+  view.unmount();
+  mount();
+  const tabs = within(await screen.findByRole("navigation"));
+  expect(
+    tabs.getAllByRole("button", { name: "Parser · Release" })
+  ).toHaveLength(2);
+  expect(tabs.getByRole("button", { name: "Review" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  fireEvent.click(tabs.getByRole("button", { name: "Session map" }));
+  const map = within(screen.getByRole("complementary"));
+  fireEvent.click(map.getByRole("button", { name: "Select" }));
+  fireEvent.click(
+    map.getByRole("button", { name: "Source · Parser · Release" })
+  );
+  fireEvent.click(map.getByRole("button", { name: "Rename selected" }));
+  fireEvent.click(map.getByRole("button", { name: "Clear" }));
+  expect(tabs.getByRole("button", { name: "Source · Release" })).toBeTruthy();
+  expect(tabs.getByRole("button", { name: "Parser · Release" })).toBeTruthy();
+  localStorage.removeItem("tutti:handoff-names:v1:ws");
+});
+
+it.each(["background", "card"])(
+  "renames just the sessions boxed from the %s without switching",
+  async (start) => {
+    render(
+      <AgentHandoffDestinationLoader.Provider value={load}>
+        <Harness />
+      </AgentHandoffDestinationLoader.Provider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
+    const root = screen.getByRole("complementary");
+    const tree = root.querySelector<HTMLElement>(".ah-tree")!;
+    const cards = tree.querySelectorAll<HTMLElement>("[data-map-member]");
+    cards.forEach((card, i) => {
+      card.getBoundingClientRect = () => new DOMRect(20, 20 + 60 * i, 100, 40);
+    });
+    const origin = start === "card" ? cards[0]! : tree;
+    origin.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(origin, {
+      button: 0,
+      pointerType: "mouse",
+      clientX: start === "card" ? 30 : 5,
+      clientY: start === "card" ? 30 : 5,
+      pointerId: 1
+    });
+    fireEvent.pointerMove(origin, { clientX: 80, clientY: 105, pointerId: 1 });
+    fireEvent.pointerUp(origin, { clientX: 80, clientY: 105, pointerId: 1 });
+    fireEvent.click(origin, { detail: 1 });
+    expect(
+      Array.from(cards, (card) => card.getAttribute("aria-pressed"))
+    ).toEqual(["true", "true", "false"]);
+    const panel = within(root);
+    fireEvent.click(panel.getByRole("button", { name: "Rename selected" }));
+    fireEvent.change(panel.getByRole("textbox", { name: "Short name" }), {
+      target: { value: "Parser" }
+    });
+    fireEvent.click(panel.getByRole("button", { name: "Save" }));
+    const tabs = within(screen.getByRole("navigation"));
+    expect(tabs.getAllByRole("button", { name: "Parser" })).toHaveLength(2);
+    expect(tabs.getByRole("button", { name: "Review" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(panel.getByRole("button", { name: "Source · Parser" })).toBeTruthy();
+    expect(panel.getByRole("button", { name: "Build · Parser" })).toBeTruthy();
+    localStorage.removeItem("tutti:handoff-names:v1:ws");
+    expect(screen.getByRole("status").textContent?.trim()).toBe("c");
+  }
+);
+
+it("discards a canceled box and still opens a session with a normal click", async () => {
   render(
     <AgentHandoffDestinationLoader.Provider value={load}>
       <Harness />
     </AgentHandoffDestinationLoader.Provider>
   );
   fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
-  const root = screen.getByRole("complementary");
-  const tree = root.querySelector<HTMLElement>(".ah-tree")!;
-  tree.setPointerCapture = vi.fn();
-  const cards = tree.querySelectorAll<HTMLElement>("[data-map-member]");
-  cards.forEach((card, i) => {
-    card.getBoundingClientRect = () => new DOMRect(20, 20 + 60 * i, 100, 40);
-  });
-  fireEvent.pointerDown(tree, {
+  const map = within(screen.getByRole("complementary"));
+  const card = map.getByRole("button", { name: "Source" });
+  card.setPointerCapture = vi.fn();
+  card.getBoundingClientRect = () => new DOMRect(0, 0, 120, 45);
+  const press = {
+    pointerId: 1,
     button: 0,
-    clientX: 5,
-    clientY: 5,
-    pointerId: 1
-  });
-  fireEvent.pointerMove(tree, { clientX: 80, clientY: 105, pointerId: 1 });
-  fireEvent.pointerUp(tree, { clientX: 80, clientY: 105, pointerId: 1 });
-  expect(
-    Array.from(cards, (card) => card.getAttribute("aria-pressed"))
-  ).toEqual(["true", "true", "false"]);
-  expect(screen.getByRole("status").textContent?.trim()).toBe("c");
+    pointerType: "mouse",
+    clientX: 10,
+    clientY: 10
+  };
+  fireEvent.pointerDown(card, press);
+  fireEvent.pointerMove(card, { ...press, clientX: 80 });
+  expect(card).toHaveAttribute("aria-pressed", "true");
+  expect(map.queryByRole("button", { name: "Rename selected" })).toBeNull();
+  fireEvent.pointerCancel(card, press);
+  expect(card).not.toHaveAttribute("aria-pressed");
+  fireEvent.pointerDown(card, press);
+  fireEvent.pointerUp(card, { ...press, clientX: 11 });
+  fireEvent.click(card, { detail: 1 });
+  expect(screen.getByRole("status").textContent?.trim()).toBe("root");
 });

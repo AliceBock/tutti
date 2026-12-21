@@ -481,8 +481,11 @@ Opening the panel reveals the selected session within the panel's scroll area.
 
 The create menu renders in a portal. Its content must carry `nodrag` so
 the workspace window's click capture leaves menu selection to the user.
-The map can also set a local short name for one session and a shared task
-label for a selection (Ctrl/Cmd, Shift range, or drag from empty space).
+The map lets users select sessions by Ctrl/Cmd-click, Shift range or
+a mouse drag from a card or empty space. The selection toolbar opens on
+release so the cards stay still during the drag. Rename selected applies
+one local short name to those sessions, preserving their task labels.
+Set task name changes only the shared label for the selection.
 Both are workspace preferences keyed by session ID. They survive changes
 to the group root and are shown in the tabs and map. Editing or clearing a
 task label preserves short names, the original session titles and links.

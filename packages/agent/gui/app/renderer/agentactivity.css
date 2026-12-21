@@ -6761,6 +6761,8 @@ button.agent-gui-node__conversation-section-toggle:hover
 }
 
 .agent-gui-node__conversation-section-items-inner {
+  --conversation-inset-start: 26px;
+  --conversation-inset-end: 8px;
   display: grid;
   min-height: 0;
   min-width: 0;
@@ -6782,11 +6784,17 @@ button.agent-gui-node__conversation-section-toggle:hover
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 4px 7px;
-  margin: 2px 0;
-  border-radius: 8px;
-  border: 1px solid var(--agent-gui-border-subtle, var(--line-2));
-  background-color: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  padding: 4px var(--conversation-inset-end) 4px var(--conversation-inset-start);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: color-mix(in srgb, var(--text-primary) 2%, transparent);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.agent-gui-node__conversation-handoff-group:is(:hover, :focus-within) {
+  background-color: var(--agent-gui-surface-hover);
 }
 
 .agent-gui-node__conversation-handoff-group[data-active="true"] {
@@ -6796,23 +6804,23 @@ button.agent-gui-node__conversation-section-toggle:hover
 
 .ah-group-title {
   cursor: pointer;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  height: 100%;
+  padding: 0;
   text-align: left;
-  font-size: 13px;
-  line-height: 22px;
+  color: var(--text-tertiary);
+}
+
+.ah-group-title > .agent-gui-node__conversation-title {
   font-weight: 500;
-  color: var(--text-primary);
-  padding-inline: 4px;
 }
 
 .ah-group-members {
+  --shortcut-padding: 5px;
   display: flex;
   align-items: center;
   grid-column: 1 / -1;
-  gap: 3px;
+  margin-inline-start: calc(-1 * var(--shortcut-padding));
+  gap: 2px;
   min-width: 0;
 }
 
@@ -6820,12 +6828,12 @@ button.agent-gui-node__conversation-section-toggle:hover
   display: inline-grid;
   place-items: center;
   position: relative;
-  min-width: 23px;
+  min-width: 24px;
   height: 24px;
   cursor: pointer;
   font-size: 11px;
   font-weight: 500;
-  padding-inline: 4px;
+  padding-inline: var(--shortcut-padding);
   border-radius: 6px;
   color: var(--text-secondary);
 }
@@ -6842,8 +6850,6 @@ button.agent-gui-node__conversation-section-toggle:hover
 }
 
 .ah-group-members .agent-gui-node__conversation-provider-icon {
-  width: 16px;
-  height: 16px;
   color: inherit;
 }
 
@@ -7177,24 +7183,10 @@ button.agent-gui-node__conversation-section-toggle:hover
   background: transparent;
   color: inherit;
   overflow: hidden;
-  padding: 0 8px 0 12px;
+  padding: 0 var(--conversation-inset-end, 8px) 0
+    var(--conversation-inset-start, 12px);
   text-align: left;
   transition: padding-right 140ms ease;
-}
-
-.agent-gui-node__conversation-section[data-kind="project"]
-  .agent-gui-node__conversation-select {
-  padding-left: 26px;
-}
-
-.agent-gui-node__conversation-section[data-kind="pinned"]
-  .agent-gui-node__conversation-select {
-  padding-left: 26px;
-}
-
-.agent-gui-node__conversation-section[data-kind="conversations"]
-  .agent-gui-node__conversation-select {
-  padding-left: 26px;
 }
 
 .agent-gui-node__conversation-item:hover .agent-gui-node__conversation-select,
