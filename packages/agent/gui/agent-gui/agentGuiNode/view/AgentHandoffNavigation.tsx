@@ -19,6 +19,7 @@ import {
   type AgentHandoffDestination
 } from "../composer/agentHandoffDestinations";
 import { resolveComposerProviderTargetIconUrl } from "../composer/AgentComposerChrome";
+import { resolveAgentGUIConversationDisplayTitle } from "../../../shared/agentConversationTitleProjection";
 import { handoffSessionTitleSuffix } from "../model/agentHandoffSessionTitle";
 import { resolveAgentSessionMentionLinkAction } from "../../../actions/portableWorkspaceNavigationActions";
 import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
@@ -34,6 +35,7 @@ type History = {
 };
 type Member = AgentHandoffDestination & {
   label: string;
+  tabSuffix: string;
   shortName?: string;
   task?: string;
   target?: AgentGUIAgentTarget;
@@ -209,20 +211,29 @@ export function useHandoffNavigation({
   const members: Member[] = [];
   if (load && active && groupId && result?.scope === scope) {
     for (const item of result.items) {
-      const summary = conversations.find((s) => s.id === item.agentSessionId);
+      const summary =
+        conversations.find((s) => s.id === item.agentSessionId) ??
+        (source?.id === item.agentSessionId ? source : undefined);
       if (summary?.hiddenFromRail) continue;
       const target = targets.find(
         (t) => (t.agentTargetId ?? t.targetId) === item.agentTargetId
       );
+      const preferences = names.get(item.agentSessionId);
+      const unnamed = translate("agentHost.agentGui.handoffUnnamedSession");
+      const title =
+        resolveAgentGUIConversationDisplayTitle(summary ?? item, unnamed) ||
+        item.title ||
+        unnamed;
+      const suffix = handoffSessionTitleSuffix(
+        summary?.handoffOrdinal ?? item.ordinal
+      );
       members.push({
         ...item,
-        ...names.get(item.agentSessionId),
+        ...preferences,
         target,
-        label:
-          (target?.label ||
-            item.title ||
-            translate("agentHost.agentGui.handoffUnnamedSession")) +
-          handoffSessionTitleSuffix(item.ordinal),
+        title,
+        label: (target?.label || item.title || unnamed) + suffix,
+        tabSuffix: preferences?.shortName ? "" : suffix,
         status: summary?.needsUserAction
           ? "waiting"
           : summary?.hasUnreadCompletion
@@ -363,25 +374,35 @@ export function useHandoffNavigation({
         <ChevronRight />
       </button>
       <div className="ah-tablist">
-        {ordered.map(({ member: m }) => (
-          <button
-            type="button"
-            key={m.agentSessionId}
-            ref={active === m.agentSessionId ? revealCurrentSession : null}
-            aria-label={displayName(m)}
-            title={m.title}
-            aria-current={m.agentSessionId === active ? "page" : undefined}
-            onClick={() => visit({ id: m.agentSessionId })}
-          >
-            {badge(m)}
-            <span>
-              {m.label}
-              {m.shortName && <small>{m.shortName}</small>}
-              {m.task && <small className="ah-task">{m.task}</small>}
-            </span>
-            <i data-status={m.status} />
-          </button>
-        ))}
+        {ordered.map(({ member: m }) => {
+          const name = m.shortName || m.title;
+          const tabLabel = [name + m.tabSuffix, m.task]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <button
+              type="button"
+              key={m.agentSessionId}
+              ref={active === m.agentSessionId ? revealCurrentSession : null}
+              aria-label={tabLabel}
+              title={m.target ? m.target.label + " · " + tabLabel : tabLabel}
+              aria-current={m.agentSessionId === active ? "page" : undefined}
+              onClick={() => visit({ id: m.agentSessionId })}
+            >
+              {badge(m)}
+              <span>
+                <span className="flex">
+                  <span className="truncate">{name}</span>
+                  {m.tabSuffix && (
+                    <span className="ah-tab-suffix">{m.tabSuffix}</span>
+                  )}
+                </span>
+                {m.task && <small className="ah-task">{m.task}</small>}
+              </span>
+              <i data-status={m.status} />
+            </button>
+          );
+        })}
       </div>
       <AgentHandoffCreateMenu source={source?.id === active ? source : null} />
       <button

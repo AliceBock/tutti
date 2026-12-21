@@ -41,15 +41,8 @@ type AgentGUIConversationIconPresentation =
 
 function agentGUIConversationIconPresentation(
   provider: string | undefined,
-  agentTargetId: string | null | undefined,
-  workspaceId: string,
-  agentTargets: ReturnType<typeof useAgentTargetPresentations>
+  targetPresentation: ReturnType<typeof resolveAgentTargetPresentation>
 ): AgentGUIConversationIconPresentation | null {
-  const targetPresentation = resolveAgentTargetPresentation({
-    agentTargetId: agentTargetId ?? "",
-    agentTargets,
-    workspaceId
-  });
   const maskIconUrl = targetPresentation?.maskIconUrl?.trim() ?? "";
   if (maskIconUrl) {
     return { kind: "mask", url: maskIconUrl };
@@ -62,10 +55,48 @@ function agentGUIConversationIconPresentation(
   return providerIconUrl ? { kind: "mask", url: providerIconUrl } : null;
 }
 
+export function conversationProviderIcon(
+  item: AgentGUINodeViewModel["rail"]["conversations"][number],
+  target: ReturnType<typeof resolveAgentTargetPresentation>,
+  onPointerMove?: () => void,
+  onPointerLeave?: () => void
+) {
+  const icon = agentGUIConversationIconPresentation(item.provider, target);
+  if (!icon) return null;
+  const events = { onPointerMove, onPointerLeave };
+  return icon.kind === "mask" ? (
+    <span
+      aria-hidden="true"
+      className={cn(
+        styles.conversationProviderIcon,
+        styles.conversationProviderMaskIcon
+      )}
+      style={{
+        WebkitMaskImage: `url("${icon.url}")`,
+        maskImage: `url("${icon.url}")`
+      }}
+      {...events}
+    />
+  ) : (
+    <img
+      alt=""
+      aria-hidden="true"
+      className={cn(
+        styles.conversationProviderIcon,
+        styles.conversationProviderImage
+      )}
+      draggable={false}
+      src={icon.url}
+      {...events}
+    />
+  );
+}
+
 interface AgentGUIConversationRailItemProps {
   item: AgentGUINodeViewModel["rail"]["conversations"][number];
   active: boolean;
   latestInHandoffGroup?: boolean;
+  handoffShortName?: string;
   isPendingDeleteConversation: boolean;
   isDeletingConversation: boolean;
   isRailInteractionLocked: () => boolean;
@@ -99,6 +130,7 @@ export const AgentGUIConversationRailItem = memo(
     item,
     active,
     latestInHandoffGroup,
+    handoffShortName,
     isPendingDeleteConversation,
     isDeletingConversation,
     isRailInteractionLocked,
@@ -153,49 +185,16 @@ export const AgentGUIConversationRailItem = memo(
       targetInfoFocusedRef.current = false;
       setTargetInfoOpen(false);
     };
-    const conversationIcon = agentGUIConversationIconPresentation(
-      item.provider,
-      item.agentTargetId,
-      workspaceId,
-      agentTargets
+    const conversationIconNode = conversationProviderIcon(
+      item,
+      resolveAgentTargetPresentation({
+        agentTargetId: item.agentTargetId ?? "",
+        agentTargets,
+        workspaceId
+      }),
+      hasTargetInfo ? handleTargetInfoIconPointerMove : undefined,
+      hasTargetInfo ? handleTargetInfoIconPointerLeave : undefined
     );
-    const conversationIconNode =
-      conversationIcon?.kind === "mask" ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            styles.conversationProviderIcon,
-            styles.conversationProviderMaskIcon
-          )}
-          style={{
-            WebkitMaskImage: `url("${conversationIcon.url}")`,
-            maskImage: `url("${conversationIcon.url}")`
-          }}
-          onPointerLeave={
-            hasTargetInfo ? handleTargetInfoIconPointerLeave : undefined
-          }
-          onPointerMove={
-            hasTargetInfo ? handleTargetInfoIconPointerMove : undefined
-          }
-        />
-      ) : conversationIcon ? (
-        <img
-          alt=""
-          aria-hidden="true"
-          className={cn(
-            styles.conversationProviderIcon,
-            styles.conversationProviderImage
-          )}
-          draggable={false}
-          src={conversationIcon.url}
-          onPointerLeave={
-            hasTargetInfo ? handleTargetInfoIconPointerLeave : undefined
-          }
-          onPointerMove={
-            hasTargetInfo ? handleTargetInfoIconPointerMove : undefined
-          }
-        />
-      ) : null;
     const setItemElement = useCallback(
       (element: HTMLDivElement | null) => {
         registerItemElement(item.id, element);
@@ -258,8 +257,11 @@ export const AgentGUIConversationRailItem = memo(
     });
     const activityPresentation =
       presentation?.kind === "activity" ? presentation : null;
-    const baseTitle = conversationPlainTitle(item, labels, uiLanguage);
-    const titleSuffix = handoffSessionTitleSuffix(item.handoffOrdinal);
+    const baseTitle =
+      handoffShortName || conversationPlainTitle(item, labels, uiLanguage);
+    const titleSuffix = handoffShortName
+      ? ""
+      : handoffSessionTitleSuffix(item.handoffOrdinal);
     const conversationTitle = `${baseTitle}${titleSuffix}`;
     const activityStatusLabel = activityPresentation
       ? agentGUIConversationActivityStatusLabel(
@@ -484,17 +486,28 @@ export const AgentGUIConversationRailItem = memo(
   }
 );
 
+export function conversationActivityStatus(
+  item: AgentGUINodeViewModel["rail"]["conversations"][number],
+  labels: AgentGUIConversationRailLabels
+) {
+  if (item.needsUserAction || item.status === "waiting")
+    return { kind: "waiting", label: labels.activityStatusWaiting };
+  if (item.status === "working")
+    return { kind: "working", label: labels.activityStatusWorking };
+  if (item.status === "failed")
+    return { kind: "failed", label: labels.activityStatusFailed };
+  if (item.hasUnreadCompletion)
+    return { kind: "unread", label: labels.activityStatusUnread };
+  return null;
+}
+
 function agentGUIConversationActivityStatusLabel(
   item: AgentGUINodeViewModel["rail"]["conversations"][number],
   priorityReason: AgentGUIConversationActivityPriorityReason | null,
   labels: AgentGUIConversationRailLabels
 ): string | null {
-  if (item.needsUserAction || item.status === "waiting") {
-    return labels.activityStatusWaiting;
-  }
-  if (item.status === "working") return labels.activityStatusWorking;
-  if (item.status === "failed") return labels.activityStatusFailed;
-  if (item.hasUnreadCompletion) return labels.activityStatusUnread;
+  const status = conversationActivityStatus(item, labels);
+  if (status) return status.label;
   if (priorityReason !== null) {
     return labels.activityStatusRecentlyActive;
   }

@@ -256,6 +256,88 @@ it("reveals an older reply outside the virtual viewport", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it("keeps the Agent icon while tabs follow rail titles, map renames and clearing", async () => {
+  const selectTab = vi.fn();
+  const destinations = vi.fn(async () => [
+    {
+      agentSessionId: "a",
+      agentTargetId: "codex",
+      title: "Project",
+      ordinal: 1
+    },
+    {
+      agentSessionId: "b",
+      agentTargetId: "codex",
+      title: "Project",
+      ordinal: 2
+    }
+  ]);
+  function Tabs({ title }: { title: string }) {
+    const nav = useHandoffNavigation({
+      workspaceId: "tab-names",
+      active: "a",
+      groupId: "g",
+      targets: [
+        {
+          targetId: "codex",
+          label: "Codex",
+          provider: "codex",
+          ref: { kind: "agent-directory", provider: "codex" }
+        }
+      ],
+      conversations: [
+        {
+          id: "b",
+          title,
+          provider: "codex",
+          status: "ready",
+          cwd: "/ws",
+          updatedAtUnixMs: 1,
+          handoffGroupId: "g",
+          handoffOrdinal: 2
+        }
+      ],
+      select: selectTab
+    });
+    return (
+      <>
+        {nav.tabs}
+        {nav.panel}
+      </>
+    );
+  }
+  const view = (title: string) => (
+    <AgentHandoffDestinationLoader.Provider value={destinations}>
+      <Tabs title={title} />
+    </AgentHandoffDestinationLoader.Provider>
+  );
+  const { rerender } = render(view("Project"));
+  const tabs = within(await screen.findByRole("navigation"));
+  const tab = (name: string) => tabs.getByRole("button", { name });
+  expect(tab("Project").getAttribute("aria-current")).toBe("page");
+  const button = tab("Project (1)");
+  const icon = button.querySelector("img")!.getAttribute("src");
+  expect(icon).toBeTruthy();
+  rerender(view("Build"));
+  expect(tab("Build (1)")).toBe(button);
+  expect(destinations).toHaveBeenCalledTimes(1);
+  fireEvent.click(tab("Session map"));
+  const panel = within(screen.getByRole("complementary"));
+  fireEvent.click(panel.getByRole("button", { name: "Rename Codex (1)" }));
+  fireEvent.change(panel.getByRole("textbox"), { target: { value: "Parser" } });
+  fireEvent.click(panel.getByRole("button", { name: "Save" }));
+  expect(tab("Parser")).toBe(button);
+  expect(button.textContent).toBe("Parser");
+  expect(button.querySelector("img")?.getAttribute("src")).toBe(icon);
+  fireEvent.click(
+    panel.getByRole("button", { name: "Rename Codex (1) · Parser" })
+  );
+  fireEvent.click(panel.getByRole("button", { name: "Clear" }));
+  expect(tab("Build (1)").textContent).toBe("Build (1)");
+  fireEvent.click(button);
+  expect(selectTab).toHaveBeenLastCalledWith("b");
+});
+
 it("names a session and a range separately, preserving both across remounts", async () => {
   const mount = () =>
     render(

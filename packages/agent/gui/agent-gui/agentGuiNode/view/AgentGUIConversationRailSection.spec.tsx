@@ -5,6 +5,7 @@ import {
   waitFor,
   within
 } from "@testing-library/react";
+import { AgentTargetPresentationProvider } from "../../../shared/AgentTargetPresentationContext";
 import { TooltipProvider } from "@tutti-os/ui-system";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentGUIViewLabels } from "./AgentGUINodeView.types";
@@ -84,6 +85,153 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
     expect(onSelectConversation).not.toHaveBeenCalled();
   });
 
+  it("keeps four shortcuts, opens overflow sessions and returns to the last viewed member", async () => {
+    const onSelectConversation = vi.fn();
+    const items = Array.from({ length: 7 }, (_, index) => ({
+      ...conversation("s" + index, "Project", "ready", 100 - index),
+      handoffGroupId: "compact",
+      handoffOrdinal: index + 1,
+      needsUserAction: index === 5,
+      latestHandoffMessageAtUnixMs: 100 - index
+    }));
+    const input = {
+      items,
+      onSelectConversation,
+      pinnedAtUnixMs: 0,
+      onToggleProjectPinned: vi.fn()
+    };
+    const { container, rerender } = renderProjectSection(input);
+    const card = within(
+      container.querySelector<HTMLElement>('[data-handoff-group-id="compact"]')!
+    );
+    expect(card.getAllByText("Project")).toHaveLength(1);
+    expect(card.getAllByRole("button")).toHaveLength(6);
+    fireEvent.click(card.getByRole("button", { name: /Project \(1\)/ }));
+    expect(onSelectConversation).toHaveBeenLastCalledWith("s1");
+    expect(card.getByText("+3")).toHaveAttribute("data-status", "waiting");
+    fireEvent.click(card.getByText("+3"));
+    const popup = within(await screen.findByRole("dialog"));
+    fireEvent.click(
+      popup
+        .getByTestId("agent-gui-conversation-item-s6")
+        .querySelector("button")!
+    );
+    expect(onSelectConversation).toHaveBeenLastCalledWith("s6");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(
+      renderProjectSectionElement({ ...input, activeConversationId: "s6" })
+    );
+    expect(card.getByRole("button", { name: /Project \(6\)/ })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    rerender(
+      renderProjectSectionElement({ ...input, activeConversationId: "outside" })
+    );
+    onSelectConversation.mockClear();
+    fireEvent.click(card.getByText("Project"));
+    expect(onSelectConversation).toHaveBeenCalledWith("s6");
+    rerender(
+      renderProjectSectionElement({ ...input, items: items.slice(0, 3) })
+    );
+    fireEvent.click(card.getByText("Project"));
+    expect(onSelectConversation).toHaveBeenLastCalledWith("s0");
+    fireEvent.click(card.getByRole("button", { name: "Conversations" }));
+    expect(
+      within(await screen.findByRole("dialog")).getByTestId(
+        "agent-gui-conversation-item-s2"
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("resumes the last active shortcut even when session storage rejects writes", () => {
+    const blocked = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("storage unavailable");
+      });
+    try {
+      const input = {
+        items: ["last", "latest"].map((id, index) => ({
+          ...conversation(id, "Storage", "ready", 100 + index),
+          handoffGroupId: "blocked-storage",
+          latestHandoffMessageAtUnixMs: 100 + index
+        })),
+        onSelectConversation: vi.fn(),
+        pinnedAtUnixMs: 0,
+        onToggleProjectPinned: vi.fn()
+      };
+      const { rerender } = renderProjectSection({
+        ...input,
+        activeConversationId: "last"
+      });
+      rerender(
+        renderProjectSectionElement({
+          ...input,
+          activeConversationId: "outside"
+        })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Storage" }));
+      expect(input.onSelectConversation).toHaveBeenCalledWith("last");
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+
+  it("shows short names and live status on icons and keeps row actions in the popover", async () => {
+    const key = "tutti:handoff-names:v1:workspace-1";
+    const previous = localStorage.getItem(key);
+    const onSelectConversation = vi.fn();
+    const onToggleConversationPinned = vi.fn();
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify([["test-y", { shortName: "Parser", task: "Backend" }]])
+      );
+      render(
+        <AgentTargetPresentationProvider
+          agentTargets={[
+            {
+              agentTargetId: "local:codex",
+              name: "Codex",
+              iconUrl: "codex.svg"
+            }
+          ]}
+        >
+          {renderProjectSectionElement({
+            items: ["test-x", "test-y"].map((id, index) => ({
+              ...conversation(id, "Project", "ready", Date.now()),
+              handoffGroupId: "short",
+              agentTargetId: "local:codex",
+              handoffOrdinal: index + 1,
+              hasUnreadCompletion: index === 1
+            })),
+            onSelectConversation,
+            onToggleConversationPinned,
+            pinnedAtUnixMs: 0,
+            onToggleProjectPinned: vi.fn()
+          })}
+        </AgentTargetPresentationProvider>
+      );
+      const shortcut = screen.getByTitle(
+        "Codex · Parser · Backend · Unread result"
+      );
+      expect(shortcut.querySelector("img")).toHaveAttribute("src", "codex.svg");
+      expect(shortcut).toHaveAttribute("data-status", "unread");
+      fireEvent.click(screen.getByRole("button", { name: "Conversations" }));
+      const popup = within(await screen.findByRole("dialog"));
+      const member = popup.getByTestId("agent-gui-conversation-item-test-y");
+      expect(within(member).getByText("Parser")).toBeInTheDocument();
+      fireEvent.pointerEnter(member);
+      fireEvent.click(within(member).getByTestId("agent-gui-session-pin"));
+      expect(onToggleConversationPinned).toHaveBeenCalledWith("test-y", true);
+      expect(onSelectConversation).not.toHaveBeenCalled();
+    } finally {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    }
+  });
+
   it("shows more and less in whole cards even when group members straddle the row limit", () => {
     const firstGroup = [
       {
@@ -127,7 +275,9 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
         )!
       );
     expect(firstCard().getByText("First group A")).toBeInTheDocument();
-    expect(firstCard().getByText("First group B")).toBeInTheDocument();
+    expect(
+      firstCard().getByRole("button", { name: /First group B/ })
+    ).toBeInTheDocument();
     expect(screen.getByText("Single 40")).toBeInTheDocument();
     expect(screen.queryByText("Second group A")).toBeNull();
     expect(screen.queryByText("Second group B")).toBeNull();
@@ -144,7 +294,9 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
       )!
     );
     expect(secondCard.getByText("Second group A")).toBeInTheDocument();
-    expect(secondCard.getByText("Second group B")).toBeInTheDocument();
+    expect(
+      secondCard.getByRole("button", { name: /Second group B/ })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show less" }));
     expect(onVisibleItemLimitChange).toHaveBeenLastCalledWith(
@@ -154,7 +306,9 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
     rerender(renderProjectSectionElement(input));
     expect(screen.queryByText("Second group A")).toBeNull();
     expect(screen.queryByText("Second group B")).toBeNull();
-    expect(firstCard().getByText("First group B")).toBeInTheDocument();
+    expect(
+      firstCard().getByRole("button", { name: /First group B/ })
+    ).toBeInTheDocument();
   });
 
   it("moves the latest handoff message indicator on new messages instead of selection", () => {
@@ -177,7 +331,7 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
     const markerLabel = "Latest conversation in handoff group";
     const expectMarkerOn = (title: string) => {
       const marker = screen.getByLabelText(markerLabel);
-      expect(marker.parentElement).toHaveTextContent(title);
+      expect(marker.closest("button")).toHaveAccessibleName(new RegExp(title));
     };
 
     expectMarkerOn("Handoff B");
@@ -383,6 +537,7 @@ function renderProjectSection(
 
 function renderProjectSectionElement(input: {
   onSelectConversation?: (id: string) => void;
+  onToggleConversationPinned?: (id: string, pinned: boolean) => void;
   activeConversationId?: string;
   hasMore?: boolean;
   items?: ConversationSection["items"];
@@ -471,7 +626,9 @@ function renderProjectSectionElement(input: {
           onRequestSectionBatchDeletion={() => {}}
           onRequestProjectRemoval={() => {}}
           onSelectConversation={input.onSelectConversation ?? (() => {})}
-          onToggleConversationPinned={() => {}}
+          onToggleConversationPinned={
+            input.onToggleConversationPinned ?? (() => {})
+          }
           onToggleProjectPinned={input.onToggleProjectPinned}
           onToggleProjectSectionCollapsed={() => {}}
           onVisibleItemLimitChange={
@@ -500,6 +657,9 @@ function conversation(
 }
 
 const LABELS = {
+  sectionConversations: "Conversations",
+  activityStatusWaiting: "Waiting for you",
+  activityStatusUnread: "Unread result",
   batchDeleteProjectSessions: "Delete sessions",
   emptyProjectConversations: "No sessions",
   newConversation: "New session",

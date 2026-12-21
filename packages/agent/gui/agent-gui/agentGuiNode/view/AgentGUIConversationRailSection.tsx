@@ -3,7 +3,7 @@ import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings
 import type { WorkspaceLinkAction } from "../../../actions/workspaceLinkActions";
 import type { ConversationSection } from "../agentGuiNodeViewConversation";
 import type { AgentGUIConversationRailLabels } from "./agentGUIConversationRailLabels";
-import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
+import { AgentHandoffGroupCard } from "./AgentHandoffGroupCard";
 import { AgentGUIConversationRailItem } from "./AgentGUIConversationRailItem";
 import { AgentGUIConversationRailSectionHeader } from "./AgentGUIConversationRailSectionHeader";
 import { projectConversationRailSectionPage } from "../model/agentGuiConversationRailSectionPage";
@@ -121,6 +121,22 @@ export const AgentGUIConversationRailSection = memo(
     onProjectMenuOpenChange
   }: AgentGUIConversationRailSectionProps): React.JSX.Element {
     "use memo";
+    const rowActions = {
+      isDeletingConversation,
+      isRailInteractionLocked,
+      labels,
+      uiLanguage,
+      workspaceId,
+      registerItemElement,
+      onCancelDeleteConversation,
+      onConfirmDeleteConversation,
+      onRequestDeleteConversation,
+      onRequestRenameConversation,
+      onSelectConversation,
+      onToggleConversationPinned,
+      onMarkConversationUnread,
+      onOpenConversationWindow
+    };
     const projectPinned = (section.project?.pinnedAtUnixMs ?? 0) > 0;
     const projectId = section.project?.id?.trim() ?? "";
     const hasProjectPath = Boolean(projectPath);
@@ -316,74 +332,28 @@ export const AgentGUIConversationRailSection = memo(
                 {labels.emptyProjectConversations}
               </div>
             ) : null}
-            {visibleEntries.map((entry) => {
-              const renderItem = (
-                item: ConversationSection["items"][number],
-                latestInHandoffGroup = false
-              ) => (
-                <AgentGUIConversationRailItem
-                  key={item.id}
-                  active={item.id === activeConversationId}
-                  isDeletingConversation={isDeletingConversation}
-                  isPendingDeleteConversation={
-                    pendingDeleteConversationId === item.id
-                  }
-                  isRailInteractionLocked={isRailInteractionLocked}
-                  item={item}
-                  labels={labels}
-                  latestInHandoffGroup={latestInHandoffGroup}
-                  registerItemElement={registerItemElement}
-                  uiLanguage={uiLanguage}
-                  workspaceId={workspaceId}
-                  onCancelDeleteConversation={onCancelDeleteConversation}
-                  onConfirmDeleteConversation={onConfirmDeleteConversation}
-                  onRequestDeleteConversation={onRequestDeleteConversation}
-                  onRequestRenameConversation={onRequestRenameConversation}
-                  onSelectConversation={onSelectConversation}
-                  onToggleConversationPinned={onToggleConversationPinned}
-                  onMarkConversationUnread={onMarkConversationUnread}
-                  onOpenConversationWindow={onOpenConversationWindow}
+            {visibleEntries.map((entry) =>
+              entry.kind === "handoff-group" ? (
+                <AgentHandoffGroupCard
+                  key={JSON.stringify([workspaceId, entry.groupId])}
+                  groupId={entry.groupId}
+                  items={entry.items}
+                  activeId={activeId}
+                  pendingDeleteConversationId={pendingDeleteConversationId}
+                  {...rowActions}
                 />
-              );
-              if (entry.kind === "handoff-group") {
-                let latestItem:
-                  | ConversationSection["items"][number]
-                  | undefined;
-                let latestTime = 0;
-                for (const item of entry.items) {
-                  const time = item.latestHandoffMessageAtUnixMs ?? 0;
-                  if (
-                    time > latestTime ||
-                    (time === latestTime &&
-                      latestItem &&
-                      item.id < latestItem.id)
-                  ) {
-                    latestItem = item;
-                    latestTime = time;
+              ) : (
+                <AgentGUIConversationRailItem
+                  key={entry.item.id}
+                  active={entry.item.id === activeId}
+                  isPendingDeleteConversation={
+                    pendingDeleteConversationId === entry.item.id
                   }
-                }
-                const source =
-                  entry.items.find((item) => item.id === activeId) ??
-                  latestItem ??
-                  entry.items[0];
-                return (
-                  <div
-                    key={`handoff-group:${entry.groupId}`}
-                    className={styles.conversationHandoffGroup}
-                    data-handoff-group-id={entry.groupId}
-                  >
-                    {entry.items.map((item) =>
-                      renderItem(item, item.id === latestItem?.id)
-                    )}
-                    <AgentHandoffCreateMenu
-                      source={source}
-                      isLocked={isRailInteractionLocked}
-                    />
-                  </div>
-                );
-              }
-              return renderItem(entry.item);
-            })}
+                  item={entry.item}
+                  {...rowActions}
+                />
+              )
+            )}
             {canShowMore || canShowLess ? (
               <div className={styles.conversationSectionPagination}>
                 {canShowMore ? (

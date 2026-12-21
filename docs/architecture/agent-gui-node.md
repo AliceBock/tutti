@@ -461,7 +461,14 @@ for navigation. The daemon derives live membership and the creation parent
 from stored Handoff links. The transfer menu still excludes the source.
 The tab strip and session map select existing sessions through the rail's
 selection action. This keeps drafts and scroll memory owned by each session.
-The upper-right plus on each grouped rail card shares the tab strip menu.
+Grouped rail cards use a two-line layout. The title resumes the last viewed
+member for this group and workspace in the current window, falling back to
+the latest message or first member if it is gone. Up to four icons select
+sessions directly, keeping the active session visible. The overflow count
+(or ellipsis for smaller groups) opens the standard conversation rows with
+hidden members first, preserving per-session actions and short names.
+The card is the scroll target for the active session, including after a
+selection from the popover. The upper-right plus shares the tab strip menu.
 A card uses its active member, otherwise its latest-message member, falling back to
 the first member when no messages exist. Opening the menu leaves the current
 selection alone. Choosing a launchable target creates a distinct member in
@@ -479,6 +486,9 @@ label for a selection (Ctrl/Cmd, Shift range, or drag from empty space).
 Both are workspace preferences keyed by session ID. They survive changes
 to the group root and are shown in the tabs and map. Editing or clearing a
 task label preserves short names, the original session titles and links.
+Each tab keeps its Agent icon and shows the local short name if set. Otherwise
+it follows the current rail title and Handoff ordinal, using the destination
+title for unloaded sessions. Task labels remain on a separate line.
 
 The map separates creation links from recent reply references found in loaded
 user messages. History belongs to the current group in the mounted detail pane.

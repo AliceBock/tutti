@@ -171,7 +171,7 @@ function conversationMetaKind(
   return "time";
 }
 
-function formatConversationRelativeTime(
+export function formatConversationRelativeTime(
   updatedAtUnixMs: number,
   nowMs: number,
   labels: Pick<
