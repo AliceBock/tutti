@@ -31,85 +31,156 @@ beforeEach(() => {
   globalThis.localStorage.clear();
 });
 
-describe("AgentModelReasoningDropdown", () => {
-  it("configures independent agent/model/effort values from the live catalog, persists them per session and exits on an ordinary model pick", async () => {
-    let secondLabel = "Catalog Sol";
-    const catalog = vi.fn(
-      async ({
-        agentTargetId,
-        settings
-      }: {
-        agentTargetId: string;
-        settings: { model?: string };
-      }) => {
-        const foreign = agentTargetId === "extension:b";
-        const high = settings.model === "second";
-        return {
-          models: foreign
-            ? [
-                { value: "first", label: "First" },
-                ...(secondLabel
-                  ? [{ value: "second", label: secondLabel }]
-                  : [])
-              ]
-            : composerModelSettings().availableModels,
-          effectiveSettings: {
-            model: settings.model || (foreign ? "first" : "gpt-5.5"),
-            reasoningEffort: "low"
-          },
-          reasoningEfforts: high
-            ? [
-                { value: "low", label: "Low" },
-                { value: "high", label: "Actual high" }
-              ]
-            : [{ value: "low", label: "Low" }]
-        };
-      }
-    );
-    const target = {
-      targetId: "item",
-      agentTargetId: "local:a",
-      label: "Agent A",
-      provider: "a",
-      ref: { kind: "local", provider: "a" }
-    };
-    const settings = composerModelSettings();
-    const onSettingsChange = vi.fn();
-    function Picker({ session }: { session: string }) {
-      const controller = useSessionOrchestrator(
-        {
-          workspaceId: "ws",
-          agentSessionId: session,
-          sessionOrchestratorEnabled: true,
-          selectedAgentTarget: target,
-          composerSettings: settings,
-          agentTargets: [
-            target,
-            {
-              ...target,
-              agentTargetId: "extension:b",
-              label: "Agent B",
-              provider: "b"
-            }
-          ]
+function renderOrchestratorPicker() {
+  let secondLabel = "Catalog Sol";
+  const catalog = vi.fn(
+    async ({
+      agentTargetId,
+      settings
+    }: {
+      agentTargetId: string;
+      settings: { model?: string };
+    }) => {
+      const foreign = agentTargetId === "extension:b";
+      const high = settings.model === "second";
+      return {
+        models: foreign
+          ? [
+              { value: "first", label: "First" },
+              ...(secondLabel ? [{ value: "second", label: secondLabel }] : [])
+            ]
+          : composerModelSettings().availableModels,
+        effectiveSettings: {
+          model: settings.model || (foreign ? "first" : "gpt-5.5"),
+          reasoningEffort: "low"
         },
-        { getComposerOptions: catalog } as unknown as AgentGUIRuntime
-      );
-      return (
-        <OrchestratorContext.Provider value={controller}>
-          <AgentModelReasoningDropdown
-            composerSettings={settings}
-            labels={modelSettingsLabels}
-            onSettingsChange={onSettingsChange}
-          />
-        </OrchestratorContext.Provider>
-      );
+        reasoningEfforts: high
+          ? [
+              { value: "low", label: "Low" },
+              { value: "high", label: "Actual high" }
+            ]
+          : [{ value: "low", label: "Low" }]
+      };
     }
-    const { rerender } = render(<Picker session="s1" />);
-    const open = () =>
-      fireEvent.keyDown(screen.getByRole("button", { name: "Model" }), {
-        key: "Enter"
+  );
+  const target = {
+    targetId: "item",
+    agentTargetId: "local:a",
+    label: "Agent A",
+    provider: "a",
+    ref: { kind: "local", provider: "a" }
+  };
+  const settings = composerModelSettings();
+  const onSettingsChange = vi.fn();
+  function Picker({ session }: { session: string }) {
+    const controller = useSessionOrchestrator(
+      {
+        workspaceId: "ws",
+        agentSessionId: session,
+        sessionOrchestratorEnabled: true,
+        selectedAgentTarget: target,
+        composerSettings: settings,
+        agentTargets: [
+          target,
+          {
+            ...target,
+            agentTargetId: "extension:b",
+            label: "Agent B",
+            provider: "b"
+          }
+        ]
+      },
+      { getComposerOptions: catalog } as unknown as AgentGUIRuntime
+    );
+    return (
+      <OrchestratorContext.Provider value={controller}>
+        <AgentModelReasoningDropdown
+          composerSettings={settings}
+          labels={modelSettingsLabels}
+          onSettingsChange={onSettingsChange}
+        />
+      </OrchestratorContext.Provider>
+    );
+  }
+  const { rerender } = render(<Picker session="s1" />);
+  const open = () =>
+    fireEvent.keyDown(screen.getByRole("button", { name: "Model" }), {
+      key: "Enter"
+    });
+  return {
+    open,
+    Picker,
+    rerender,
+    catalog,
+    onSettingsChange,
+    rename: (label: string) => {
+      secondLabel = label;
+    }
+  };
+}
+
+describe("AgentModelReasoningDropdown", () => {
+  it("toggles Orchestrator once when the full click lands during the menu exit animation", async () => {
+    const { open } = renderOrchestratorPicker();
+    const computedStyle = window.getComputedStyle;
+    // jsdom does not update a previously read CSSStyleDeclaration like Chromium.
+    const style = vi
+      .spyOn(window, "getComputedStyle")
+      .mockImplementation((node) => {
+        const result = computedStyle(node);
+        if (node.getAttribute("role") === "menu") {
+          Object.defineProperty(result, "animationName", {
+            get: () =>
+              node.getAttribute("data-state") === "closed" ? "exit" : "enter"
+          });
+        }
+        return result;
       });
+    try {
+      open();
+      const item = await screen.findByRole("menuitem", {
+        name: "Orchestrator"
+      });
+      const pointer = { button: 0, pointerType: "mouse" };
+      fireEvent.pointerDown(item, pointer);
+      expect(item).toBeInTheDocument();
+      fireEvent.pointerUp(item, pointer);
+      fireEvent.click(item, { detail: 1 });
+      expect(
+        screen.getByRole("button", { name: "Model", hidden: true })
+      ).toHaveTextContent("Orchestrator");
+    } finally {
+      style.mockRestore();
+    }
+  });
+  it.each(["Orchestrator", "Configure Orchestrator"])(
+    "activates %s on primary pointer down even when the embedded menu receives no click",
+    async (name) => {
+      const { onSettingsChange, catalog } = renderOrchestratorPicker();
+      const trigger = screen.getByRole("button", { name: "Model" });
+      const pointer = { button: 0, pointerType: "mouse", ctrlKey: false };
+      fireEvent.pointerDown(trigger, pointer);
+      const item = await screen.findByRole("menuitem", { name });
+      fireEvent.pointerDown(item, { ...pointer, button: 2 });
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      fireEvent.pointerDown(item, pointer);
+      if (name === "Orchestrator") {
+        expect(trigger).toHaveTextContent("Orchestrator");
+        expect(catalog).not.toHaveBeenCalled();
+      } else {
+        expect(
+          await screen.findByRole("dialog", { name: "Orchestrator" })
+        ).toBeVisible();
+        expect(trigger).not.toHaveTextContent("Orchestrator");
+        expect(catalog).toHaveBeenCalledTimes(1);
+      }
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(onSettingsChange).not.toHaveBeenCalled();
+    }
+  );
+  it("configures independent agent/model/effort values from the live catalog, persists them per session and exits on an ordinary model pick", async () => {
+    const { open, Picker, rerender, catalog, onSettingsChange, rename } =
+      renderOrchestratorPicker();
     async function configure() {
       open();
       fireEvent.click(
@@ -125,6 +196,9 @@ describe("AgentModelReasoningDropdown", () => {
       const control = await screen.findByRole("combobox", { name });
       await waitFor(() => expect(control).toBeEnabled());
       fireEvent.keyDown(control, { key: "Enter" });
+      expect(await screen.findByRole("listbox")).toHaveStyle({
+        zIndex: "var(--z-dialog-popover)"
+      });
       fireEvent.click(await screen.findByRole("option", { name: option }));
     }
     await configure();
@@ -143,13 +217,13 @@ describe("AgentModelReasoningDropdown", () => {
     // share one request, while the execution model uses its own effort list.
     const refresh = () =>
       fireEvent.click(screen.getByRole("button", { name: /Refresh models/i }));
-    secondLabel = "Catalog Sol renamed";
+    rename("Catalog Sol renamed");
     catalog.mockClear();
     refresh();
     expect(
       screen.getByRole("button", { name: /Save combination/i })
     ).toBeDisabled();
-    await screen.findByText(secondLabel);
+    await screen.findByText("Catalog Sol renamed");
     expect(catalog).toHaveBeenCalledTimes(2);
     expect(catalog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -161,7 +235,7 @@ describe("AgentModelReasoningDropdown", () => {
     expect(
       screen.getByRole("combobox", { name: /Execute Reasoning/i })
     ).toHaveTextContent("Actual high");
-    secondLabel = "";
+    rename("");
     refresh();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Unavailable model/i
@@ -177,16 +251,16 @@ describe("AgentModelReasoningDropdown", () => {
     expect(
       screen.getByRole("button", { name: /Save combination/i })
     ).toBeDisabled();
-    secondLabel = "Catalog Sol restored";
+    rename("Catalog Sol restored");
     refresh();
-    await screen.findByText(secondLabel);
-    secondLabel = "Latest Sol";
+    await screen.findByText("Catalog Sol restored");
+    rename("Latest Sol");
     await choose(/Execute Model/i, "First");
-    await choose(/Execute Model/i, secondLabel);
+    await choose(/Execute Model/i, "Latest Sol");
     await choose(/Execute Reasoning/i, "Actual high");
     expect(
       screen.getByRole("combobox", { name: /Execute Model/i })
-    ).toHaveTextContent(secondLabel);
+    ).toHaveTextContent("Latest Sol");
     fireEvent.click(screen.getByRole("button", { name: /Save combination/i }));
     expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent(
       "Orchestrator"

@@ -4,6 +4,17 @@
 
 Provider discovery, installation, authentication, models, configuration, and runtime reachability.
 
+### Orchestrator does not select or its settings appear unresponsive
+
+- In the main composer, press and release the primary mouse button on
+  Orchestrator. Verify the trigger still shows Orchestrator after menu exit.
+  The embedded menu can miss a click or deliver one during exit after the
+  press already changed the selection. A keyboard-only check misses both.
+- Open settings and pick a different Execute model. If the list opens but
+  the selection stays unchanged, verify the portaled list uses
+  `--z-dialog-popover` above the dialog overlay. Save, reopen and check the
+  selected model before investigating provider discovery.
+
 ### DSH or Antigravity starts in Tutti but conversation rewind is unavailable
 
 - DSH: check which executable Tutti selected. Rewind requires the OpenMA

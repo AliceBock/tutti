@@ -31,6 +31,11 @@ request current options. Only concurrent lookups for the same target and model
 are shared. Refresh preserves unsaved bindings and blocks saving when a model
 or effort disappears. Reset separately restores the current composer defaults.
 
+The Orchestrator row and its settings button use the same primary press
+handling as model rows. A follow-up click during menu exit must not reapply
+the selection. Keyboard activation uses Radix selection. The role pickers
+render their lists in the dialog popover layer above the modal backdrop.
+
 The selection is local to the workspace, target and session. New conversations
 transfer their home selection to the exact activation ID. A target's saved
 combination can be reused in another conversation by explicitly enabling it.

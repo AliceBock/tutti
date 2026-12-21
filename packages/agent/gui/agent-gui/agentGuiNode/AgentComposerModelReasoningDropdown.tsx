@@ -2,7 +2,13 @@ import {
   ComposerOptionInfoTooltip,
   ComposerModelOptionTooltip
 } from "./ComposerOptionTooltips";
-import { Fragment, useContext, useState } from "react";
+import {
+  Fragment,
+  useContext,
+  useState,
+  type MouseEvent,
+  type PointerEvent
+} from "react";
 import { OrchestratorContext } from "./composer/useSessionOrchestrator";
 import { useOrchestratorEditor } from "./composer/SessionOrchestratorDialog";
 import {
@@ -297,11 +303,12 @@ export function AgentModelReasoningDropdown({
             <div className="flex items-center gap-1">
               <DropdownMenuItem
                 className="flex-1 gap-2"
-                onSelect={() => {
+                {...composerMenuActivation(() => {
+                  setMenuOpen(false);
                   if (orchestrator.active) orchestrator.select(null);
                   else if (!orchestrator.select(orchestrator.preset()))
                     configure();
-                }}
+                })}
               >
                 <Workflow size={15} />
                 {translate("agentHost.agentGui.sessionOrchestrator.name")}
@@ -313,7 +320,10 @@ export function AgentModelReasoningDropdown({
                 aria-label={translate(
                   "agentHost.agentGui.sessionOrchestrator.configure"
                 )}
-                onSelect={() => configure()}
+                {...composerMenuActivation(() => {
+                  setMenuOpen(false);
+                  configure();
+                })}
               >
                 <SlidersHorizontal size={15} />
               </DropdownMenuItem>
@@ -574,10 +584,29 @@ function ComposerReasoningDropdown({
   );
 }
 
-// Renders a list of pick-to-apply menu items. Pointer activation applies
-// directly because runtime evidence showed submenu items can receive
-// pointerdown while Radix onSelect never fires in this embedded menu. onSelect
-// remains for keyboard activation and normal Radix paths.
+// Embedded Desktop menus can receive pointerdown without Radix's subsequent
+// click. Apply and close on primary press. Keep onSelect for keyboard and AT.
+function composerMenuActivation(activate: () => void) {
+  return {
+    onPointerDown(event: PointerEvent<HTMLDivElement>) {
+      if (event.button !== 0 || event.ctrlKey) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-agent-model-favorite-toggle="true"]')
+      )
+        return;
+      event.preventDefault();
+      activate();
+    },
+    onClick(event: MouseEvent<HTMLDivElement>) {
+      // The item can stay mounted during the exit animation. A pointer click
+      // would ask Radix to select it a second time and undo a toggle.
+      if (event.detail > 0) event.preventDefault();
+    },
+    onSelect: activate
+  };
+}
+
 function ComposerMenuOptionItems({
   options,
   selectedValue,
@@ -673,23 +702,7 @@ function ComposerMenuOptionItems({
               option.value === selectedValue ? "true" : "false"
             }
             data-agent-model-value={option.value}
-            onPointerDown={(event) => {
-              if (
-                event.target instanceof Element &&
-                event.target.closest(
-                  '[data-agent-model-favorite-toggle="true"]'
-                )
-              ) {
-                return;
-              }
-              if (event.button === 0 && !event.ctrlKey) {
-                event.preventDefault();
-                onSelect(option.value);
-              }
-            }}
-            onSelect={() => {
-              onSelect(option.value);
-            }}
+            {...composerMenuActivation(() => onSelect(option.value))}
           >
             {showModelTooltip ? (
               <span className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">

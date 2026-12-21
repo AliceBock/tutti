@@ -300,7 +300,11 @@ function RoleSelect({
       >
         <span className="truncate">{text}</span>
       </SelectTrigger>
-      <SelectContent align="start" className="max-h-[min(360px,50vh)]">
+      <SelectContent
+        align="start"
+        className="max-h-[min(360px,50vh)]"
+        style={{ zIndex: "var(--z-dialog-popover)" }}
+      >
         {options.map((item) => (
           <SelectItem key={item.value} value={item.value}>
             {item.label || item.value}
