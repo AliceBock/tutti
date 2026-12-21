@@ -436,6 +436,8 @@ export interface AgentActivitySendInput {
 }
 
 export interface AgentActivitySubmitSettingsPatch {
+  model?: string;
+  reasoningEffort?: string;
   browserUse?: boolean;
   computerUse?: boolean;
 }

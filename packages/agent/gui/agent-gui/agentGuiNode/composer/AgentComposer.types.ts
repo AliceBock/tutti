@@ -56,6 +56,10 @@ export interface AgentComposerReferenceProvenanceFilters {
 export interface AgentComposerSubmitOptions {
   /** Exact draft captured by the Composer for conditional post-submit clearing. */
   submittedDraft?: AgentComposerDraft;
+  orchestrator?: {
+    targetId: string;
+    profile: import("../model/sessionOrchestrator").SessionOrchestrator;
+  };
   isolation?: "worktree";
   requiredSettingsPatch?: AgentActivitySubmitSettingsPatch;
   capabilityRefs?: readonly AgentComposerCapabilityReference[];
@@ -81,6 +85,7 @@ export interface AgentComposerCapabilityReference {
 }
 
 export interface AgentComposerProps {
+  sessionOrchestratorEnabled?: boolean;
   workspaceId: string;
   agentSessionId?: string | null;
   workspacePath?: string | null;

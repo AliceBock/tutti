@@ -1,4 +1,5 @@
-import { type ReactNode } from "react";
+import { OrchestratorContext } from "./useSessionOrchestrator";
+import { useContext, type ReactNode } from "react";
 import { ListChecks, Target, X } from "lucide-react";
 import {
   Select,
@@ -157,6 +158,7 @@ export function ComposerFooter({
   draftPrompt: _draftPrompt,
   onClearPlanMode
 }: Props) {
+  const orchestrator = useContext(OrchestratorContext);
   const showSettingsLoadingPlaceholders = composerSettings.isSettingsLoading;
   return (
     <>
@@ -493,6 +495,7 @@ export function ComposerFooter({
             />
           ) : null}
           {showSettingsLoadingPlaceholders ||
+          orchestrator ||
           composerSettings.supportsModel ||
           composerSettings.supportsReasoningEffort ||
           composerSettings.composerOptionsError ? (

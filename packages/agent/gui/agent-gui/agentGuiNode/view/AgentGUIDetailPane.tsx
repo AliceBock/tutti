@@ -355,6 +355,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
       workspacePath: viewModel.shell.workspacePath,
       currentUserId: viewModel.shell.currentUserId,
       provider: composerProvider,
+      sessionOrchestratorEnabled: true,
       slashStatus,
       onSlashStatusOpen,
       onSlashStatusClose,

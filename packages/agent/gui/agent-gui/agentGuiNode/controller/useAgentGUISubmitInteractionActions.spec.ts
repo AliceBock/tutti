@@ -458,6 +458,45 @@ describe("interaction submissions", () => {
 });
 
 describe("existing-session prompt submission", () => {
+  it("freezes the selected planning settings and sends assignments only to the runtime, not the user queue", () => {
+    const { input, sessionEngine } = createGoalControlInput(vi.fn());
+    const submit = vi
+      .spyOn(sessionEngine, "submitPrompt")
+      .mockReturnValue({ accepted: true, queued: true });
+    const { result } = renderHook(() =>
+      useAgentGUISubmitInteractionActions(input)
+    );
+    const content = [{ type: "text" as const, text: "把这个想法做出来" }];
+    const planner = {
+      agentTargetId: "local:a",
+      model: "m1",
+      reasoningEffort: "high"
+    };
+    act(() =>
+      result.current.submitPrompt(content, undefined, {
+        orchestrator: {
+          targetId: "local:a",
+          profile: {
+            planner,
+            executor: { ...planner, model: "m2" },
+            reviewer: { ...planner, agentTargetId: "local:b", model: "m3" }
+          }
+        }
+      })
+    );
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content,
+        displayPrompt: content[0]!.text,
+        runtimeContent: expect.arrayContaining([
+          expect.objectContaining({
+            text: expect.stringContaining("--agent-id local:b --model m3")
+          })
+        ]),
+        requiredSettingsPatch: { model: "m1", reasoningEffort: "high" }
+      })
+    );
+  });
   it("captures the exact active Turn for guidance before routing to the Engine", () => {
     const goalControl = vi.fn(async () => undefined);
     const { input, sessionEngine } = createGoalControlInput(

@@ -1,11 +1,18 @@
 import {
-  Fragment,
-  cloneElement,
-  useState,
-  type HTMLAttributes,
-  type ReactElement
-} from "react";
-import { Brain, ChevronDown, Star, ZapIcon } from "lucide-react";
+  ComposerOptionInfoTooltip,
+  ComposerModelOptionTooltip
+} from "./ComposerOptionTooltips";
+import { Fragment, useContext, useState } from "react";
+import { OrchestratorContext } from "./composer/useSessionOrchestrator";
+import { useOrchestratorEditor } from "./composer/SessionOrchestratorDialog";
+import {
+  SlidersHorizontal,
+  Workflow,
+  Brain,
+  ChevronDown,
+  Star,
+  ZapIcon
+} from "lucide-react";
 import {
   CheckIcon,
   DropdownMenu,
@@ -19,7 +26,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   RefreshIcon,
-  RoomsHintIcon,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -38,43 +44,6 @@ import { translate } from "../../i18n/index";
 import styles from "./AgentGUINode.styles";
 import { useModelProviderSwitch } from "./useModelProviderSwitch";
 import { ComposerModelLabel } from "./ComposerModelLabel";
-
-export function ComposerOptionInfoTooltip({
-  description,
-  tooltipsEnabled = true
-}: {
-  description: string;
-  tooltipsEnabled?: boolean;
-}): React.JSX.Element {
-  const stopSelect = (event: React.SyntheticEvent): void => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  const trigger = (
-    <span
-      className="pointer-events-none inline-flex shrink-0 cursor-help text-[var(--agent-gui-text-tertiary)] opacity-0 transition-opacity group-hover/composer-option:pointer-events-auto group-hover/composer-option:opacity-100 group-data-[highlighted]/composer-option:pointer-events-auto group-data-[highlighted]/composer-option:opacity-100"
-      data-agent-composer-option-info-trigger="true"
-      onClick={stopSelect}
-      onPointerDown={stopSelect}
-    >
-      <RoomsHintIcon aria-hidden className="size-3" />
-    </span>
-  );
-
-  if (!tooltipsEnabled) {
-    return trigger;
-  }
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-      <TooltipContent side="right" className="max-w-[240px] whitespace-normal">
-        {description}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 export function AgentModelReasoningDropdown({
   composerSettings,
@@ -104,6 +73,8 @@ export function AgentModelReasoningDropdown({
   }) => void;
 }): React.JSX.Element {
   "use memo";
+  const orchestrator = useContext(OrchestratorContext);
+  const { configure, dialog } = useOrchestratorEditor(orchestrator);
   const [menuOpen, setMenuOpen] = useState(false);
   const [modelSearchQuery, setModelSearchQuery] = useState("");
   const projectedModelHistory = composerSettings.modelChoiceHistory;
@@ -139,7 +110,7 @@ export function AgentModelReasoningDropdown({
   const menuDisabled =
     disabled ||
     composerSettings.isSettingsLoading ||
-    (!menu.model.show && !menu.speed.show);
+    (!menu.model.show && !menu.speed.show && !orchestrator);
   // While the model list is still loading the trigger shows a placeholder
   // ("Default") that reads like a real selection. Surface a hover hint so the
   // user knows the list is still loading rather than already resolved.
@@ -159,6 +130,8 @@ export function AgentModelReasoningDropdown({
     model?: string;
     speed?: string;
   }): void => {
+    if (patch.model !== undefined && orchestrator?.active)
+      orchestrator.select(null);
     onSettingsChange(patch);
     setMenuOpen(false);
   };
@@ -249,8 +222,16 @@ export function AgentModelReasoningDropdown({
               />
             ) : null}
             <ComposerModelLabel
-              label={menu.trigger.modelLabel}
-              sourceSuffix={menu.trigger.modelSourceSuffix}
+              label={
+                orchestrator?.active
+                  ? translate("agentHost.agentGui.sessionOrchestrator.name")
+                  : menu.trigger.modelLabel
+              }
+              sourceSuffix={
+                orchestrator?.active
+                  ? undefined
+                  : menu.trigger.modelSourceSuffix
+              }
             />
           </>
         )}
@@ -311,6 +292,35 @@ export function AgentModelReasoningDropdown({
         )}
         data-agent-composer-settings-layout="model-primary"
       >
+        {orchestrator && !modelSearchQuery ? (
+          <>
+            <div className="flex items-center gap-1">
+              <DropdownMenuItem
+                className="flex-1 gap-2"
+                onSelect={() => {
+                  if (orchestrator.active) orchestrator.select(null);
+                  else if (!orchestrator.select(orchestrator.preset()))
+                    configure();
+                }}
+              >
+                <Workflow size={15} />
+                {translate("agentHost.agentGui.sessionOrchestrator.name")}
+                {orchestrator.active ? (
+                  <CheckIcon className="ml-auto size-4" />
+                ) : null}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                aria-label={translate(
+                  "agentHost.agentGui.sessionOrchestrator.configure"
+                )}
+                onSelect={() => configure()}
+              >
+                <SlidersHorizontal size={15} />
+              </DropdownMenuItem>
+            </div>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         {menu.model.show ? (
           <>
             <DropdownMenuLabel className="flex min-w-0 items-center gap-2">
@@ -357,7 +367,9 @@ export function AgentModelReasoningDropdown({
                 </DropdownMenuLabel>
                 <ComposerMenuOptionItems
                   options={menu.model.favoriteOptions}
-                  selectedValue={menu.model.selectedValue}
+                  selectedValue={
+                    orchestrator?.active ? "" : menu.model.selectedValue
+                  }
                   descriptionPresentation={modelDescriptionPresentation}
                   tooltipsEnabled
                   favoriteValues={favoriteValueSet}
@@ -376,7 +388,9 @@ export function AgentModelReasoningDropdown({
                 </DropdownMenuLabel>
                 <ComposerMenuOptionItems
                   options={menu.model.recentOptions}
-                  selectedValue={menu.model.selectedValue}
+                  selectedValue={
+                    orchestrator?.active ? "" : menu.model.selectedValue
+                  }
                   descriptionPresentation={modelDescriptionPresentation}
                   tooltipsEnabled
                   favoriteValues={favoriteValueSet}
@@ -400,7 +414,9 @@ export function AgentModelReasoningDropdown({
                   ) : null}
                   <ComposerMenuOptionItems
                     options={group.options}
-                    selectedValue={menu.model.selectedValue}
+                    selectedValue={
+                      orchestrator?.active ? "" : menu.model.selectedValue
+                    }
                     descriptionPresentation={modelDescriptionPresentation}
                     tooltipsEnabled
                     favoriteValues={favoriteValueSet}
@@ -412,7 +428,9 @@ export function AgentModelReasoningDropdown({
             ) : (
               <ComposerMenuOptionItems
                 options={menu.model.options}
-                selectedValue={menu.model.selectedValue}
+                selectedValue={
+                  orchestrator?.active ? "" : menu.model.selectedValue
+                }
                 descriptionPresentation={modelDescriptionPresentation}
                 tooltipsEnabled
                 favoriteValues={favoriteValueSet}
@@ -478,10 +496,14 @@ export function AgentModelReasoningDropdown({
   return (
     <>
       {providerDialog}
-      {composerSettings.supportsModel || menu.speed.show || isModelLoading
+      {dialog}
+      {orchestrator ||
+      composerSettings.supportsModel ||
+      menu.speed.show ||
+      isModelLoading
         ? modelPicker
         : null}
-      {menu.reasoning.show ? (
+      {menu.reasoning.show && !orchestrator?.active ? (
         <ComposerReasoningDropdown
           disabled={disabled || composerSettings.isSettingsLoading}
           label={labels.reasoningLabel}
@@ -739,62 +761,5 @@ function ComposerMenuOptionItems({
         );
       })}
     </>
-  );
-}
-
-function ComposerModelOptionTooltip({
-  children,
-  option,
-  tooltipsEnabled = true
-}: {
-  children: ReactElement<HTMLAttributes<HTMLElement>>;
-  option: ComposerMenuOption;
-  tooltipsEnabled?: boolean;
-}): React.JSX.Element {
-  if (!tooltipsEnabled || !option.tooltip) {
-    return children;
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {cloneElement(children, {
-          "data-agent-model-option-tooltip-trigger": "true"
-        } as Partial<HTMLAttributes<HTMLElement>> &
-          Record<"data-agent-model-option-tooltip-trigger", string>)}
-      </TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="start"
-        sideOffset={8}
-        className="flex w-[320px] max-w-[calc(100vw-32px)] flex-col items-start gap-0 whitespace-normal rounded-lg border border-[var(--line-2)] bg-[var(--background-fronted)] px-4 py-3 text-[13px] leading-[1.3] text-[var(--text-primary)] shadow-lg"
-        data-agent-model-option-tooltip="true"
-      >
-        <span className="block text-[15px] font-semibold leading-[1.2]">
-          {option.tooltip.title}
-        </span>
-        {option.tooltip.description ? (
-          <span className="mt-1.5 block text-[13px] leading-[1.35] text-[var(--text-tertiary)]">
-            {option.tooltip.description}
-          </span>
-        ) : null}
-        {option.tooltip.consumptionMultiplier ? (
-          <span className="mt-3 flex w-full items-center justify-between gap-6 border-t border-[var(--line-2)] pt-3">
-            <span>
-              {translate("agentHost.agentGui.modelConsumptionSpeedLabel")}
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {option.tooltip.consumptionMultiplier}{" "}
-              {translate("agentHost.agentGui.modelConsumptionMultiplierSuffix")}
-            </span>
-          </span>
-        ) : null}
-        {option.tooltip.contextWindow ? (
-          <span className="mt-4 block">{option.tooltip.contextWindow}</span>
-        ) : null}
-        {option.tooltip.version ? (
-          <span className="mt-4 block italic">{option.tooltip.version}</span>
-        ) : null}
-      </TooltipContent>
-    </Tooltip>
   );
 }

@@ -1,4 +1,22 @@
 export const zhCNAgentGuiComposer = {
+  sessionOrchestrator: {
+    name: "Orchestrator",
+    configure: "配置 Orchestrator",
+    planner: "规划",
+    executor: "执行",
+    reviewer: "审核",
+    agent: "Agent",
+    default: "默认",
+    loading: "加载中…",
+    invalid: "模型或推理强度不可用，请重新选择或恢复默认",
+    storageError: "无法保存组合",
+    refresh: "刷新模型",
+    refreshFailed: "模型列表加载失败，请刷新或选择其他 Agent",
+    reset: "恢复默认",
+    cancel: "取消",
+    save: "保存组合",
+    hint: "与规划模型对话，需要写代码或审核时调用对应的 Agent 和模型"
+  },
   modelProviderSwitch: {
     title: "切换模型供应商？",
     description:

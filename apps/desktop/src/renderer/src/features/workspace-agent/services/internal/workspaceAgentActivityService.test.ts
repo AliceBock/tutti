@@ -1484,13 +1484,22 @@ test("WorkspaceAgentActivityService composer options cache is agent target keyed
     provider: "codex",
     workspaceId: "ws-1"
   });
+  // A role lookup can target the same provider and agent as the active composer.
+  const preview = await service.getComposerOptions({
+    agentTargetId: "local:codex",
+    provider: "codex",
+    workspaceId: "ws-1",
+    previewOnly: true,
+    settings: { model: "different" }
+  });
+  assert.equal(preview.models[0]?.value, "model-3");
   const firstCached = await service.getComposerOptions({
     agentTargetId: "local:codex",
     provider: "codex",
     workspaceId: "ws-1"
   });
 
-  assert.equal(composerOptionCalls.length, 2);
+  assert.equal(composerOptionCalls.length, 3);
   assert.equal(
     service.getSnapshot("ws-1").composerOptionsByTargetKey?.["local:codex"]
       ?.models[0]?.value,

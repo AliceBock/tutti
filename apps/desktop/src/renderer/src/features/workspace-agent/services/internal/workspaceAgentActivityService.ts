@@ -983,6 +983,8 @@ export class WorkspaceAgentActivityService
     cwd?: string | null;
     force?: boolean;
     waitForFreshModelCatalog?: boolean;
+    /** Discover a role's options without replacing the active composer's projection. */
+    previewOnly?: boolean;
     provider?: string;
     section?: "full" | "core" | "capabilities" | "connectors";
     signal?: AbortSignal;
@@ -992,6 +994,18 @@ export class WorkspaceAgentActivityService
     const provider = resolveDesktopAgentGUIProvider(input.provider);
     const workspaceId = normalizeWorkspaceId(input.workspaceId);
     const entry = this.entry(workspaceId);
+    if (input.previewOnly) {
+      return entry.adapter.loadComposerOptions({
+        agentTargetId: input.agentTargetId,
+        cwd: input.cwd ?? undefined,
+        provider,
+        section: "core",
+        settings: normalizeComposerSettings(input.settings),
+        signal: input.signal,
+        waitForFreshModelCatalog: true,
+        workspaceId
+      });
+    }
     return entry.engine.loadComposerOptions({
       agentSessionId: input.agentSessionId,
       cwd: input.cwd,

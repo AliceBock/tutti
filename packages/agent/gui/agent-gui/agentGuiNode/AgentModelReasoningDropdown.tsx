@@ -29,7 +29,7 @@ import {
 } from "@tutti-os/ui-system";
 import type { AgentGUIComposerSettingsVM } from "./model/agentGuiNodeTypes";
 import type { AgentComposerSettingsMenuLabels } from "./model/composerSettingsMenuModel";
-import { ComposerOptionInfoTooltip } from "./AgentComposerModelReasoningDropdown";
+import { ComposerOptionInfoTooltip } from "./ComposerOptionTooltips";
 import {
   buildComposerModelMenuModel,
   type ComposerMenuOption

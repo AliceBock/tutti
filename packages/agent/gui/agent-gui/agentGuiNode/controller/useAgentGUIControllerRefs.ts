@@ -1,3 +1,4 @@
+import type { AgentPromptExecutionOptions } from "./useAgentGUISubmitInteractionActions";
 import { useRef } from "react";
 import type { AgentHostUserProject } from "../../../host/agentHostApi";
 import type { AgentSessionComposerSettings } from "../../../shared/agentSessionTypes";
@@ -100,14 +101,7 @@ export function useAgentGUIControllerRefs(
       agentSessionId: string,
       content: AgentPromptContentBlock[],
       displayPrompt?: string,
-      options?: {
-        immediate?: boolean;
-        requiredSettingsPatch?: AgentComposerSubmitOptions["requiredSettingsPatch"];
-        sendNow?: boolean;
-        submittedDraft?: AgentComposerSubmitOptions["submittedDraft"];
-        sourceScopeKey?: string;
-        trackDraft?: boolean;
-      }
+      options?: AgentPromptExecutionOptions
     ) => void
   >(() => {});
   const submitPromptRef = useRef<

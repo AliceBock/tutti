@@ -28,6 +28,10 @@ import { useComposerMentionActions } from "./composer/useComposerMentionActions"
 import { useComposerProviderTargets } from "./composer/useComposerProviderTargets";
 import { useComposerFocusAndDrop } from "./composer/useComposerFocusAndDrop";
 import { useComposerPresentation } from "./composer/useComposerPresentation";
+import {
+  OrchestratorContext,
+  useSessionOrchestrator
+} from "./composer/useSessionOrchestrator";
 import { AgentComposerView } from "./composer/AgentComposerView";
 import {
   EMPTY_PROMPT_TIPS,
@@ -195,6 +199,7 @@ export function AgentComposer(props: AgentComposerProps): React.JSX.Element {
     largeTexts: draftLargeTexts
   } = agentComposerDraftAttachmentProjection(draftContent);
   const agentActivityRuntime = useOptionalAgentGUIRuntime();
+  const orchestrator = useSessionOrchestrator(props, agentActivityRuntime);
   const promptFilesSupported = Boolean(
     canUploadAttachment && prepareExternalPromptFiles
   );
@@ -269,6 +274,7 @@ export function AgentComposer(props: AgentComposerProps): React.JSX.Element {
     displayPrompt,
     options
   ) => {
+    if (orchestrator) options = orchestrator.withAssignment(options);
     onSubmit(
       content,
       displayPrompt,
@@ -737,54 +743,56 @@ export function AgentComposer(props: AgentComposerProps): React.JSX.Element {
     promptImagesSupported
   });
   return (
-    <AgentComposerView
-      props={props}
-      paletteCatalog={paletteCatalog}
-      mentionFrame={mentionFrame}
-      slashActions={slashActions}
-      mentionActions={mentionActions}
-      attachments={attachments}
-      providerState={providerState}
-      focusAndDrop={focusAndDrop}
-      layout={layout}
-      presentation={presentation}
-      composerRef={composerRef}
-      inputShellRef={inputShellRef}
-      promptInputAreaRef={promptInputAreaRef}
-      paletteContentRef={paletteContentRef}
-      promptTipRef={promptTipRef}
-      editorHandleRef={editorHandleRef}
-      mentionControllerRef={mentionControllerRef}
-      externalPromptEntriesSupported={externalPromptEntriesSupported}
-      addExternalPromptEntries={addExternalPromptEntries}
-      onDismissProjectMenuAutoFocus={restoreComposerCaretAfterProjectMenu}
-      paletteDraftPrompt={paletteDraftPrompt}
-      showFileMentionPalette={showFileMentionPalette}
-      showSlashPalette={showSlashPalette}
-      activeHighlight={activeHighlight}
-      mentionSearchState={mentionSearchState}
-      quickPromptLibrary={quickPromptLibrary}
-      mentionHighlightedKey={mentionHighlightedKey}
-      shouldCenterMentionHighlight={shouldCenterMentionHighlight}
-      isSlashStatusPanelOpen={isSlashStatusPanelOpen}
-      isReviewPickerOpen={isReviewPickerOpen}
-      isSelectedProjectMissing={isSelectedProjectMissing}
-      setIsSelectedProjectMissing={setIsSelectedProjectMissing}
-      setIsPaletteOpen={setIsPaletteOpen}
-      setHighlightedIndex={setHighlightedIndex}
-      isGoalModeActive={isGoalModeActive}
-      isPlanModeActive={composerSettings.draftSettings.planMode}
-      isTuttiModeActive={tuttiModeActive}
-      isTuttiModeUpdating={tuttiModeUpdating}
-      tuttiModeEffect={tuttiModeEffect}
-      tuttiModeSpeed={tuttiModeSpeed}
-      onClearPlanMode={() => onSettingsChange({ planMode: false })}
-      onClearTuttiMode={() => onTuttiModeChange(false)}
-      onTuttiModeEffectChange={onTuttiModeEffectChange}
-      onTuttiModeSpeedChange={onTuttiModeSpeedChange}
-      isPromptTipOverflowing={isPromptTipOverflowing}
-      onHistoryNavigation={onHistoryNavigation}
-      sessionWorktreeLaunch={sessionWorktreeLaunch}
-    />
+    <OrchestratorContext.Provider value={orchestrator}>
+      <AgentComposerView
+        props={props}
+        paletteCatalog={paletteCatalog}
+        mentionFrame={mentionFrame}
+        slashActions={slashActions}
+        mentionActions={mentionActions}
+        attachments={attachments}
+        providerState={providerState}
+        focusAndDrop={focusAndDrop}
+        layout={layout}
+        presentation={presentation}
+        composerRef={composerRef}
+        inputShellRef={inputShellRef}
+        promptInputAreaRef={promptInputAreaRef}
+        paletteContentRef={paletteContentRef}
+        promptTipRef={promptTipRef}
+        editorHandleRef={editorHandleRef}
+        mentionControllerRef={mentionControllerRef}
+        externalPromptEntriesSupported={externalPromptEntriesSupported}
+        addExternalPromptEntries={addExternalPromptEntries}
+        onDismissProjectMenuAutoFocus={restoreComposerCaretAfterProjectMenu}
+        paletteDraftPrompt={paletteDraftPrompt}
+        showFileMentionPalette={showFileMentionPalette}
+        showSlashPalette={showSlashPalette}
+        activeHighlight={activeHighlight}
+        mentionSearchState={mentionSearchState}
+        quickPromptLibrary={quickPromptLibrary}
+        mentionHighlightedKey={mentionHighlightedKey}
+        shouldCenterMentionHighlight={shouldCenterMentionHighlight}
+        isSlashStatusPanelOpen={isSlashStatusPanelOpen}
+        isReviewPickerOpen={isReviewPickerOpen}
+        isSelectedProjectMissing={isSelectedProjectMissing}
+        setIsSelectedProjectMissing={setIsSelectedProjectMissing}
+        setIsPaletteOpen={setIsPaletteOpen}
+        setHighlightedIndex={setHighlightedIndex}
+        isGoalModeActive={isGoalModeActive}
+        isPlanModeActive={composerSettings.draftSettings.planMode}
+        isTuttiModeActive={tuttiModeActive}
+        isTuttiModeUpdating={tuttiModeUpdating}
+        tuttiModeEffect={tuttiModeEffect}
+        tuttiModeSpeed={tuttiModeSpeed}
+        onClearPlanMode={() => onSettingsChange({ planMode: false })}
+        onClearTuttiMode={() => onTuttiModeChange(false)}
+        onTuttiModeEffectChange={onTuttiModeEffectChange}
+        onTuttiModeSpeedChange={onTuttiModeSpeedChange}
+        isPromptTipOverflowing={isPromptTipOverflowing}
+        onHistoryNavigation={onHistoryNavigation}
+        sessionWorktreeLaunch={sessionWorktreeLaunch}
+      />
+    </OrchestratorContext.Provider>
   );
 }

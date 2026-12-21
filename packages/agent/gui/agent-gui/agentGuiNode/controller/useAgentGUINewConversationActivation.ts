@@ -1,3 +1,5 @@
+import { prepareOrchestratedPrompt } from "../model/sessionOrchestrator";
+import { bindNewOrchestratorSession } from "../composer/useSessionOrchestrator";
 import {
   type AgentActivityComposerOptions,
   type AgentActivityInitialGoalControl,
@@ -307,8 +309,12 @@ export function useAgentGUINewConversationActivation(
             initialContentInput as AgentPromptContentBlock[]
           )
         : textPromptContent(normalizeOptionalPrompt(initialContentInput));
-      const initialDisplayPrompt =
-        displayPrompt && displayPrompt.trim() ? displayPrompt : undefined;
+      const prompt = prepareOrchestratedPrompt(
+        normalizedInitialContent,
+        displayPrompt?.trim() ? displayPrompt : undefined,
+        submitOptions
+      );
+      const initialDisplayPrompt = prompt.displayPrompt;
       // bundle 折叠时,标题/回显用 displayPrompt(单 chip),而非展开后的文件列表。
       const normalizedInitialPrompt =
         initialDisplayPrompt ??
@@ -341,7 +347,7 @@ export function useAgentGUINewConversationActivation(
         drafts: draftSettingsBySessionIdRef.current
       });
       const snapshotComposerOptions = getCachedComposerOptions();
-      const requiredSettingsPatch = submitOptions?.requiredSettingsPatch as
+      const requiredSettingsPatch = prompt.options?.requiredSettingsPatch as
         | Partial<AgentSessionComposerSettings>
         | undefined;
       // Sparse Create settings must match the home presentation. Draft fields
@@ -440,7 +446,7 @@ export function useAgentGUINewConversationActivation(
               tuttiModeDraftKey
             }
           : {}),
-        runtimeContent: toRuntimeSendContent(normalizedInitialContent),
+        runtimeContent: toRuntimeSendContent(prompt.content),
         submitDiagnostics: agentSubmitTraceDiagnostics(submitTrace),
         settings,
         optimisticTitle: deriveAgentGUIOptimisticConversationTitle(
@@ -448,6 +454,14 @@ export function useAgentGUINewConversationActivation(
         )
       });
       if (requestId === null) return null;
+      if (submitOptions?.orchestrator?.targetId === agentTargetId) {
+        bindNewOrchestratorSession(
+          workspaceId,
+          agentTargetId,
+          agentSessionId,
+          submitOptions.orchestrator.profile
+        );
+      }
       activeConversationIdRef.current = agentSessionId;
       setActiveConversationId(agentSessionId);
       requestRailReveal(agentSessionId, "created");

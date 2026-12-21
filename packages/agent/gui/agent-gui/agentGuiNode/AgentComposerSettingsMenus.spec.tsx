@@ -1,5 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  OrchestratorContext,
+  useSessionOrchestrator
+} from "./composer/useSessionOrchestrator";
+import type { AgentGUIRuntime } from "../../agentActivityRuntime";
 import { useState } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@tutti-os/ui-system";
@@ -27,6 +32,185 @@ beforeEach(() => {
 });
 
 describe("AgentModelReasoningDropdown", () => {
+  it("configures independent agent/model/effort values from the live catalog, persists them per session and exits on an ordinary model pick", async () => {
+    let secondLabel = "Catalog Sol";
+    const catalog = vi.fn(
+      async ({
+        agentTargetId,
+        settings
+      }: {
+        agentTargetId: string;
+        settings: { model?: string };
+      }) => {
+        const foreign = agentTargetId === "extension:b";
+        const high = settings.model === "second";
+        return {
+          models: foreign
+            ? [
+                { value: "first", label: "First" },
+                ...(secondLabel
+                  ? [{ value: "second", label: secondLabel }]
+                  : [])
+              ]
+            : composerModelSettings().availableModels,
+          effectiveSettings: {
+            model: settings.model || (foreign ? "first" : "gpt-5.5"),
+            reasoningEffort: "low"
+          },
+          reasoningEfforts: high
+            ? [
+                { value: "low", label: "Low" },
+                { value: "high", label: "Actual high" }
+              ]
+            : [{ value: "low", label: "Low" }]
+        };
+      }
+    );
+    const target = {
+      targetId: "item",
+      agentTargetId: "local:a",
+      label: "Agent A",
+      provider: "a",
+      ref: { kind: "local", provider: "a" }
+    };
+    const settings = composerModelSettings();
+    const onSettingsChange = vi.fn();
+    function Picker({ session }: { session: string }) {
+      const controller = useSessionOrchestrator(
+        {
+          workspaceId: "ws",
+          agentSessionId: session,
+          sessionOrchestratorEnabled: true,
+          selectedAgentTarget: target,
+          composerSettings: settings,
+          agentTargets: [
+            target,
+            {
+              ...target,
+              agentTargetId: "extension:b",
+              label: "Agent B",
+              provider: "b"
+            }
+          ]
+        },
+        { getComposerOptions: catalog } as unknown as AgentGUIRuntime
+      );
+      return (
+        <OrchestratorContext.Provider value={controller}>
+          <AgentModelReasoningDropdown
+            composerSettings={settings}
+            labels={modelSettingsLabels}
+            onSettingsChange={onSettingsChange}
+          />
+        </OrchestratorContext.Provider>
+      );
+    }
+    const { rerender } = render(<Picker session="s1" />);
+    const open = () =>
+      fireEvent.keyDown(screen.getByRole("button", { name: "Model" }), {
+        key: "Enter"
+      });
+    async function configure() {
+      open();
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: /Configure Orchestrator/i })
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: /Save combination/i })
+        ).toBeEnabled()
+      );
+    }
+    async function choose(name: RegExp, option: string) {
+      const control = await screen.findByRole("combobox", { name });
+      await waitFor(() => expect(control).toBeEnabled());
+      fireEvent.keyDown(control, { key: "Enter" });
+      fireEvent.click(await screen.findByRole("option", { name: option }));
+    }
+    await configure();
+    expect(screen.getAllByText("Agent A")).toHaveLength(3);
+    await choose(/Execute Agent/i, "Agent B");
+    await choose(/Execute Model/i, "Catalog Sol");
+    await choose(/Execute Reasoning/i, "Actual high");
+    expect(catalog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        previewOnly: true,
+        agentTargetId: "extension:b",
+        settings: { model: "second" }
+      })
+    );
+    // Refresh the unsaved combination, not the stored preset. Plan and review
+    // share one request, while the execution model uses its own effort list.
+    const refresh = () =>
+      fireEvent.click(screen.getByRole("button", { name: /Refresh models/i }));
+    secondLabel = "Catalog Sol renamed";
+    catalog.mockClear();
+    refresh();
+    expect(
+      screen.getByRole("button", { name: /Save combination/i })
+    ).toBeDisabled();
+    await screen.findByText(secondLabel);
+    expect(catalog).toHaveBeenCalledTimes(2);
+    expect(catalog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agentTargetId: "extension:b",
+        settings: { model: "second" },
+        waitForFreshModelCatalog: true
+      })
+    );
+    expect(
+      screen.getByRole("combobox", { name: /Execute Reasoning/i })
+    ).toHaveTextContent("Actual high");
+    secondLabel = "";
+    refresh();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Unavailable model/i
+    );
+    expect(
+      screen.getByRole("button", { name: /Save combination/i })
+    ).toBeDisabled();
+    catalog.mockRejectedValueOnce(new Error("catalog unavailable"));
+    refresh();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Could not load models/i
+    );
+    expect(
+      screen.getByRole("button", { name: /Save combination/i })
+    ).toBeDisabled();
+    secondLabel = "Catalog Sol restored";
+    refresh();
+    await screen.findByText(secondLabel);
+    secondLabel = "Latest Sol";
+    await choose(/Execute Model/i, "First");
+    await choose(/Execute Model/i, secondLabel);
+    await choose(/Execute Reasoning/i, "Actual high");
+    expect(
+      screen.getByRole("combobox", { name: /Execute Model/i })
+    ).toHaveTextContent(secondLabel);
+    fireEvent.click(screen.getByRole("button", { name: /Save combination/i }));
+    expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent(
+      "Orchestrator"
+    );
+    rerender(<Picker session="s2" />);
+    expect(screen.getByRole("button", { name: "Model" })).not.toHaveTextContent(
+      "Orchestrator"
+    );
+    rerender(<Picker session="s1" />);
+    await configure();
+    expect(
+      screen.getByRole("combobox", { name: /Execute Reasoning/i })
+    ).toHaveTextContent("Actual high");
+    expect(
+      screen.getByRole("combobox", { name: /Review Agent/i })
+    ).toHaveTextContent("Agent A");
+    fireEvent.click(screen.getByRole("button", { name: /Cancel/i }));
+    open();
+    fireEvent.click(await screen.findByText("GPT-5.4"), { detail: 0 });
+    expect(onSettingsChange).toHaveBeenCalledWith({ model: "gpt-5.4" });
+    expect(screen.getByRole("button", { name: "Model" })).not.toHaveTextContent(
+      "Orchestrator"
+    );
+  });
   it.each(["pointer", "keyboard"])(
     "changes only reasoning from its own menu via %s",
     async (activation) => {

@@ -72,8 +72,23 @@ import {
 import type { useAgentGUIActivation } from "./useAgentGUIActivation";
 import type { AgentGUINewConversationActivationResult } from "./agentGuiNewConversationActivation.types";
 import { useAgentGUIGoalControlActions } from "./useAgentGUIGoalControlActions";
+import { prepareOrchestratedPrompt } from "../model/sessionOrchestrator";
 import { resolvePendingQuestionComposerResponse } from "./pendingQuestionComposerResponse";
 
+export type AgentPromptExecutionOptions = Pick<
+  AgentComposerSubmitOptions,
+  | "requiredSettingsPatch"
+  | "capabilityRefs"
+  | "submittedDraft"
+  | "targetTurnId"
+  | "orchestrator"
+> & {
+  immediate?: boolean;
+  runtimeContent?: AgentPromptContentBlock[];
+  sendNow?: boolean;
+  sourceScopeKey?: string;
+  trackDraft?: boolean;
+};
 interface UseAgentGUISubmitInteractionActionsInput {
   activation: ReturnType<typeof useAgentGUIActivation>;
   activeConversationId: string | null;
@@ -90,15 +105,7 @@ interface UseAgentGUISubmitInteractionActionsInput {
       agentSessionId: string,
       content: AgentPromptContentBlock[],
       displayPrompt?: string,
-      options?: {
-        immediate?: boolean;
-        requiredSettingsPatch?: AgentComposerSubmitOptions["requiredSettingsPatch"];
-        sendNow?: boolean;
-        submittedDraft?: AgentComposerSubmitOptions["submittedDraft"];
-        targetTurnId?: AgentComposerSubmitOptions["targetTurnId"];
-        sourceScopeKey?: string;
-        trackDraft?: boolean;
-      }
+      options?: AgentPromptExecutionOptions
     ) => void
   >;
   goalControlSupported: boolean;
@@ -218,16 +225,7 @@ export function useAgentGUISubmitInteractionActions(
       agentSessionId: string,
       content: AgentPromptContentBlock[],
       displayPrompt?: string,
-      options?: {
-        capabilityRefs?: AgentComposerSubmitOptions["capabilityRefs"];
-        immediate?: boolean;
-        requiredSettingsPatch?: AgentComposerSubmitOptions["requiredSettingsPatch"];
-        sendNow?: boolean;
-        submittedDraft?: AgentComposerSubmitOptions["submittedDraft"];
-        targetTurnId?: AgentComposerSubmitOptions["targetTurnId"];
-        sourceScopeKey?: string;
-        trackDraft?: boolean;
-      }
+      options?: AgentPromptExecutionOptions
     ) => {
       const normalizedContent = normalizeAgentPromptContentBlocks(content);
       if (!agentSessionId || normalizedContent.length === 0) {
@@ -305,7 +303,9 @@ export function useAgentGUISubmitInteractionActions(
           : options?.sendNow === true
             ? { routing: "send_now" as const }
             : {}),
-        runtimeContent: toRuntimeSendContent(normalizedContent)
+        runtimeContent: toRuntimeSendContent(
+          options?.runtimeContent ?? normalizedContent
+        )
       });
       submitTrace.queued = queued;
       setDetailError(null);
@@ -397,15 +397,7 @@ export function useAgentGUISubmitInteractionActions(
       agentSessionId: string,
       normalizedContent: AgentPromptContentBlock[],
       displayPromptText?: string,
-      options?: {
-        capabilityRefs?: AgentComposerSubmitOptions["capabilityRefs"];
-        requiredSettingsPatch?: AgentComposerSubmitOptions["requiredSettingsPatch"];
-        sendNow?: boolean;
-        submittedDraft?: AgentComposerSubmitOptions["submittedDraft"];
-        targetTurnId?: AgentComposerSubmitOptions["targetTurnId"];
-        sourceScopeKey?: string;
-        trackDraft?: boolean;
-      }
+      options?: AgentPromptExecutionOptions
     ) => {
       if (isSessionMarkedNonResumable(agentSessionId)) {
         setDetailError(
@@ -428,9 +420,15 @@ export function useAgentGUISubmitInteractionActions(
         );
         return;
       }
-      executePrompt(agentSessionId, normalizedContent, displayPromptText, {
+      const prompt = prepareOrchestratedPrompt(
+        normalizedContent,
+        displayPromptText,
+        options
+      );
+      executePrompt(agentSessionId, normalizedContent, prompt.displayPrompt, {
+        runtimeContent: prompt.content,
         capabilityRefs: options?.capabilityRefs,
-        requiredSettingsPatch: options?.requiredSettingsPatch,
+        requiredSettingsPatch: prompt.options?.requiredSettingsPatch,
         targetTurnId: options?.targetTurnId,
         sendNow: options?.sendNow === true,
         submittedDraft: options?.submittedDraft,
@@ -574,6 +572,7 @@ export function useAgentGUISubmitInteractionActions(
               displayPromptText,
               {
                 capabilityRefs: options?.capabilityRefs,
+                orchestrator: options?.orchestrator,
                 requiredSettingsPatch: options?.requiredSettingsPatch,
                 submittedDraft: options?.submittedDraft,
                 sourceScopeKey: resolveAgentComposerDraftScopeKey({}),
@@ -672,6 +671,7 @@ export function useAgentGUISubmitInteractionActions(
         displayPromptText,
         {
           capabilityRefs: options?.capabilityRefs,
+          orchestrator: options?.orchestrator,
           requiredSettingsPatch: options?.requiredSettingsPatch,
           submittedDraft: options?.submittedDraft,
           trackDraft: true

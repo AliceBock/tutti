@@ -131,6 +131,8 @@ export interface AgentActivityRuntimeGetComposerOptionsInput {
   cwd?: string | null;
   force?: boolean;
   waitForFreshModelCatalog?: boolean;
+  /** Discover a role's options without replacing the active composer's projection. */
+  previewOnly?: boolean;
   provider?: string;
   section?: "full" | "core" | "capabilities" | "connectors";
   settings?: AgentHostAgentSessionComposerSettings | null;

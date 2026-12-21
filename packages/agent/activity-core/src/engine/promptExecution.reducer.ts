@@ -109,7 +109,18 @@ function settlePromptSettings(
     settingsCommandId: record.settingsCommandId,
     type: "session/settingsQueueResumeRequested" as const
   };
-  if (intent.outcome === "succeeded" && validation?.kind === "valid") {
+  const required = record.promptCommand.requiredSettingsPatch;
+  const applied =
+    validation?.kind === "valid" ? validation.session.settings : null;
+  const bindingConfirmed =
+    (!required?.model || required.model === applied?.model) &&
+    (!required?.reasoningEffort ||
+      required.reasoningEffort === applied?.reasoningEffort);
+  if (
+    intent.outcome === "succeeded" &&
+    validation?.kind === "valid" &&
+    bindingConfirmed
+  ) {
     return {
       commands: [sendCommand(record.promptCommand)],
       followUpIntents: [resumeIntent],
@@ -119,7 +130,11 @@ function settlePromptSettings(
   return {
     commands: NO_COMMANDS,
     followUpIntents: [
-      promptFailureIntent(record.promptCommand, intent, validation),
+      promptFailureIntent(
+        record.promptCommand,
+        intent,
+        bindingConfirmed ? validation : null
+      ),
       resumeIntent
     ],
     state: next

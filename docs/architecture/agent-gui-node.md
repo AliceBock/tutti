@@ -18,6 +18,35 @@ Scope:
 
 Implementation progress belongs in Git history or an active spec. Debugging procedures belong in [Agent Runtime Troubleshooting](../conventions/troubleshooting/agent-runtime.md).
 
+## Session Orchestrator
+
+The main composer offers Orchestrator alongside provider models. It is a
+Tutti selection, never a provider model ID. Each planning, execution and
+review assignment captures an exact Agent target, model value and reasoning
+effort. The picker obtains labels and supported values from the target's
+composer options. Desktop uses a preview-only adapter read so opening the
+picker or changing a role cannot replace the active session's catalog.
+Opening the dialog, switching targets or models, and **Refresh models** all
+request current options. Only concurrent lookups for the same target and model
+are shared. Refresh preserves unsaved bindings and blocks saving when a model
+or effort disappears. Reset separately restores the current composer defaults.
+
+The selection is local to the workspace, target and session. New conversations
+transfer their home selection to the exact activation ID. A target's saved
+combination can be reused in another conversation by explicitly enabling it.
+Choosing an ordinary model leaves Orchestrator. Tutti Mode retains its own
+workspace workflow and role profile.
+
+At ordinary submission, keep the visible prompt and queue draft separate from
+the runtime-only role instructions. Local planning uses explicit create
+settings or the existing settings-before-send lane. A mismatched model or
+effort in the returned session blocks that send. A foreign planning target,
+execution or review is a natural-language delegation to the current Agent
+via the host's Tutti CLI. The Agent interprets intent and is instructed to
+start the exact target, wait and report the result. This is model-directed
+delegation, not a guaranteed server-side workflow. Native slash actions,
+interactive answers and active-turn guidance keep their normal paths.
+
 ## Chat file diff previews
 
 Tool details and Turn file summaries share the read-only patch viewer. The

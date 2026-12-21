@@ -1,4 +1,22 @@
 export const enAgentGuiComposer = {
+  sessionOrchestrator: {
+    name: "Orchestrator",
+    configure: "Configure Orchestrator",
+    planner: "Plan",
+    executor: "Execute",
+    reviewer: "Review",
+    agent: "Agent",
+    default: "Default",
+    loading: "Loading…",
+    invalid: "Unavailable model or effort. Select again or reset.",
+    storageError: "Unable to save configuration",
+    refresh: "Refresh models",
+    refreshFailed: "Could not load models. Refresh or select another Agent.",
+    reset: "Reset",
+    cancel: "Cancel",
+    save: "Save combination",
+    hint: "Discuss with the planner. Implementation and review use the assigned agents when requested."
+  },
   modelProviderSwitch: {
     title: "Switch model provider?",
     description:

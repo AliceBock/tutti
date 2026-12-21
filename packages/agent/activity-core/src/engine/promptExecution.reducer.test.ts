@@ -73,6 +73,52 @@ test("valid settings settlement starts the send and then releases the lane", () 
   assert.deepEqual(settled.state.recordsBySettingsCommandId, {});
 });
 
+test("model-bound prompts require the provider to confirm both settings before send", () => {
+  for (const [model, reasoningEffort, send] of [
+    ["other", "high", false],
+    ["plan", "low", false],
+    ["plan", "high", true]
+  ] as const) {
+    const command = {
+      ...promptCommand(),
+      requiredSettingsPatch: { model: "plan", reasoningEffort: "high" }
+    };
+    const requested = promptExecutionReducer(
+      createInitialPromptExecutionState(),
+      {
+        command,
+        type: "prompt/executionRequested",
+        workspaceId: command.workspaceId
+      }
+    );
+    const result = promptExecutionReducer(
+      requested.state,
+      {
+        commandId: "prompt:settings:send-1",
+        commandType: "session/updateSettings",
+        correlationId: "session-1",
+        outcome: "succeeded",
+        type: "engine/commandResult",
+        value: {}
+      },
+      {
+        settingsResultValidation: {
+          kind: "valid",
+          session: {
+            settings: { model, reasoningEffort }
+          } as AgentActivitySession
+        }
+      }
+    );
+    assert.equal(
+      result.commands.some((item) => item.type === "queue/sendPrompt"),
+      send
+    );
+    if (!send)
+      assert.equal(result.followUpIntents?.[0]?.type, "engine/commandResult");
+  }
+});
+
 test("failed settings settlement fails the logical prompt without sending", () => {
   const requested = requestPrompt();
   const settled = promptExecutionReducer(requested.state, {
