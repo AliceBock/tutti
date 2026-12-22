@@ -1,5 +1,7 @@
 # Workspace Agents And Automation Rules
 
+For local-user Bots, see [Tutti Bot](./bot-assistance.md). Bot rules use their own explicit enablement and source- or interval-triggered invocation policy.
+
 Status: implemented architecture and migration contract
 
 Applies to:

@@ -160,6 +160,81 @@ function createGoalControlInput(
   };
 }
 
+it("sends a matched Bot mention without submitting a turn to the source Agent", async () => {
+  const { input, setDraftByScopeKey, sessionEngine } = createGoalControlInput(
+    vi.fn()
+  );
+  const sourceSubmit = vi.spyOn(sessionEngine, "submitPrompt");
+  const askBot = vi.fn(async () => true);
+  input.agentActivityRuntime.trySubmitBotMention = askBot;
+  const { result } = renderHook(() =>
+    useAgentGUISubmitInteractionActions(input)
+  );
+  act(() =>
+    result.current.submitPrompt([
+      { type: "text", text: "@Reviewer Review this" }
+    ])
+  );
+  await waitFor(() => expect(setDraftByScopeKey).toHaveBeenCalled());
+  expect(askBot).toHaveBeenCalledWith({
+    workspaceId: "workspace-1",
+    agentSessionId: "session-1",
+    prompt: "@Reviewer Review this"
+  });
+  expect(sourceSubmit).not.toHaveBeenCalled();
+  expect(input.startConversation).not.toHaveBeenCalled();
+});
+
+it("submits an unmatched @ message to the original session after switching", async () => {
+  const { input, sessionEngine } = createGoalControlInput(vi.fn());
+  const sourceSubmit = vi.spyOn(sessionEngine, "submitPrompt");
+  let settle!: (handled: boolean) => void;
+  input.agentActivityRuntime.trySubmitBotMention = () =>
+    new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
+  const { result } = renderHook(() =>
+    useAgentGUISubmitInteractionActions(input)
+  );
+  const content = [
+    { type: "text" as const, text: "@src/main.ts 解释这段代码" }
+  ];
+  act(() => result.current.submitPrompt(content));
+  input.activeConversationIdRef.current = "another-session";
+  await act(async () => settle(false));
+  expect(sourceSubmit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ agentSessionId: "session-1", content })
+  );
+});
+
+it("preserves structured file attachments on an @ message", () => {
+  const { input, sessionEngine } = createGoalControlInput(vi.fn());
+  const sourceSubmit = vi.spyOn(sessionEngine, "submitPrompt").mockReturnValue({
+    accepted: true,
+    queued: false
+  });
+  const askBot = vi.fn(async () => true);
+  input.agentActivityRuntime.trySubmitBotMention = askBot;
+  const { result } = renderHook(() =>
+    useAgentGUISubmitInteractionActions(input)
+  );
+  act(() =>
+    result.current.submitPrompt([
+      { type: "text", text: "@Reviewer Review this file" },
+      { type: "file", path: "notes.txt" }
+    ])
+  );
+  expect(askBot).not.toHaveBeenCalled();
+  expect(sourceSubmit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      agentSessionId: "session-1",
+      content: expect.arrayContaining([
+        expect.objectContaining({ type: "file", path: "notes.txt" })
+      ])
+    })
+  );
+});
+
 describe("new-conversation home draft lifecycle", () => {
   it("clears only the draft that still matches the submitted content", () => {
     const submitted = draft("first");

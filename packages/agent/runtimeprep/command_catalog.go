@@ -60,6 +60,7 @@ type CommandCatalog interface {
 }
 
 type CommandCapabilityProjection struct {
+	DenyAll bool
 	// AllowedIDs switches the projection to an exact capability allowlist when
 	// non-empty. It includes both public and promoted integration capabilities.
 	// Empty preserves the legacy public-by-default projection.
@@ -118,6 +119,9 @@ func projectCommandCapabilities(
 ) ([]CommandCapability, error) {
 	if projection == nil {
 		return capabilities, nil
+	}
+	if projection.DenyAll {
+		return nil, nil
 	}
 	included := normalizedCommandCapabilityIDs(projection.IncludeIntegrationIDs)
 	excluded := normalizedCommandCapabilityIDs(projection.ExcludeIDs)

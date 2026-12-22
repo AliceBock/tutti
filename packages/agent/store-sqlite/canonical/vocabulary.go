@@ -8,6 +8,10 @@ package canonical
 // replaying provider initialization.
 const ProviderResumeCheckpointRuntimeContextKey = "providerResumeCheckpoint"
 
+// FixedToolAuthorityRuntimeContextKey keeps provider approval from raising
+// the tool authority assigned to a restricted session.
+const FixedToolAuthorityRuntimeContextKey = "fixedToolAuthority"
+
 const (
 	SessionKindRoot  = "root"
 	SessionKindChild = "child"

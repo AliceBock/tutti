@@ -1,5 +1,7 @@
 # Agent GUI Node Architecture
 
+Desktop hosts can route a matched Bot name through an optional, scoped call before submitting an existing-session prompt. The composer clears the accepted draft and the Bot result is shown as a signed session annotation. See [Tutti Bot](./bot-assistance.md).
+
 Status: current implemented architecture
 
 This document defines the durable architecture of the Agent GUI system: ownership, dependency direction, core entities, critical flows, and change-routing rules. It is not an implementation plan, feature inventory, or troubleshooting log.

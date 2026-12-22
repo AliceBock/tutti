@@ -730,7 +730,8 @@ func (s *Service) prepareRuntimeWithModelEndpoint(
 	// a materialized alias index, so drop any stale routing baseline first and
 	// re-record it only when Connector enhancement succeeds.
 	s.connectorRoutingBaselines.clear(workspaceID, strings.TrimSpace(input.AgentSessionID))
-	if s.ConnectorRuntime != nil && s.ConnectorCapabilities != nil {
+	if (input.CommandCapabilityProjection == nil || !input.CommandCapabilityProjection.DenyAll) &&
+		s.ConnectorRuntime != nil && s.ConnectorCapabilities != nil {
 		httpMCP, capabilityErr := s.ConnectorCapabilities.ConnectorHTTPMCPSupported(ctx, ConnectorCapabilityInput{
 			WorkspaceID: workspaceID, AgentSessionID: strings.TrimSpace(input.AgentSessionID),
 			AgentTargetID: strings.TrimSpace(input.AgentTargetID), Provider: provider,

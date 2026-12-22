@@ -1,4 +1,5 @@
 export * from "./generated/index.ts";
+export type { BotClient } from "./botClient.ts";
 export {
   createClient,
   createConfig,

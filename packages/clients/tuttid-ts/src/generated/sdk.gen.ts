@@ -37,6 +37,9 @@ import type {
   CancelAgentSessionRecordingData,
   CancelAgentSessionRecordingErrors,
   CancelAgentSessionRecordingResponses,
+  CancelBotCallData,
+  CancelBotCallErrors,
+  CancelBotCallResponses,
   CancelCollaborationRunData,
   CancelCollaborationRunErrors,
   CancelCollaborationRunResponses,
@@ -61,6 +64,9 @@ import type {
   CancelWorkspaceIssueExecutionData,
   CancelWorkspaceIssueExecutionErrors,
   CancelWorkspaceIssueExecutionResponses,
+  ChangeBotExperienceData,
+  ChangeBotExperienceErrors,
+  ChangeBotExperienceResponses,
   CheckUserProjectPathData,
   CheckUserProjectPathErrors,
   CheckUserProjectPathResponses,
@@ -163,6 +169,12 @@ import type {
   DeleteAutomationRuleData,
   DeleteAutomationRuleErrors,
   DeleteAutomationRuleResponses,
+  DeleteBotData,
+  DeleteBotErrors,
+  DeleteBotResponses,
+  DeleteBotTriggerData,
+  DeleteBotTriggerErrors,
+  DeleteBotTriggerResponses,
   DeleteModelPlanData,
   DeleteModelPlanErrors,
   DeleteModelPlanResponses,
@@ -274,6 +286,9 @@ import type {
   GetAutomationRuleData,
   GetAutomationRuleErrors,
   GetAutomationRuleResponses,
+  GetBotHandoffMaterialsData,
+  GetBotHandoffMaterialsErrors,
+  GetBotHandoffMaterialsResponses,
   GetConnectorMarketConnectorData,
   GetConnectorMarketConnectorErrors,
   GetConnectorMarketConnectorResponses,
@@ -430,6 +445,18 @@ import type {
   ListAutomationRulesData,
   ListAutomationRulesErrors,
   ListAutomationRulesResponses,
+  ListBotCallsData,
+  ListBotCallsErrors,
+  ListBotCallsResponses,
+  ListBotExperienceData,
+  ListBotExperienceErrors,
+  ListBotExperienceResponses,
+  ListBotsData,
+  ListBotsErrors,
+  ListBotsResponses,
+  ListBotTriggersData,
+  ListBotTriggersErrors,
+  ListBotTriggersResponses,
   ListCliCapabilitiesData,
   ListCliCapabilitiesErrors,
   ListCliCapabilitiesResponses,
@@ -601,6 +628,9 @@ import type {
   PutAccountUserPresenceForegroundData,
   PutAccountUserPresenceForegroundErrors,
   PutAccountUserPresenceForegroundResponses,
+  PutBotHandoffMaterialsData,
+  PutBotHandoffMaterialsErrors,
+  PutBotHandoffMaterialsResponses,
   PutDesktopPreferencesData,
   PutDesktopPreferencesErrors,
   PutDesktopPreferencesResponses,
@@ -691,6 +721,12 @@ import type {
   RunAgentProviderActionData,
   RunAgentProviderActionErrors,
   RunAgentProviderActionResponses,
+  SaveBotData,
+  SaveBotErrors,
+  SaveBotResponses,
+  SaveBotTriggerData,
+  SaveBotTriggerErrors,
+  SaveBotTriggerResponses,
   ScanWorkspaceExternalAgentSessionImportsData,
   ScanWorkspaceExternalAgentSessionImportsErrors,
   ScanWorkspaceExternalAgentSessionImportsResponses,
@@ -736,6 +772,9 @@ import type {
   StartAgentSessionRecordingData,
   StartAgentSessionRecordingErrors,
   StartAgentSessionRecordingResponses,
+  StartBotCallData,
+  StartBotCallErrors,
+  StartBotCallResponses,
   StartConnectorMarketAuthorizationData,
   StartConnectorMarketAuthorizationErrors,
   StartConnectorMarketAuthorizationResponses,
@@ -6278,5 +6317,194 @@ export const revokeMobileRemotePairing = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/mobile-remote-access/pairings/{pairingID}",
+    ...options
+  });
+
+export const getBotHandoffMaterials = <ThrowOnError extends boolean = false>(
+  options: Options<GetBotHandoffMaterialsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    GetBotHandoffMaterialsResponses,
+    GetBotHandoffMaterialsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context",
+    ...options
+  });
+
+export const putBotHandoffMaterials = <ThrowOnError extends boolean = false>(
+  options: Options<PutBotHandoffMaterialsData, ThrowOnError>
+) =>
+  (options.client ?? client).put<
+    PutBotHandoffMaterialsResponses,
+    PutBotHandoffMaterialsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+export const listBots = <ThrowOnError extends boolean = false>(
+  options?: Options<ListBotsData, ThrowOnError>
+) =>
+  (options?.client ?? client).get<
+    ListBotsResponses,
+    ListBotsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/bots",
+    ...options
+  });
+
+export const saveBot = <ThrowOnError extends boolean = false>(
+  options: Options<SaveBotData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    SaveBotResponses,
+    SaveBotErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/bots",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+export const deleteBot = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteBotData, ThrowOnError>
+) =>
+  (options.client ?? client).delete<
+    DeleteBotResponses,
+    DeleteBotErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/bots/{botId}",
+    ...options
+  });
+
+export const listBotCalls = <ThrowOnError extends boolean = false>(
+  options: Options<ListBotCallsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    ListBotCallsResponses,
+    ListBotCallsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls",
+    ...options
+  });
+
+export const startBotCall = <ThrowOnError extends boolean = false>(
+  options: Options<StartBotCallData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    StartBotCallResponses,
+    StartBotCallErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+export const cancelBotCall = <ThrowOnError extends boolean = false>(
+  options: Options<CancelBotCallData, ThrowOnError>
+) =>
+  (options.client ?? client).delete<
+    CancelBotCallResponses,
+    CancelBotCallErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId}",
+    ...options
+  });
+
+export const listBotExperience = <ThrowOnError extends boolean = false>(
+  options: Options<ListBotExperienceData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    ListBotExperienceResponses,
+    ListBotExperienceErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/experience",
+    ...options
+  });
+
+export const changeBotExperience = <ThrowOnError extends boolean = false>(
+  options: Options<ChangeBotExperienceData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    ChangeBotExperienceResponses,
+    ChangeBotExperienceErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/experience",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+export const listBotTriggers = <ThrowOnError extends boolean = false>(
+  options: Options<ListBotTriggersData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    ListBotTriggersResponses,
+    ListBotTriggersErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers",
+    ...options
+  });
+
+export const saveBotTrigger = <ThrowOnError extends boolean = false>(
+  options: Options<SaveBotTriggerData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    SaveBotTriggerResponses,
+    SaveBotTriggerErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+export const deleteBotTrigger = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteBotTriggerData, ThrowOnError>
+) =>
+  (options.client ?? client).delete<
+    DeleteBotTriggerResponses,
+    DeleteBotTriggerErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId}",
     ...options
   });

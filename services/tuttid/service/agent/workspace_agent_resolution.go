@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 	agenttargetbiz "github.com/tutti-os/tutti/services/tuttid/biz/agenttarget"
 	workspaceagentbiz "github.com/tutti-os/tutti/services/tuttid/biz/workspaceagent"
 )
@@ -41,21 +42,27 @@ func (s *Service) resolveWorkspaceAgentLaunch(
 		return resolvedCreateSessionLaunch{}, fmt.Errorf("%w: provider does not match workspace agent harness", ErrInvalidArgument)
 	}
 
+	fixedBot := input.RuntimeContext[canonical.FixedToolAuthorityRuntimeContextKey] != nil
+	if fixedBot && (input.WorkspaceAgentRevision != resolved.Agent.Revision || input.HarnessAgentTargetID != target.ID) {
+		return resolvedCreateSessionLaunch{}, fmt.Errorf("%w: the Bot's workspace Agent configuration changed", ErrInvalidArgument)
+	}
 	input.WorkspaceAgentRevision = resolved.Agent.Revision
 	input.HarnessAgentTargetID = target.ID
-	input.AgentName = resolved.Agent.Name
-	input.AgentDescription = resolved.Agent.Description
-	input.AgentDefaultModel = resolved.Agent.DefaultModel
-	input.AgentInstructions = resolved.Agent.Instructions
-	input.AgentCallConditions = append([]string(nil), resolved.Agent.CallConditions...)
-	input.AgentCapabilitiesExplicit = resolved.Agent.CapabilitiesExplicit
-	input.AgentSkills = append([]string(nil), resolved.Agent.Skills...)
-	input.AgentTools, input.AgentCapabilitiesExplicit = constrainWorkspaceAgentTools(
-		resolved.Agent.Tools,
-		input.AgentTools,
-		input.AgentCapabilitiesExplicit,
-	)
-	applyWorkspaceAgentCapabilityDefaults(input)
+	if !fixedBot {
+		input.AgentName = resolved.Agent.Name
+		input.AgentDescription = resolved.Agent.Description
+		input.AgentDefaultModel = resolved.Agent.DefaultModel
+		input.AgentInstructions = resolved.Agent.Instructions
+		input.AgentCallConditions = append([]string(nil), resolved.Agent.CallConditions...)
+		input.AgentCapabilitiesExplicit = resolved.Agent.CapabilitiesExplicit
+		input.AgentSkills = append([]string(nil), resolved.Agent.Skills...)
+		input.AgentTools, input.AgentCapabilitiesExplicit = constrainWorkspaceAgentTools(
+			resolved.Agent.Tools,
+			input.AgentTools,
+			input.AgentCapabilitiesExplicit,
+		)
+		applyWorkspaceAgentCapabilityDefaults(input)
+	}
 	if resolved.ModelPlan != nil {
 		plan := *resolved.ModelPlan
 		input.ResolvedModelPlan = &plan

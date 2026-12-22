@@ -242,6 +242,7 @@ func RegisterRoutes(mux *http.ServeMux, routes Routes) {
 		wrapper.PurgeDeletedAgentConversations(w, r)
 	})
 
+	registerBotRoutes(mux, wrapper)
 	registerAgentTargetRoutes(mux, wrapper)
 	registerAgentQuickPromptRoutes(mux, wrapper)
 

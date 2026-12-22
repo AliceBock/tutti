@@ -1456,6 +1456,228 @@ func (e AutomationRuleTrigger) Valid() bool {
 	}
 }
 
+// Defines values for BotCallContinuationStatus.
+const (
+	BotCallContinuationStatusFailed      BotCallContinuationStatus = "failed"
+	BotCallContinuationStatusInterrupted BotCallContinuationStatus = "interrupted"
+	BotCallContinuationStatusPending     BotCallContinuationStatus = "pending"
+	BotCallContinuationStatusSubmitted   BotCallContinuationStatus = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the BotCallContinuationStatus enum.
+func (e BotCallContinuationStatus) Valid() bool {
+	switch e {
+	case BotCallContinuationStatusFailed:
+		return true
+	case BotCallContinuationStatusInterrupted:
+		return true
+	case BotCallContinuationStatusPending:
+		return true
+	case BotCallContinuationStatusSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotCallStatus.
+const (
+	BotCallStatusCanceled  BotCallStatus = "canceled"
+	BotCallStatusCompleted BotCallStatus = "completed"
+	BotCallStatusFailed    BotCallStatus = "failed"
+	BotCallStatusRunning   BotCallStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the BotCallStatus enum.
+func (e BotCallStatus) Valid() bool {
+	switch e {
+	case BotCallStatusCanceled:
+		return true
+	case BotCallStatusCompleted:
+		return true
+	case BotCallStatusFailed:
+		return true
+	case BotCallStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotDefinitionPermission.
+const (
+	BotDefinitionPermissionReadOnly       BotDefinitionPermission = "read-only"
+	BotDefinitionPermissionWorkspaceWrite BotDefinitionPermission = "workspace-write"
+)
+
+// Valid indicates whether the value is a known member of the BotDefinitionPermission enum.
+func (e BotDefinitionPermission) Valid() bool {
+	switch e {
+	case BotDefinitionPermissionReadOnly:
+		return true
+	case BotDefinitionPermissionWorkspaceWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotExperienceState.
+const (
+	Candidate BotExperienceState = "candidate"
+	Verified  BotExperienceState = "verified"
+	Withdrawn BotExperienceState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the BotExperienceState enum.
+func (e BotExperienceState) Valid() bool {
+	switch e {
+	case Candidate:
+		return true
+	case Verified:
+		return true
+	case Withdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotExperienceInputAction.
+const (
+	Against  BotExperienceInputAction = "against"
+	Support  BotExperienceInputAction = "support"
+	Withdraw BotExperienceInputAction = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the BotExperienceInputAction enum.
+func (e BotExperienceInputAction) Valid() bool {
+	switch e {
+	case Against:
+		return true
+	case Support:
+		return true
+	case Withdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotHandoffMaterialKind.
+const (
+	BotHandoffMaterialKindArtifact BotHandoffMaterialKind = "artifact"
+	BotHandoffMaterialKindDecision BotHandoffMaterialKind = "decision"
+	BotHandoffMaterialKindTask     BotHandoffMaterialKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the BotHandoffMaterialKind enum.
+func (e BotHandoffMaterialKind) Valid() bool {
+	switch e {
+	case BotHandoffMaterialKindArtifact:
+		return true
+	case BotHandoffMaterialKindDecision:
+		return true
+	case BotHandoffMaterialKindTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotHandoffMaterialInputKind.
+const (
+	BotHandoffMaterialInputKindArtifact BotHandoffMaterialInputKind = "artifact"
+	BotHandoffMaterialInputKindDecision BotHandoffMaterialInputKind = "decision"
+	BotHandoffMaterialInputKindTask     BotHandoffMaterialInputKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the BotHandoffMaterialInputKind enum.
+func (e BotHandoffMaterialInputKind) Valid() bool {
+	switch e {
+	case BotHandoffMaterialInputKindArtifact:
+		return true
+	case BotHandoffMaterialInputKindDecision:
+		return true
+	case BotHandoffMaterialInputKindTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSaveInputPermission.
+const (
+	BotSaveInputPermissionReadOnly       BotSaveInputPermission = "read-only"
+	BotSaveInputPermissionWorkspaceWrite BotSaveInputPermission = "workspace-write"
+)
+
+// Valid indicates whether the value is a known member of the BotSaveInputPermission enum.
+func (e BotSaveInputPermission) Valid() bool {
+	switch e {
+	case BotSaveInputPermissionReadOnly:
+		return true
+	case BotSaveInputPermissionWorkspaceWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSaveInputTemplate.
+const (
+	Researcher BotSaveInputTemplate = "researcher"
+	Reviewer   BotSaveInputTemplate = "reviewer"
+)
+
+// Valid indicates whether the value is a known member of the BotSaveInputTemplate enum.
+func (e BotSaveInputTemplate) Valid() bool {
+	switch e {
+	case Researcher:
+		return true
+	case Reviewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotTriggerKind.
+const (
+	BotTriggerKindInterval      BotTriggerKind = "interval"
+	BotTriggerKindTurnCompleted BotTriggerKind = "turn-completed"
+)
+
+// Valid indicates whether the value is a known member of the BotTriggerKind enum.
+func (e BotTriggerKind) Valid() bool {
+	switch e {
+	case BotTriggerKindInterval:
+		return true
+	case BotTriggerKindTurnCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotTriggerInputKind.
+const (
+	BotTriggerInputKindInterval      BotTriggerInputKind = "interval"
+	BotTriggerInputKindTurnCompleted BotTriggerInputKind = "turn-completed"
+)
+
+// Valid indicates whether the value is a known member of the BotTriggerInputKind enum.
+func (e BotTriggerInputKind) Valid() bool {
+	switch e {
+	case BotTriggerInputKindInterval:
+		return true
+	case BotTriggerInputKindTurnCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CliCapabilitySourceKind.
 const (
 	CliCapabilitySourceKindApp     CliCapabilitySourceKind = "app"
@@ -6712,6 +6934,214 @@ type AutomationRuleTargetKind string
 // AutomationRuleTrigger Lifecycle outcome that evaluates the rule. A failed-turn rule can delegate to a stronger WorkspaceAgent as a bounded escalation attempt; automated outcomes never final-accept the source task.
 type AutomationRuleTrigger string
 
+// BotCall defines model for BotCall.
+type BotCall struct {
+	BotId              string                     `json:"botId"`
+	BotName            string                     `json:"botName"`
+	ContinuationStatus *BotCallContinuationStatus `json:"continuationStatus,omitempty"`
+	CreatedAt          time.Time                  `json:"createdAt"`
+	Error              *string                    `json:"error,omitempty"`
+	Id                 string                     `json:"id"`
+	Prompt             string                     `json:"prompt"`
+	Result             *string                    `json:"result,omitempty"`
+	SourceSessionId    *string                    `json:"sourceSessionId,omitempty"`
+	Status             BotCallStatus              `json:"status"`
+}
+
+// BotCallContinuationStatus defines model for BotCall.ContinuationStatus.
+type BotCallContinuationStatus string
+
+// BotCallStatus defines model for BotCall.Status.
+type BotCallStatus string
+
+// BotCallInput defines model for BotCallInput.
+type BotCallInput struct {
+	AllowWrite      *bool           `json:"allowWrite,omitempty"`
+	Continuation    *string         `json:"continuation,omitempty"`
+	Correction      *bool           `json:"correction,omitempty"`
+	Id              string          `json:"id"`
+	Prompt          string          `json:"prompt"`
+	References      *[]BotReference `json:"references,omitempty"`
+	SourceSessionId *string         `json:"sourceSessionId,omitempty"`
+}
+
+// BotCallList defines model for BotCallList.
+type BotCallList struct {
+	Items []BotCall `json:"items"`
+}
+
+// BotDefinition defines model for BotDefinition.
+type BotDefinition struct {
+	AgentTargetId       string                  `json:"agentTargetId"`
+	AllowReferences     bool                    `json:"allowReferences"`
+	ApprovedSkills      *[]string               `json:"approvedSkills,omitempty"`
+	Avatar              *string                 `json:"avatar,omitempty"`
+	HermesMemory        *bool                   `json:"hermesMemory,omitempty"`
+	Id                  string                  `json:"id"`
+	ImportedSkills      *[]BotImportedSkill     `json:"importedSkills,omitempty"`
+	Instructions        *string                 `json:"instructions,omitempty"`
+	Model               *string                 `json:"model,omitempty"`
+	Name                string                  `json:"name"`
+	Permission          BotDefinitionPermission `json:"permission"`
+	PersonalAgentConfig *string                 `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile   *string                 `json:"personalAgentFile,omitempty"`
+	ReasoningEffort     *string                 `json:"reasoningEffort,omitempty"`
+	Revision            int                     `json:"revision"`
+	Role                *string                 `json:"role,omitempty"`
+}
+
+// BotDefinitionPermission defines model for BotDefinition.Permission.
+type BotDefinitionPermission string
+
+// BotExperience defines model for BotExperience.
+type BotExperience struct {
+	Against []string           `json:"against"`
+	Id      string             `json:"id"`
+	Source  string             `json:"source"`
+	State   BotExperienceState `json:"state"`
+	Support []string           `json:"support"`
+	Text    string             `json:"text"`
+}
+
+// BotExperienceState defines model for BotExperience.State.
+type BotExperienceState string
+
+// BotExperienceInput defines model for BotExperienceInput.
+type BotExperienceInput struct {
+	Action          BotExperienceInputAction `json:"action"`
+	Evidence        *string                  `json:"evidence,omitempty"`
+	Id              string                   `json:"id"`
+	SourceSessionId *string                  `json:"sourceSessionId,omitempty"`
+}
+
+// BotExperienceInputAction defines model for BotExperienceInput.Action.
+type BotExperienceInputAction string
+
+// BotExperienceList defines model for BotExperienceList.
+type BotExperienceList struct {
+	HermesHome         *string         `json:"hermesHome,omitempty"`
+	Items              []BotExperience `json:"items"`
+	UnavailableSources []string        `json:"unavailableSources"`
+}
+
+// BotHandoffMaterial defines model for BotHandoffMaterial.
+type BotHandoffMaterial struct {
+	Id              string                 `json:"id"`
+	Kind            BotHandoffMaterialKind `json:"kind"`
+	Revision        int                    `json:"revision"`
+	SourceSessionId string                 `json:"sourceSessionId"`
+	Text            string                 `json:"text"`
+	Title           string                 `json:"title"`
+}
+
+// BotHandoffMaterialKind defines model for BotHandoffMaterial.Kind.
+type BotHandoffMaterialKind string
+
+// BotHandoffMaterialInput defines model for BotHandoffMaterialInput.
+type BotHandoffMaterialInput struct {
+	Id    *string                     `json:"id,omitempty"`
+	Kind  BotHandoffMaterialInputKind `json:"kind"`
+	Text  string                      `json:"text"`
+	Title string                      `json:"title"`
+}
+
+// BotHandoffMaterialInputKind defines model for BotHandoffMaterialInput.Kind.
+type BotHandoffMaterialInputKind string
+
+// BotHandoffMaterials defines model for BotHandoffMaterials.
+type BotHandoffMaterials struct {
+	Items    []BotHandoffMaterial `json:"items"`
+	Revision int                  `json:"revision"`
+}
+
+// BotHandoffMaterialsInput defines model for BotHandoffMaterialsInput.
+type BotHandoffMaterialsInput struct {
+	Items    []BotHandoffMaterialInput `json:"items"`
+	Revision int                       `json:"revision"`
+}
+
+// BotImportedSkill defines model for BotImportedSkill.
+type BotImportedSkill struct {
+	Id    string `json:"id"`
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// BotList defines model for BotList.
+type BotList struct {
+	Items []BotDefinition `json:"items"`
+}
+
+// BotMutationResult defines model for BotMutationResult.
+type BotMutationResult struct {
+	Deleted bool `json:"deleted"`
+}
+
+// BotReference defines model for BotReference.
+type BotReference struct {
+	MessageId string  `json:"messageId"`
+	SessionId *string `json:"sessionId,omitempty"`
+}
+
+// BotSaveInput defines model for BotSaveInput.
+type BotSaveInput struct {
+	AgentTargetId       *string                 `json:"agentTargetId,omitempty"`
+	AllowReferences     *bool                   `json:"allowReferences,omitempty"`
+	ApprovedSkills      *[]string               `json:"approvedSkills,omitempty"`
+	Avatar              *string                 `json:"avatar,omitempty"`
+	ExpectedRevision    *int                    `json:"expectedRevision,omitempty"`
+	HermesMemory        *bool                   `json:"hermesMemory,omitempty"`
+	Id                  *string                 `json:"id,omitempty"`
+	Instructions        *string                 `json:"instructions,omitempty"`
+	Model               *string                 `json:"model,omitempty"`
+	Name                *string                 `json:"name,omitempty"`
+	OrcaFiles           *map[string]string      `json:"orcaFiles,omitempty"`
+	Permission          *BotSaveInputPermission `json:"permission,omitempty"`
+	PersonalAgentConfig *string                 `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile   *string                 `json:"personalAgentFile,omitempty"`
+	ReasoningEffort     *string                 `json:"reasoningEffort,omitempty"`
+	Role                *string                 `json:"role,omitempty"`
+	Template            *BotSaveInputTemplate   `json:"template,omitempty"`
+}
+
+// BotSaveInputPermission defines model for BotSaveInput.Permission.
+type BotSaveInputPermission string
+
+// BotSaveInputTemplate defines model for BotSaveInput.Template.
+type BotSaveInputTemplate string
+
+// BotTrigger defines model for BotTrigger.
+type BotTrigger struct {
+	Enabled         bool           `json:"enabled"`
+	EveryMinutes    *int           `json:"everyMinutes,omitempty"`
+	Id              string         `json:"id"`
+	Kind            BotTriggerKind `json:"kind"`
+	NextAt          *time.Time     `json:"nextAt,omitempty"`
+	Prompt          string         `json:"prompt"`
+	SourceSessionId *string        `json:"sourceSessionId,omitempty"`
+}
+
+// BotTriggerKind defines model for BotTrigger.Kind.
+type BotTriggerKind string
+
+// BotTriggerInput defines model for BotTriggerInput.
+type BotTriggerInput struct {
+	Enabled         bool                `json:"enabled"`
+	EveryMinutes    *int                `json:"everyMinutes,omitempty"`
+	Id              *string             `json:"id,omitempty"`
+	Kind            BotTriggerInputKind `json:"kind"`
+	Prompt          string              `json:"prompt"`
+	SourceSessionId *string             `json:"sourceSessionId,omitempty"`
+}
+
+// BotTriggerInputKind defines model for BotTriggerInput.Kind.
+type BotTriggerInputKind string
+
+// BotTriggerList defines model for BotTriggerList.
+type BotTriggerList struct {
+	Items []BotTrigger `json:"items"`
+}
+
 // CancelIssueManagerExecutionResponse defines model for CancelIssueManagerExecutionResponse.
 type CancelIssueManagerExecutionResponse struct {
 	// CanceledRunCount Number of running runs this call settled as canceled.
@@ -11787,6 +12217,17 @@ type ListWorkspaceWorkflowsParams struct {
 // ListWorkspaceWorkflowsParamsCheckpointStatus defines parameters for ListWorkspaceWorkflows.
 type ListWorkspaceWorkflowsParamsCheckpointStatus string
 
+// ListBotCallsParams defines parameters for ListBotCalls.
+type ListBotCallsParams struct {
+	SourceSessionId *string `form:"sourceSessionId,omitempty" json:"sourceSessionId,omitempty"`
+}
+
+// ListBotExperienceParams defines parameters for ListBotExperience.
+type ListBotExperienceParams struct {
+	SourceSessionId *string `form:"sourceSessionId,omitempty" json:"sourceSessionId,omitempty"`
+	Query           *string `form:"query,omitempty" json:"query,omitempty"`
+}
+
 // DismissAccountRegistrationCreditsRewardJSONRequestBody defines body for DismissAccountRegistrationCreditsReward for application/json ContentType.
 type DismissAccountRegistrationCreditsRewardJSONRequestBody = DismissAccountRegistrationCreditsRewardRequest
 
@@ -11819,6 +12260,9 @@ type UpdateAgentSessionReplayTransportPlaybackJSONRequestBody = UpdateAgentSessi
 
 // SetSystemAgentTargetEnabledJSONRequestBody defines body for SetSystemAgentTargetEnabled for application/json ContentType.
 type SetSystemAgentTargetEnabledJSONRequestBody = SetSystemAgentTargetEnabledRequest
+
+// SaveBotJSONRequestBody defines body for SaveBot for application/json ContentType.
+type SaveBotJSONRequestBody = BotSaveInput
 
 // InvokeCliCommandJSONRequestBody defines body for InvokeCliCommand for application/json ContentType.
 type InvokeCliCommandJSONRequestBody = CliInvokeRequest
@@ -12152,6 +12596,18 @@ type PutWorkspaceWorkbenchJSONRequestBody = PutWorkspaceWorkbenchRequest
 
 // DecideWorkspaceWorkflowCheckpointJSONRequestBody defines body for DecideWorkspaceWorkflowCheckpoint for application/json ContentType.
 type DecideWorkspaceWorkflowCheckpointJSONRequestBody = DecideWorkspaceWorkflowCheckpointRequest
+
+// PutBotHandoffMaterialsJSONRequestBody defines body for PutBotHandoffMaterials for application/json ContentType.
+type PutBotHandoffMaterialsJSONRequestBody = BotHandoffMaterialsInput
+
+// StartBotCallJSONRequestBody defines body for StartBotCall for application/json ContentType.
+type StartBotCallJSONRequestBody = BotCallInput
+
+// ChangeBotExperienceJSONRequestBody defines body for ChangeBotExperience for application/json ContentType.
+type ChangeBotExperienceJSONRequestBody = BotExperienceInput
+
+// SaveBotTriggerJSONRequestBody defines body for SaveBotTrigger for application/json ContentType.
+type SaveBotTriggerJSONRequestBody = BotTriggerInput
 
 // AsAgentTargetAccountUsageAvailableResult returns the union data inside the AgentTargetAccountUsageProbeResult as a AgentTargetAccountUsageAvailableResult
 func (t AgentTargetAccountUsageProbeResult) AsAgentTargetAccountUsageAvailableResult() (AgentTargetAccountUsageAvailableResult, error) {

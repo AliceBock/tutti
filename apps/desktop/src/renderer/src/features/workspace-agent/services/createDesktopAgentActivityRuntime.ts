@@ -24,6 +24,8 @@ import {
 import { logAgentComposerSettingsDiagnostic } from "./desktopAgentRuntimeSubmitDiagnostics.ts";
 import { uint8ArrayToBase64 } from "./internal/desktopAgentPromptAssetEncoding.ts";
 
+import { submitDesktopBotMention } from "./internal/submitDesktopBotMention.ts";
+
 interface CreateDesktopAgentActivityRuntimeOptions {
   reporterNow?: () => number;
   reporterService?: Pick<IReporterService, "trackEvents">;
@@ -120,6 +122,15 @@ export function createDesktopAgentActivityRuntime(
   return {
     ...conversationRailRuntime,
     conversationActivityViewEnabled: true,
+    trySubmitBotMention(input) {
+      const client = workspaceAgentActivityService.bots;
+      return client ? submitDesktopBotMention(client, input) : null;
+    },
+    async cancelBotCall({ workspaceId, botId, callId }) {
+      const client = workspaceAgentActivityService.bots;
+      if (!client) throw new Error("bot_service_unavailable");
+      await client.cancel(workspaceId, botId, callId);
+    },
     origin: AGENT_SESSION_ENGINE_LOCAL_ORIGIN,
     promptContentUploadSupport: {
       file: Boolean(archiveAgentPromptFile),

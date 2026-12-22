@@ -150,8 +150,11 @@ func prepareCodexHome(
 	}
 	logRuntimePrepareTrace("runtime_prepare.codex.home_dir_resolved", input, nil)
 	logRuntimePrepareTrace("runtime_prepare.codex.user_files_requested", input, nil)
-	if err := exposeUserCodexFiles(codexHome, providerStateHome); err != nil {
-		return nil, err
+	restricted := input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll
+	if !restricted {
+		if err := exposeUserCodexFiles(codexHome, providerStateHome); err != nil {
+			return nil, err
+		}
 	}
 	logRuntimePrepareTrace("runtime_prepare.codex.user_files_resolved", input, nil)
 	logRuntimePrepareTrace("runtime_prepare.codex.imported_rollout_requested", input, nil)
@@ -164,7 +167,7 @@ func prepareCodexHome(
 		return nil, err
 	}
 	logRuntimePrepareTrace("runtime_prepare.codex.session_config_resolved", input, nil)
-	if !input.SkipSkills {
+	if !input.SkipSkills && !restricted {
 		logRuntimePrepareTrace("runtime_prepare.codex.user_skills_requested", input, nil)
 		if strings.TrimSpace(personalSkillRoot) == "" {
 			if err := exposeUserCodexSkillFolders(filepath.Join(codexHome, "skills"), providerStateHome, input); err != nil {
@@ -404,7 +407,24 @@ func ensureCodexSessionConfig(configPath string, input PrepareInput) error {
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read codex config: %w", err)
 	}
-	next, changed := codexConfigWithProjectRootMarkersDisabled(string(contentBytes))
+	content := string(contentBytes)
+	if input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll {
+		// A dedicated session does not inherit user MCP servers, plugins, or
+		// skills. Its model plan is still projected below by the normal path.
+		content = "web_search = \"disabled\"\n[features]\nmulti_agent = false\nmemories = false\nunified_exec = false\n"
+		if instructions := strings.TrimSpace(input.AgentInstructions); instructions != "" {
+			quoted, err := json.Marshal(instructions)
+			if err != nil {
+				return fmt.Errorf("encode scoped Agent instructions: %w", err)
+			}
+			content = "developer_instructions = " + string(quoted) + "\n" + content
+		}
+		if input.PermissionModeID == "read-only" {
+			content += "shell_tool = false\n"
+		}
+	}
+	next, changed := codexConfigWithProjectRootMarkersDisabled(content)
+	changed = changed || content != string(contentBytes)
 	if serviceTierNext, serviceTierChanged := codexConfigWithSupportedServiceTier(next); serviceTierChanged {
 		next = serviceTierNext
 		changed = true

@@ -247,11 +247,14 @@ export interface MobileRemoteAccessClient {
   ): Promise<MobileRemoteDevicePairing>;
 }
 
+import type { BotClient } from "./botClient.ts";
+
 export interface TuttidClient
   extends
     CollaborationRunsClient,
     WorkspaceAgentConfigurationClient,
     WorkspaceIssueOrchestrationClient {
+  bots?: BotClient;
   getGlobalAgentActivityFilterOptions(): Promise<GlobalAgentActivityFilterOptionsResponse>;
   listGlobalAgentActivitySessions(
     filters: GlobalAgentActivityFilters

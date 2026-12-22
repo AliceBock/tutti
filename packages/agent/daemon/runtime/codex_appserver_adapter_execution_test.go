@@ -10,6 +10,7 @@ import (
 	"time"
 
 	activityshared "github.com/tutti-os/tutti/packages/agent/daemon/activity/events"
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
 func TestCodexAppServerAdapterExecStreamsTurn(t *testing.T) {
@@ -343,6 +344,25 @@ func TestCodexAppServerAdapterExecAutoPermissionUsesAutoReviewer(t *testing.T) {
 	}
 	if asString(turnStart["approvalsReviewer"]) != "auto_review" {
 		t.Fatalf("turn/start approvalsReviewer = %q, want auto_review", turnStart["approvalsReviewer"])
+	}
+}
+
+func TestBotCodexRuntimeEnforcesFixedToolAuthority(t *testing.T) {
+	session := testAppServerSession()
+	session.RuntimeContext = map[string]any{canonical.FixedToolAuthorityRuntimeContextKey: "auto"}
+	session.PermissionModeID = "auto"
+	params := appServerTurnStartParams(session, "bot-thread", nil, nil, nil, "", "", true)
+	policy, _ := params["sandboxPolicy"].(map[string]any)
+	roots, ok := policy["writableRoots"].([]string)
+	if params["approvalPolicy"] != "never" || policy["type"] != "workspaceWrite" || !ok || len(roots) != 0 ||
+		policy["excludeTmpdirEnvVar"] != true || policy["excludeSlashTmp"] != true || policy["networkAccess"] == true {
+		t.Fatalf("unexpected fixed project-write policy: %#v", params)
+	}
+	session.PermissionModeID = "full-access"
+	params = appServerTurnStartParams(session, "bot-thread", nil, nil, nil, "", "", true)
+	policy, _ = params["sandboxPolicy"].(map[string]any)
+	if params["approvalPolicy"] != "never" || policy["type"] != "readOnly" || policy["networkAccess"] == true {
+		t.Fatalf("mode change enlarged Bot authority: %#v", params)
 	}
 }
 

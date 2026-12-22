@@ -1,4 +1,11 @@
 export const enAgentGuiComposer = {
+  botRunning: "Running",
+  botCanceled: "Canceled",
+  botCancel: "Cancel Bot call",
+  botCancelFailed: "Could not cancel the Bot call",
+  botCallFailed:
+    "Bot call failed. Check the selected Bot, references, and Agent setup.",
+  copyBotReference: "Copy reference for Bot",
   sessionOrchestrator: {
     name: "Orchestrator",
     configure: "Configure Orchestrator",

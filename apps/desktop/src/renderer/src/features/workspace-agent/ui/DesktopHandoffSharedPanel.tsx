@@ -15,6 +15,7 @@ import {
   ShareLinedIcon
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
+import { HandoffMaterialsEditor } from "./HandoffMaterialsEditor.tsx";
 import type { IWorkspaceAgentActivityService } from "../services/workspaceAgentActivityService.interface.ts";
 import {
   desktopHandoffSharedContext,
@@ -23,6 +24,7 @@ import {
 
 type SharingService = Pick<
   IWorkspaceAgentActivityService,
+  | "bots"
   | "getHandoffShared"
   | "previewHandoffSharedCommit"
   | "recordHandoffSharedCommit"
@@ -281,6 +283,14 @@ export function DesktopHandoffSharedPanel({
               </>
             )}
           </div>
+          {open && service.bots ? (
+            <HandoffMaterialsEditor
+              key={agentSessionId}
+              client={service.bots}
+              workspaceId={workspaceId}
+              sessionId={agentSessionId}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </>

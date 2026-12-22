@@ -314,6 +314,16 @@ export interface AgentActivityRuntimePromptAsset {
  * that remain host-owned.
  */
 export interface AgentGUIRuntime {
+  trySubmitBotMention?(input: {
+    workspaceId: string;
+    agentSessionId: string;
+    prompt: string;
+  }): Promise<boolean> | null;
+  cancelBotCall?(input: {
+    workspaceId: string;
+    botId: string;
+    callId: string;
+  }): Promise<void>;
   /**
    * Stable identity of this runtime instance (e.g. a local origin vs a
    * shared/room origin). The runtime owns one session engine per workspace and

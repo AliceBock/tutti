@@ -500,13 +500,13 @@ export function useAgentGUISubmitInteractionActions(
     ]
   );
 
-  const submitPrompt = useCallback(
+  const submitAgentPrompt = useCallback(
     (
       content: AgentPromptContentBlock[],
       displayPrompt?: string,
-      options?: AgentComposerSubmitOptions
+      options?: AgentComposerSubmitOptions,
+      agentSessionId = activeConversationIdRef.current
     ) => {
-      const agentSessionId = activeConversationIdRef.current;
       const normalizedContent = normalizeAgentPromptContentBlocks(content);
       if (normalizedContent.length === 0) {
         return;
@@ -692,6 +692,78 @@ export function useAgentGUISubmitInteractionActions(
       submitInteractivePrompt,
       workspaceId
     ]
+  );
+
+  const pendingBotSubmissions = useRef(new Set<string>());
+  const submitPrompt = useCallback(
+    (
+      content: AgentPromptContentBlock[],
+      displayPrompt?: string,
+      options?: AgentComposerSubmitOptions
+    ) => {
+      const agentSessionId = activeConversationIdRef.current;
+      const prompt = agentPromptContentDisplayText(
+        normalizeAgentPromptContentBlocks(content)
+      );
+      const scopeKey = resolveAgentComposerDraftScopeKey({ agentSessionId });
+      const eligible =
+        agentSessionId &&
+        content.every(
+          (block) => block.type === "text" && !block.handoffSharedContext
+        ) &&
+        prompt.trimStart().startsWith("@");
+      if (eligible && pendingBotSubmissions.current.has(scopeKey)) return;
+      const request = eligible
+        ? agentActivityRuntime.trySubmitBotMention?.({
+            workspaceId,
+            agentSessionId,
+            prompt
+          })
+        : null;
+      if (!request || !agentSessionId) {
+        submitAgentPrompt(content, displayPrompt, options);
+        return;
+      }
+      pendingBotSubmissions.current.add(scopeKey);
+      const snapshot: SubmittedDraftSnapshot = {
+        content: snapshotAgentComposerDraft(
+          options?.submittedDraft ??
+            draftByScopeKeyRef.current[scopeKey] ??
+            emptyAgentComposerDraft()
+        ),
+        sourceScopeKey: scopeKey,
+        targetAgentSessionId: agentSessionId
+      };
+      void request
+        .then((handled) => {
+          if (!handled) {
+            submitAgentPrompt(
+              content,
+              displayPrompt,
+              { ...options, submittedDraft: snapshot.content },
+              agentSessionId
+            );
+            return;
+          }
+          setDraftByScopeKey((current) => {
+            const next = clearSubmittedDraftIfUnchanged({
+              drafts: current,
+              snapshot
+            });
+            draftByScopeKeyRef.current = next;
+            return next;
+          });
+        })
+        .catch(() => {
+          if (activeConversationIdRef.current === agentSessionId) {
+            setDetailError(translate("agentHost.agentGui.botCallFailed"));
+          }
+        })
+        .finally(() => {
+          pendingBotSubmissions.current.delete(scopeKey);
+        });
+    },
+    [agentActivityRuntime, submitAgentPrompt, workspaceId]
   );
 
   useEffect(() => {

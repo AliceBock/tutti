@@ -310,6 +310,12 @@ func waitFinalAssistantMessage(turnID string, message SessionMessage) *WaitFinal
 	return &WaitFinalMessage{TurnID: turnID, Text: text}
 }
 
+// SessionMessageText projects the text of one canonical transcript message.
+func SessionMessageText(message SessionMessage) string {
+	text, _ := assistantMessageText(message.Payload)
+	return text
+}
+
 func assistantMessageText(payload map[string]any) (string, bool) {
 	if text, ok := payload["text"].(string); ok && strings.TrimSpace(text) != "" {
 		return text, true

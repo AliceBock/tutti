@@ -5577,6 +5577,164 @@ export type MobileRemotePairingListResponse = {
   pairings: Array<MobileRemoteDevicePairing>;
 };
 
+export type BotHandoffMaterialInput = {
+  id?: string;
+  kind: "artifact" | "decision" | "task";
+  title: string;
+  text: string;
+};
+
+export type BotHandoffMaterial = {
+  id: string;
+  kind: "artifact" | "decision" | "task";
+  title: string;
+  text: string;
+  sourceSessionId: string;
+  revision: number;
+};
+
+export type BotHandoffMaterials = {
+  revision: number;
+  items: Array<BotHandoffMaterial>;
+};
+
+export type BotHandoffMaterialsInput = {
+  revision: number;
+  items: Array<BotHandoffMaterialInput>;
+};
+
+export type BotImportedSkill = {
+  id: string;
+  title: string;
+  text: string;
+};
+
+export type BotDefinition = {
+  importedSkills?: Array<BotImportedSkill>;
+  id: string;
+  revision: number;
+  name: string;
+  avatar?: string;
+  role?: string;
+  agentTargetId: string;
+  model?: string;
+  reasoningEffort?: string;
+  instructions?: string;
+  permission: "read-only" | "workspace-write";
+  allowReferences: boolean;
+  personalAgentFile?: string;
+  personalAgentConfig?: string;
+  approvedSkills?: Array<string>;
+  hermesMemory?: boolean;
+};
+
+export type BotSaveInput = {
+  id?: string;
+  expectedRevision?: number;
+  name?: string;
+  avatar?: string;
+  role?: string;
+  agentTargetId?: string;
+  model?: string;
+  reasoningEffort?: string;
+  instructions?: string;
+  permission?: "read-only" | "workspace-write";
+  allowReferences?: boolean;
+  personalAgentFile?: string;
+  personalAgentConfig?: string;
+  approvedSkills?: Array<string>;
+  hermesMemory?: boolean;
+  template?: "reviewer" | "researcher";
+  orcaFiles?: {
+    [key: string]: string;
+  };
+};
+
+export type BotList = {
+  items: Array<BotDefinition>;
+};
+
+export type BotMutationResult = {
+  deleted: boolean;
+};
+
+export type BotReference = {
+  sessionId?: string;
+  messageId: string;
+};
+
+export type BotCallInput = {
+  id: string;
+  prompt: string;
+  sourceSessionId?: string;
+  references?: Array<BotReference>;
+  continuation?: string;
+  allowWrite?: boolean;
+  correction?: boolean;
+};
+
+export type BotCall = {
+  id: string;
+  botId: string;
+  botName: string;
+  sourceSessionId?: string;
+  prompt: string;
+  status: "running" | "completed" | "failed" | "canceled";
+  result?: string;
+  error?: string;
+  continuationStatus?: "pending" | "submitted" | "failed" | "interrupted";
+  createdAt: string;
+};
+
+export type BotCallList = {
+  items: Array<BotCall>;
+};
+
+export type BotExperience = {
+  id: string;
+  text: string;
+  source: string;
+  state: "candidate" | "verified" | "withdrawn";
+  support: Array<string>;
+  against: Array<string>;
+};
+
+export type BotExperienceInput = {
+  action: "support" | "against" | "withdraw";
+  id: string;
+  sourceSessionId?: string;
+  evidence?: string;
+};
+
+export type BotExperienceList = {
+  items: Array<BotExperience>;
+  hermesHome?: string;
+  unavailableSources: Array<string>;
+};
+
+export type BotTriggerInput = {
+  id?: string;
+  kind: "interval" | "turn-completed";
+  enabled: boolean;
+  everyMinutes?: number;
+  sourceSessionId?: string;
+  prompt: string;
+};
+
+export type BotTrigger = {
+  id: string;
+  kind: "interval" | "turn-completed";
+  enabled: boolean;
+  everyMinutes?: number;
+  sourceSessionId?: string;
+  prompt: string;
+  nextAt?: string;
+};
+
+export type BotTriggerList = {
+  items: Array<BotTrigger>;
+};
+
 export type DesktopAgentSessionLaunchModesByProjectWritable = {
   [key: string]: DesktopAgentSessionLaunchMode;
 };
@@ -19146,3 +19304,524 @@ export type RevokeMobileRemotePairingResponses = {
 
 export type RevokeMobileRemotePairingResponse =
   RevokeMobileRemotePairingResponses[keyof RevokeMobileRemotePairingResponses];
+
+export type GetBotHandoffMaterialsData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context";
+};
+
+export type GetBotHandoffMaterialsErrors = {
+  /**
+   * Active Handoff group not found
+   */
+  404: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type GetBotHandoffMaterialsError =
+  GetBotHandoffMaterialsErrors[keyof GetBotHandoffMaterialsErrors];
+
+export type GetBotHandoffMaterialsResponses = {
+  /**
+   * Current Handoff materials
+   */
+  200: BotHandoffMaterials;
+};
+
+export type GetBotHandoffMaterialsResponse =
+  GetBotHandoffMaterialsResponses[keyof GetBotHandoffMaterialsResponses];
+
+export type PutBotHandoffMaterialsData = {
+  body: BotHandoffMaterialsInput;
+  path: {
+    workspaceId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context";
+};
+
+export type PutBotHandoffMaterialsErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Active Handoff group not found
+   */
+  404: unknown;
+  /**
+   * The Handoff materials or membership changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type PutBotHandoffMaterialsError =
+  PutBotHandoffMaterialsErrors[keyof PutBotHandoffMaterialsErrors];
+
+export type PutBotHandoffMaterialsResponses = {
+  /**
+   * Saved Handoff materials
+   */
+  200: BotHandoffMaterials;
+};
+
+export type PutBotHandoffMaterialsResponse =
+  PutBotHandoffMaterialsResponses[keyof PutBotHandoffMaterialsResponses];
+
+export type ListBotsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/bots";
+};
+
+export type ListBotsErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListBotsError = ListBotsErrors[keyof ListBotsErrors];
+
+export type ListBotsResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotList;
+};
+
+export type ListBotsResponse = ListBotsResponses[keyof ListBotsResponses];
+
+export type SaveBotData = {
+  body: BotSaveInput;
+  path?: never;
+  query?: never;
+  url: "/v1/bots";
+};
+
+export type SaveBotErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type SaveBotError = SaveBotErrors[keyof SaveBotErrors];
+
+export type SaveBotResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotDefinition;
+};
+
+export type SaveBotResponse = SaveBotResponses[keyof SaveBotResponses];
+
+export type DeleteBotData = {
+  body?: never;
+  path: {
+    botId: string;
+  };
+  query?: never;
+  url: "/v1/bots/{botId}";
+};
+
+export type DeleteBotErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type DeleteBotError = DeleteBotErrors[keyof DeleteBotErrors];
+
+export type DeleteBotResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotMutationResult;
+};
+
+export type DeleteBotResponse = DeleteBotResponses[keyof DeleteBotResponses];
+
+export type ListBotCallsData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: {
+    sourceSessionId?: string;
+  };
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls";
+};
+
+export type ListBotCallsErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListBotCallsError = ListBotCallsErrors[keyof ListBotCallsErrors];
+
+export type ListBotCallsResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotCallList;
+};
+
+export type ListBotCallsResponse =
+  ListBotCallsResponses[keyof ListBotCallsResponses];
+
+export type StartBotCallData = {
+  body: BotCallInput;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls";
+};
+
+export type StartBotCallErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type StartBotCallError = StartBotCallErrors[keyof StartBotCallErrors];
+
+export type StartBotCallResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotCall;
+};
+
+export type StartBotCallResponse =
+  StartBotCallResponses[keyof StartBotCallResponses];
+
+export type CancelBotCallData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    botId: string;
+    callId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId}";
+};
+
+export type CancelBotCallErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type CancelBotCallError = CancelBotCallErrors[keyof CancelBotCallErrors];
+
+export type CancelBotCallResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotCall;
+};
+
+export type CancelBotCallResponse =
+  CancelBotCallResponses[keyof CancelBotCallResponses];
+
+export type ListBotExperienceData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: {
+    sourceSessionId?: string;
+    query?: string;
+  };
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/experience";
+};
+
+export type ListBotExperienceErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListBotExperienceError =
+  ListBotExperienceErrors[keyof ListBotExperienceErrors];
+
+export type ListBotExperienceResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotExperienceList;
+};
+
+export type ListBotExperienceResponse =
+  ListBotExperienceResponses[keyof ListBotExperienceResponses];
+
+export type ChangeBotExperienceData = {
+  body: BotExperienceInput;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/experience";
+};
+
+export type ChangeBotExperienceErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ChangeBotExperienceError =
+  ChangeBotExperienceErrors[keyof ChangeBotExperienceErrors];
+
+export type ChangeBotExperienceResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotExperience;
+};
+
+export type ChangeBotExperienceResponse =
+  ChangeBotExperienceResponses[keyof ChangeBotExperienceResponses];
+
+export type ListBotTriggersData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers";
+};
+
+export type ListBotTriggersErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListBotTriggersError =
+  ListBotTriggersErrors[keyof ListBotTriggersErrors];
+
+export type ListBotTriggersResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotTriggerList;
+};
+
+export type ListBotTriggersResponse =
+  ListBotTriggersResponses[keyof ListBotTriggersResponses];
+
+export type SaveBotTriggerData = {
+  body: BotTriggerInput;
+  path: {
+    workspaceId: string;
+    botId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers";
+};
+
+export type SaveBotTriggerErrors = {
+  /**
+   * Request payload or parameters are invalid
+   */
+  400: ApiErrorResponse;
+  /**
+   * Bot or workspace not found
+   */
+  404: unknown;
+  /**
+   * Bot configuration or operation changed
+   */
+  409: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type SaveBotTriggerError =
+  SaveBotTriggerErrors[keyof SaveBotTriggerErrors];
+
+export type SaveBotTriggerResponses = {
+  /**
+   * Bot operation result
+   */
+  200: BotTrigger;
+};
+
+export type SaveBotTriggerResponse =
+  SaveBotTriggerResponses[keyof SaveBotTriggerResponses];
+
+export type DeleteBotTriggerData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+    botId: string;
+    triggerId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId}";
+};
+
+export type DeleteBotTriggerErrors = {
+  /**
+   * Bot trigger not found in this workspace
+   */
+  404: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type DeleteBotTriggerError =
+  DeleteBotTriggerErrors[keyof DeleteBotTriggerErrors];
+
+export type DeleteBotTriggerResponses = {
+  /**
+   * Trigger deleted
+   */
+  200: BotMutationResult;
+};
+
+export type DeleteBotTriggerResponse =
+  DeleteBotTriggerResponses[keyof DeleteBotTriggerResponses];

@@ -107,6 +107,7 @@ import {
   writeWorkspaceFileText
 } from "./generated/index.ts";
 import { createClient } from "./generated/client/index.ts";
+import { createBotClient } from "./botClient.ts";
 import { createAgentProvidersClient } from "./agentProvidersClient.ts";
 import { createCollaborationRunsClient } from "./collaborationRunsClient.ts";
 import {
@@ -151,6 +152,7 @@ export function createTuttidClient(
     ...createCollaborationRunsClient(client),
     ...createConnectorMarketClient(client),
     ...createWorkspaceAgentConfigurationClient(client),
+    bots: createBotClient(client),
     ...createWorkspaceIssueOrchestrationClient(client),
     async listAgentQuickPrompts() {
       return unwrapData(

@@ -14,6 +14,7 @@ import (
 	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
 	agentmaintenanceservice "github.com/tutti-os/tutti/services/tuttid/service/agentmaintenance"
 	agentstatusservice "github.com/tutti-os/tutti/services/tuttid/service/agentstatus"
+	botservice "github.com/tutti-os/tutti/services/tuttid/service/bot"
 	cliservice "github.com/tutti-os/tutti/services/tuttid/service/cli"
 	eventstreamservice "github.com/tutti-os/tutti/services/tuttid/service/eventstream"
 	managedcredentialsservice "github.com/tutti-os/tutti/services/tuttid/service/managedcredentials"
@@ -38,6 +39,7 @@ type DesktopUpdateAdmissionService interface {
 }
 
 type DaemonAPI struct {
+	Bots                           *botservice.Service
 	UserProjectService             UserProjectService
 	AgentQuickPromptService        AgentQuickPromptService
 	AgentTargetService             AgentTargetService

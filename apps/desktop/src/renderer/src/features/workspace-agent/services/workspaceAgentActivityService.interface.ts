@@ -150,7 +150,10 @@ export interface WorkspaceAgentConnectorCatalogInvalidatedEvent {
   revision: number;
 }
 
+import type { BotClient } from "@tutti-os/client-tuttid-ts";
+
 export interface IWorkspaceAgentActivityService {
+  readonly bots?: BotClient;
   readonly _serviceBrand: undefined;
 
   activateSession(

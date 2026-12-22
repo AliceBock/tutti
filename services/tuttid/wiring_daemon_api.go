@@ -31,6 +31,7 @@ import (
 	agentstatusservice "github.com/tutti-os/tutti/services/tuttid/service/agentstatus"
 	agenttargetservice "github.com/tutti-os/tutti/services/tuttid/service/agenttarget"
 	automationruleservice "github.com/tutti-os/tutti/services/tuttid/service/automationrule"
+	botservice "github.com/tutti-os/tutti/services/tuttid/service/bot"
 	browsersvc "github.com/tutti-os/tutti/services/tuttid/service/browser"
 	appclicli "github.com/tutti-os/tutti/services/tuttid/service/cli/appcli"
 	collabrunservice "github.com/tutti-os/tutti/services/tuttid/service/collabrun"
@@ -770,7 +771,23 @@ func buildDaemonAPI(
 		StateDir:              tuttitypes.DefaultStateDir(),
 		Publisher:             eventstreamservice.WorkspaceAppFactoryPublisher{Service: events},
 	}
+	var bots *botservice.Service
+	if botStore, ok := store.(botservice.Store); ok {
+		bots = botservice.New(ctx, botStore, botservice.DaemonAgent{
+			Sessions: agentSessionService, Projection: agentActivityProjection,
+			Sharing:    agentservice.HandoffSharing{Store: handoffSharingStore},
+			Workspaces: workspaceService, Targets: agentTargets,
+			StateDir: tuttitypes.DefaultStateDir(),
+		})
+		bots.MemoryStateDir = tuttitypes.DefaultStateDir()
+		bots.Materials, _ = store.(botservice.HandoffMaterialsStore)
+		if err := bots.Recover(ctx); err != nil {
+			agentRuntime.Close()
+			return tuttiapi.DaemonAPI{}, nil, nil, nil, fmt.Errorf("recover Bot calls: %w", err)
+		}
+	}
 	agentActivityProjection.SetRootTurnObserver(rootTurnObserverFanout{
+		botservice.RootTurnObserver{Service: bots},
 		agentRuntimeController,
 		tuttiModeSourceTurnActivityObserver{
 			Activities: tuttiModeSourceActivity,
@@ -868,6 +885,7 @@ func buildDaemonAPI(
 	agentSessionReplayVerifier := composeAgentReplayVerifier(agentProcessComposition.replay, replaySemanticRuntime)
 
 	return tuttiapi.DaemonAPI{
+		Bots:                       bots,
 		AccountService:             accountService,
 		GlobalAgentActivityService: globalAgentActivityService,
 		MobileRemoteService:        mobileRemoteService,
@@ -920,6 +938,9 @@ func buildDaemonAPI(
 		CLIRegistry:       cliRegistry,
 		AnalyticsReporter: analyticsReporter,
 		OnListenerReady: func() {
+			if bots != nil {
+				go bots.Schedule()
+			}
 			tuttiModeMainWakeRecovery.MarkReady()
 			for _, workspace := range workspaces {
 				issueService.ExecutionRecoveryQueue.Enqueue(workspace.ID)

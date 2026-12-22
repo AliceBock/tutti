@@ -146,6 +146,7 @@ func runtimeContextWithSessionRuntimeSnapshot(
 		input.CommandCapabilityProjection,
 	); projection != nil {
 		snapshot["commandCapabilityProjection"] = map[string]any{
+			"denyAll":               projection.DenyAll,
 			"allowedIds":            projection.AllowedIDs,
 			"includeIntegrationIds": projection.IncludeIntegrationIDs,
 			"excludeIds":            projection.ExcludeIDs,
@@ -457,6 +458,7 @@ func cloneCommandCapabilityProjection(
 		return nil
 	}
 	return &runtimeprep.CommandCapabilityProjection{
+		DenyAll: projection.DenyAll,
 		AllowedIDs: normalizedSnapshotStrings(
 			projection.AllowedIDs,
 		),
@@ -479,10 +481,13 @@ func snapshotCommandCapabilityProjection(
 	excludes := snapshotNestedStrings(
 		payload, "commandCapabilityProjection", "excludeIds",
 	)
-	if len(allowed) == 0 && len(includes) == 0 && len(excludes) == 0 {
+	object, _ := payload["commandCapabilityProjection"].(map[string]any)
+	denyAll, _ := object["denyAll"].(bool)
+	if !denyAll && len(allowed) == 0 && len(includes) == 0 && len(excludes) == 0 {
 		return nil
 	}
 	return &runtimeprep.CommandCapabilityProjection{
+		DenyAll:               denyAll,
 		AllowedIDs:            allowed,
 		IncludeIntegrationIDs: includes,
 		ExcludeIDs:            excludes,

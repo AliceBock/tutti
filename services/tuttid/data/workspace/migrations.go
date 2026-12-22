@@ -131,6 +131,10 @@ INSERT OR IGNORE INTO tuttid_schema_migrations (id, applied_at_unix_ms)
 		return fmt.Errorf("migrate workspace database: %w", err)
 	}
 
+	if err := s.applyBotsV1(ctx); err != nil {
+		return fmt.Errorf("migrate local Bot catalog: %w", err)
+	}
+
 	if err := s.applyWorkspacesV2(ctx); err != nil {
 		return err
 	}

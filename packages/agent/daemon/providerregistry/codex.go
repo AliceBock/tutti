@@ -9,6 +9,12 @@ const (
 	CodexThroughTurnForkMinVersion = "0.144.0"
 )
 
+// SupportsFixedBotToolAuthority attests the provider's isolated runtime preparation
+// and app-server sandbox policy for unattended Bot turns.
+func SupportsFixedBotToolAuthority(provider string) bool {
+	return normalize(provider) == CodexProviderID
+}
+
 func codexDescriptor() ProviderDescriptor {
 	return ProviderDescriptor{
 		Identity: canonicalProviderIdentity(CodexProviderID),

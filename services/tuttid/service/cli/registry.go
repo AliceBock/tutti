@@ -99,6 +99,7 @@ type CapabilityFilterProvider interface {
 }
 
 type AgentSessionCapabilityProjection struct {
+	DenyAll               bool
 	AllowedIDs            []string
 	IncludeIntegrationIDs []string
 	ExcludeIDs            []string
@@ -421,6 +422,7 @@ func (r *Registry) authorizeDynamicCommand(
 }
 
 type agentSessionCapabilityProjection struct {
+	denyAll                bool
 	allowedIDs             map[string]struct{}
 	includedIntegrationIDs map[string]struct{}
 	excludedIDs            map[string]struct{}
@@ -430,6 +432,7 @@ func newAgentSessionCapabilityProjection(
 	projection AgentSessionCapabilityProjection,
 ) agentSessionCapabilityProjection {
 	result := agentSessionCapabilityProjection{
+		denyAll:                projection.DenyAll,
 		allowedIDs:             make(map[string]struct{}),
 		includedIntegrationIDs: make(map[string]struct{}),
 		excludedIDs:            make(map[string]struct{}),
@@ -467,6 +470,9 @@ func (projection agentSessionCapabilityProjection) filter(
 func (projection agentSessionCapabilityProjection) allows(
 	capability Capability,
 ) bool {
+	if projection.denyAll {
+		return false
+	}
 	id := strings.TrimSpace(capability.ID)
 	if len(projection.allowedIDs) > 0 {
 		if _, allowed := projection.allowedIDs[id]; !allowed {

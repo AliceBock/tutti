@@ -241,7 +241,8 @@ export function projectWorkspaceAgentMessagesToTimelineItems(
     if (
       kind === "session_audit" &&
       (role === "assistant" || role === "agent") &&
-      isTuttiPlanIssueLinkMessageId(message.messageId)
+      (isTuttiPlanIssueLinkMessageId(message.messageId) ||
+        message.messageId.startsWith("bot-reply:"))
     ) {
       return messageTimelineItem({
         message,

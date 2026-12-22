@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type * as React from "react";
 import type {
+  BotClient,
   WorkspaceAgentProvider,
   WorkspaceSummary
 } from "@tutti-os/client-tuttid-ts";
@@ -14,6 +15,7 @@ import { cn } from "@renderer/lib/format";
 import { ExternalAgentSessionImportPrompt } from "./ExternalAgentSessionImportPrompt";
 import { ExternalAgentSessionImportWizard } from "./ExternalAgentSessionImportWizard";
 import { WorkspaceAccountMenu } from "./WorkspaceAccountMenu";
+import { WorkspaceBotsAction } from "./WorkspaceBotsAction";
 import { WorkspaceFeedbackGroupPopover } from "./WorkspaceFeedbackGroupPopover";
 import { WorkspaceAgentMessageCenterAction } from "./WorkspaceAgentMessageCenterAction";
 import {
@@ -41,6 +43,7 @@ const WORKSPACE_CHROME_TITLEBAR_HEIGHT_PX = 52;
 
 export function WorkspaceChrome({
   appName,
+  bots,
   externalAgentSessionImportPromptEnabled,
   headerSlot,
   missionControl,
@@ -55,6 +58,7 @@ export function WorkspaceChrome({
   workspace
 }: {
   appName: string;
+  bots?: BotClient;
   externalAgentSessionImportPromptEnabled: boolean;
   headerSlot?: React.ReactNode;
   missionControl: {
@@ -170,6 +174,7 @@ export function WorkspaceChrome({
           }
         >
           {headerSlot ? <div className="min-w-0">{headerSlot}</div> : null}
+          <WorkspaceBotsAction bots={bots} workspaceId={workspace.id} />
           <WorkspaceFeedbackGroupPopover />
           <WorkspaceAgentMessageCenterAction
             drawerTopInsetPx={

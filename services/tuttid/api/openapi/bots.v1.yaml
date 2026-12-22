@@ -1,0 +1,778 @@
+paths:
+  /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getBotHandoffMaterials
+      tags: [bot]
+      responses:
+        "200":
+          description: Current Handoff materials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotHandoffMaterials"
+        "404":
+          description: Active Handoff group not found
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    put:
+      operationId: putBotHandoffMaterials
+      tags: [bot]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotHandoffMaterialsInput"
+      responses:
+        "200":
+          description: Saved Handoff materials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotHandoffMaterials"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Active Handoff group not found
+        "409":
+          description: The Handoff materials or membership changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/bots:
+    get:
+      operationId: listBots
+      tags:
+        - bot
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotList"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    post:
+      operationId: saveBot
+      tags:
+        - bot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotSaveInput"
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotDefinition"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/bots/{botId}:
+    delete:
+      operationId: deleteBot
+      tags:
+        - bot
+      parameters:
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotMutationResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceId}/bots/{botId}/calls:
+    get:
+      operationId: listBotCalls
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sourceSessionId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotCallList"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    post:
+      operationId: startBotCall
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotCallInput"
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotCall"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId}:
+    delete:
+      operationId: cancelBotCall
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: callId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotCall"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceId}/bots/{botId}/experience:
+    get:
+      operationId: listBotExperience
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sourceSessionId
+          in: query
+          schema:
+            type: string
+        - name: query
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotExperienceList"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    post:
+      operationId: changeBotExperience
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotExperienceInput"
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotExperience"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceId}/bots/{botId}/triggers:
+    get:
+      operationId: listBotTriggers
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotTriggerList"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+    post:
+      operationId: saveBotTrigger
+      tags:
+        - bot
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotTriggerInput"
+      responses:
+        "200":
+          description: Bot operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotTrigger"
+        "400":
+          $ref: "#/components/responses/InvalidRequestError"
+        "404":
+          description: Bot or workspace not found
+        "409":
+          description: Bot configuration or operation changed
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+  /v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId}:
+    delete:
+      operationId: deleteBotTrigger
+      tags: [bot]
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: botId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: triggerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trigger deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotMutationResult"
+        "404":
+          description: Bot trigger not found in this workspace
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+components:
+  schemas:
+    BotHandoffMaterialInput:
+      type: object
+      required: [kind, title, text]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [artifact, decision, task]
+        title:
+          type: string
+        text:
+          type: string
+    BotHandoffMaterial:
+      type: object
+      required: [id, kind, title, text, sourceSessionId, revision]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [artifact, decision, task]
+        title:
+          type: string
+        text:
+          type: string
+        sourceSessionId:
+          type: string
+        revision:
+          type: integer
+    BotHandoffMaterials:
+      type: object
+      required: [revision, items]
+      properties:
+        revision:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotHandoffMaterial"
+    BotHandoffMaterialsInput:
+      type: object
+      required: [revision, items]
+      properties:
+        revision:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotHandoffMaterialInput"
+    BotImportedSkill:
+      type: object
+      required: [id, title, text]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+    BotDefinition:
+      type: object
+      properties:
+        importedSkills:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotImportedSkill"
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        avatar:
+          type: string
+        role:
+          type: string
+        agentTargetId:
+          type: string
+        model:
+          type: string
+        reasoningEffort:
+          type: string
+        instructions:
+          type: string
+        permission:
+          type: string
+          enum:
+            - read-only
+            - workspace-write
+        allowReferences:
+          type: boolean
+        personalAgentFile:
+          type: string
+        personalAgentConfig:
+          type: string
+        approvedSkills:
+          type: array
+          items:
+            type: string
+        hermesMemory:
+          type: boolean
+      required:
+        - id
+        - revision
+        - name
+        - agentTargetId
+        - permission
+        - allowReferences
+    BotSaveInput:
+      type: object
+      properties:
+        id:
+          type: string
+        expectedRevision:
+          type: integer
+        name:
+          type: string
+        avatar:
+          type: string
+        role:
+          type: string
+        agentTargetId:
+          type: string
+        model:
+          type: string
+        reasoningEffort:
+          type: string
+        instructions:
+          type: string
+        permission:
+          type: string
+          enum:
+            - read-only
+            - workspace-write
+        allowReferences:
+          type: boolean
+        personalAgentFile:
+          type: string
+        personalAgentConfig:
+          type: string
+        approvedSkills:
+          type: array
+          items:
+            type: string
+        hermesMemory:
+          type: boolean
+        template:
+          type: string
+          enum:
+            - reviewer
+            - researcher
+        orcaFiles:
+          type: object
+          additionalProperties:
+            type: string
+    BotList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotDefinition"
+      required:
+        - items
+    BotMutationResult:
+      type: object
+      properties:
+        deleted:
+          type: boolean
+      required:
+        - deleted
+    BotReference:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        messageId:
+          type: string
+      required:
+        - messageId
+    BotCallInput:
+      type: object
+      properties:
+        id:
+          type: string
+        prompt:
+          type: string
+        sourceSessionId:
+          type: string
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotReference"
+        continuation:
+          type: string
+        allowWrite:
+          type: boolean
+        correction:
+          type: boolean
+      required:
+        - id
+        - prompt
+    BotCall:
+      type: object
+      properties:
+        id:
+          type: string
+        botId:
+          type: string
+        botName:
+          type: string
+        sourceSessionId:
+          type: string
+        prompt:
+          type: string
+        status:
+          type: string
+          enum:
+            - running
+            - completed
+            - failed
+            - canceled
+        result:
+          type: string
+        error:
+          type: string
+        continuationStatus:
+          type: string
+          enum:
+            - pending
+            - submitted
+            - failed
+            - interrupted
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - botId
+        - botName
+        - prompt
+        - status
+        - createdAt
+    BotCallList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotCall"
+      required:
+        - items
+    BotExperience:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        source:
+          type: string
+        state:
+          type: string
+          enum:
+            - candidate
+            - verified
+            - withdrawn
+        support:
+          type: array
+          items:
+            type: string
+        against:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - text
+        - source
+        - state
+        - support
+        - against
+    BotExperienceInput:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+            - support
+            - against
+            - withdraw
+        id:
+          type: string
+        sourceSessionId:
+          type: string
+        evidence:
+          type: string
+      required:
+        - action
+        - id
+    BotExperienceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotExperience"
+        hermesHome:
+          type: string
+        unavailableSources:
+          type: array
+          items:
+            type: string
+      required:
+        - items
+        - unavailableSources
+    BotTriggerInput:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - interval
+            - turn-completed
+        enabled:
+          type: boolean
+        everyMinutes:
+          type: integer
+        sourceSessionId:
+          type: string
+        prompt:
+          type: string
+      required:
+        - kind
+        - enabled
+        - prompt
+    BotTrigger:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - interval
+            - turn-completed
+        enabled:
+          type: boolean
+        everyMinutes:
+          type: integer
+        sourceSessionId:
+          type: string
+        prompt:
+          type: string
+        nextAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - kind
+        - enabled
+        - prompt
+    BotTriggerList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotTrigger"
+      required:
+        - items

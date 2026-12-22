@@ -104,6 +104,15 @@ type ServerInterface interface {
 	// Enable or disable one daemon-owned system Agent Target
 	// (PATCH /v1/agent-targets/{agentTargetID}/enabled)
 	SetSystemAgentTargetEnabled(w http.ResponseWriter, r *http.Request, agentTargetID string)
+
+	// (GET /v1/bots)
+	ListBots(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/bots)
+	SaveBot(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/bots/{botId})
+	DeleteBot(w http.ResponseWriter, r *http.Request, botId string)
 	// List CLI capabilities visible in the current context
 	// (GET /v1/cli/capabilities)
 	ListCliCapabilities(w http.ResponseWriter, r *http.Request, params ListCliCapabilitiesParams)
@@ -857,6 +866,36 @@ type ServerInterface interface {
 	// Decide one Tutti-owned workflow checkpoint
 	// (POST /v1/workspaces/{workspaceID}/workflows/{workflowID}/checkpoints/{checkpointID}/decision)
 	DecideWorkspaceWorkflowCheckpoint(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID, checkpointID openapi_types.UUID)
+
+	// (GET /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context)
+	GetBotHandoffMaterials(w http.ResponseWriter, r *http.Request, workspaceId string, sessionId string)
+
+	// (PUT /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context)
+	PutBotHandoffMaterials(w http.ResponseWriter, r *http.Request, workspaceId string, sessionId string)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/calls)
+	ListBotCalls(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, params ListBotCallsParams)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/calls)
+	StartBotCall(w http.ResponseWriter, r *http.Request, workspaceId string, botId string)
+
+	// (DELETE /v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId})
+	CancelBotCall(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, callId string)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/experience)
+	ListBotExperience(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, params ListBotExperienceParams)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/experience)
+	ChangeBotExperience(w http.ResponseWriter, r *http.Request, workspaceId string, botId string)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/triggers)
+	ListBotTriggers(w http.ResponseWriter, r *http.Request, workspaceId string, botId string)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/triggers)
+	SaveBotTrigger(w http.ResponseWriter, r *http.Request, workspaceId string, botId string)
+
+	// (DELETE /v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId})
+	DeleteBotTrigger(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, triggerId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1695,6 +1734,78 @@ func (siw *ServerInterfaceWrapper) SetSystemAgentTargetEnabled(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetSystemAgentTargetEnabled(w, r, agentTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBots operation middleware
+func (siw *ServerInterfaceWrapper) ListBots(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveBot operation middleware
+func (siw *ServerInterfaceWrapper) SaveBot(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveBot(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBot operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBot(w, r, botId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12292,6 +12403,479 @@ func (siw *ServerInterfaceWrapper) DecideWorkspaceWorkflowCheckpoint(w http.Resp
 	handler.ServeHTTP(w, r)
 }
 
+// GetBotHandoffMaterials operation middleware
+func (siw *ServerInterfaceWrapper) GetBotHandoffMaterials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", r.PathValue("sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBotHandoffMaterials(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBotHandoffMaterials operation middleware
+func (siw *ServerInterfaceWrapper) PutBotHandoffMaterials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", r.PathValue("sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBotHandoffMaterials(w, r, workspaceId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotCalls operation middleware
+func (siw *ServerInterfaceWrapper) ListBotCalls(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBotCallsParams
+
+	// ------------- Optional query parameter "sourceSessionId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceSessionId", r.URL.Query(), &params.SourceSessionId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceSessionId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceSessionId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotCalls(w, r, workspaceId, botId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartBotCall operation middleware
+func (siw *ServerInterfaceWrapper) StartBotCall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartBotCall(w, r, workspaceId, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelBotCall operation middleware
+func (siw *ServerInterfaceWrapper) CancelBotCall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "callId" -------------
+	var callId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "callId", r.PathValue("callId"), &callId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "callId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelBotCall(w, r, workspaceId, botId, callId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotExperience operation middleware
+func (siw *ServerInterfaceWrapper) ListBotExperience(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBotExperienceParams
+
+	// ------------- Optional query parameter "sourceSessionId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceSessionId", r.URL.Query(), &params.SourceSessionId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceSessionId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceSessionId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "query"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "query", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotExperience(w, r, workspaceId, botId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeBotExperience operation middleware
+func (siw *ServerInterfaceWrapper) ChangeBotExperience(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeBotExperience(w, r, workspaceId, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotTriggers operation middleware
+func (siw *ServerInterfaceWrapper) ListBotTriggers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotTriggers(w, r, workspaceId, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveBotTrigger operation middleware
+func (siw *ServerInterfaceWrapper) SaveBotTrigger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveBotTrigger(w, r, workspaceId, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBotTrigger operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBotTrigger(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "triggerId" -------------
+	var triggerId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "triggerId", r.PathValue("triggerId"), &triggerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "triggerId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBotTrigger(w, r, workspaceId, botId, triggerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -12440,6 +13024,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/agent-targets", wrapper.ListAgentTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/agent-targets/{agentTargetID}/account-usage", wrapper.ProbeAgentTargetAccountUsage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/agent-targets/{agentTargetID}/enabled", wrapper.SetSystemAgentTargetEnabled)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/bots", wrapper.ListBots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/bots", wrapper.SaveBot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/bots/{botId}", wrapper.DeleteBot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/cli/capabilities", wrapper.ListCliCapabilities)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/cli/commands/{commandID}/invoke", wrapper.InvokeCliCommand)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/connector-market", wrapper.GetConnectorMarket)
@@ -12691,6 +13278,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/workflows", wrapper.ListWorkspaceWorkflows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/workflows/{workflowID}", wrapper.GetWorkspaceWorkflow)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceID}/workflows/{workflowID}/checkpoints/{checkpointID}/decision", wrapper.DecideWorkspaceWorkflowCheckpoint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context", wrapper.GetBotHandoffMaterials)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context", wrapper.PutBotHandoffMaterials)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/calls", wrapper.ListBotCalls)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/calls", wrapper.StartBotCall)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId}", wrapper.CancelBotCall)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/experience", wrapper.ListBotExperience)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/experience", wrapper.ChangeBotExperience)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/triggers", wrapper.ListBotTriggers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/triggers", wrapper.SaveBotTrigger)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId}", wrapper.DeleteBotTrigger)
 
 	return m
 }
@@ -15131,6 +15728,215 @@ type SetSystemAgentTargetEnabled503JSONResponse struct {
 }
 
 func (response SetSystemAgentTargetEnabled503JSONResponse) VisitSetSystemAgentTargetEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotsRequestObject struct {
+}
+
+type ListBotsResponseObject interface {
+	VisitListBotsResponse(w http.ResponseWriter) error
+}
+
+type ListBots200JSONResponse BotList
+
+func (response ListBots200JSONResponse) VisitListBotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBots400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ListBots400JSONResponse) VisitListBotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBots404Response struct {
+}
+
+func (response ListBots404Response) VisitListBotsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListBots409Response struct {
+}
+
+func (response ListBots409Response) VisitListBotsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ListBots503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ListBots503JSONResponse) VisitListBotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBotRequestObject struct {
+	Body *SaveBotJSONRequestBody
+}
+
+type SaveBotResponseObject interface {
+	VisitSaveBotResponse(w http.ResponseWriter) error
+}
+
+type SaveBot200JSONResponse BotDefinition
+
+func (response SaveBot200JSONResponse) VisitSaveBotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBot400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response SaveBot400JSONResponse) VisitSaveBotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBot404Response struct {
+}
+
+func (response SaveBot404Response) VisitSaveBotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type SaveBot409Response struct {
+}
+
+func (response SaveBot409Response) VisitSaveBotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type SaveBot503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response SaveBot503JSONResponse) VisitSaveBotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBotRequestObject struct {
+	BotId string `json:"botId"`
+}
+
+type DeleteBotResponseObject interface {
+	VisitDeleteBotResponse(w http.ResponseWriter) error
+}
+
+type DeleteBot200JSONResponse BotMutationResult
+
+func (response DeleteBot200JSONResponse) VisitDeleteBotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBot400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response DeleteBot400JSONResponse) VisitDeleteBotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBot404Response struct {
+}
+
+func (response DeleteBot404Response) VisitDeleteBotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type DeleteBot409Response struct {
+}
+
+func (response DeleteBot409Response) VisitDeleteBotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type DeleteBot503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response DeleteBot503JSONResponse) VisitDeleteBotResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -43068,6 +43874,676 @@ func (response DecideWorkspaceWorkflowCheckpoint503JSONResponse) VisitDecideWork
 	return err
 }
 
+type GetBotHandoffMaterialsRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	SessionId   string `json:"sessionId"`
+}
+
+type GetBotHandoffMaterialsResponseObject interface {
+	VisitGetBotHandoffMaterialsResponse(w http.ResponseWriter) error
+}
+
+type GetBotHandoffMaterials200JSONResponse BotHandoffMaterials
+
+func (response GetBotHandoffMaterials200JSONResponse) VisitGetBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBotHandoffMaterials404Response struct {
+}
+
+func (response GetBotHandoffMaterials404Response) VisitGetBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetBotHandoffMaterials503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response GetBotHandoffMaterials503JSONResponse) VisitGetBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBotHandoffMaterialsRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	SessionId   string `json:"sessionId"`
+	Body        *PutBotHandoffMaterialsJSONRequestBody
+}
+
+type PutBotHandoffMaterialsResponseObject interface {
+	VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error
+}
+
+type PutBotHandoffMaterials200JSONResponse BotHandoffMaterials
+
+func (response PutBotHandoffMaterials200JSONResponse) VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBotHandoffMaterials400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response PutBotHandoffMaterials400JSONResponse) VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBotHandoffMaterials404Response struct {
+}
+
+func (response PutBotHandoffMaterials404Response) VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type PutBotHandoffMaterials409Response struct {
+}
+
+func (response PutBotHandoffMaterials409Response) VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type PutBotHandoffMaterials503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response PutBotHandoffMaterials503JSONResponse) VisitPutBotHandoffMaterialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotCallsRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	Params      ListBotCallsParams
+}
+
+type ListBotCallsResponseObject interface {
+	VisitListBotCallsResponse(w http.ResponseWriter) error
+}
+
+type ListBotCalls200JSONResponse BotCallList
+
+func (response ListBotCalls200JSONResponse) VisitListBotCallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotCalls400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ListBotCalls400JSONResponse) VisitListBotCallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotCalls404Response struct {
+}
+
+func (response ListBotCalls404Response) VisitListBotCallsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListBotCalls409Response struct {
+}
+
+func (response ListBotCalls409Response) VisitListBotCallsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ListBotCalls503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ListBotCalls503JSONResponse) VisitListBotCallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBotCallRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	Body        *StartBotCallJSONRequestBody
+}
+
+type StartBotCallResponseObject interface {
+	VisitStartBotCallResponse(w http.ResponseWriter) error
+}
+
+type StartBotCall200JSONResponse BotCall
+
+func (response StartBotCall200JSONResponse) VisitStartBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBotCall400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response StartBotCall400JSONResponse) VisitStartBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBotCall404Response struct {
+}
+
+func (response StartBotCall404Response) VisitStartBotCallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type StartBotCall409Response struct {
+}
+
+func (response StartBotCall409Response) VisitStartBotCallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type StartBotCall503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response StartBotCall503JSONResponse) VisitStartBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBotCallRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	CallId      string `json:"callId"`
+}
+
+type CancelBotCallResponseObject interface {
+	VisitCancelBotCallResponse(w http.ResponseWriter) error
+}
+
+type CancelBotCall200JSONResponse BotCall
+
+func (response CancelBotCall200JSONResponse) VisitCancelBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBotCall400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response CancelBotCall400JSONResponse) VisitCancelBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBotCall404Response struct {
+}
+
+func (response CancelBotCall404Response) VisitCancelBotCallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type CancelBotCall409Response struct {
+}
+
+func (response CancelBotCall409Response) VisitCancelBotCallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type CancelBotCall503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response CancelBotCall503JSONResponse) VisitCancelBotCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotExperienceRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	Params      ListBotExperienceParams
+}
+
+type ListBotExperienceResponseObject interface {
+	VisitListBotExperienceResponse(w http.ResponseWriter) error
+}
+
+type ListBotExperience200JSONResponse BotExperienceList
+
+func (response ListBotExperience200JSONResponse) VisitListBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotExperience400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ListBotExperience400JSONResponse) VisitListBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotExperience404Response struct {
+}
+
+func (response ListBotExperience404Response) VisitListBotExperienceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListBotExperience409Response struct {
+}
+
+func (response ListBotExperience409Response) VisitListBotExperienceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ListBotExperience503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ListBotExperience503JSONResponse) VisitListBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeBotExperienceRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	Body        *ChangeBotExperienceJSONRequestBody
+}
+
+type ChangeBotExperienceResponseObject interface {
+	VisitChangeBotExperienceResponse(w http.ResponseWriter) error
+}
+
+type ChangeBotExperience200JSONResponse BotExperience
+
+func (response ChangeBotExperience200JSONResponse) VisitChangeBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeBotExperience400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ChangeBotExperience400JSONResponse) VisitChangeBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeBotExperience404Response struct {
+}
+
+func (response ChangeBotExperience404Response) VisitChangeBotExperienceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ChangeBotExperience409Response struct {
+}
+
+func (response ChangeBotExperience409Response) VisitChangeBotExperienceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ChangeBotExperience503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ChangeBotExperience503JSONResponse) VisitChangeBotExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotTriggersRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+}
+
+type ListBotTriggersResponseObject interface {
+	VisitListBotTriggersResponse(w http.ResponseWriter) error
+}
+
+type ListBotTriggers200JSONResponse BotTriggerList
+
+func (response ListBotTriggers200JSONResponse) VisitListBotTriggersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotTriggers400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response ListBotTriggers400JSONResponse) VisitListBotTriggersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBotTriggers404Response struct {
+}
+
+func (response ListBotTriggers404Response) VisitListBotTriggersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListBotTriggers409Response struct {
+}
+
+func (response ListBotTriggers409Response) VisitListBotTriggersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ListBotTriggers503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response ListBotTriggers503JSONResponse) VisitListBotTriggersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBotTriggerRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	Body        *SaveBotTriggerJSONRequestBody
+}
+
+type SaveBotTriggerResponseObject interface {
+	VisitSaveBotTriggerResponse(w http.ResponseWriter) error
+}
+
+type SaveBotTrigger200JSONResponse BotTrigger
+
+func (response SaveBotTrigger200JSONResponse) VisitSaveBotTriggerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBotTrigger400JSONResponse struct {
+	InvalidRequestErrorJSONResponse
+}
+
+func (response SaveBotTrigger400JSONResponse) VisitSaveBotTriggerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveBotTrigger404Response struct {
+}
+
+func (response SaveBotTrigger404Response) VisitSaveBotTriggerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type SaveBotTrigger409Response struct {
+}
+
+func (response SaveBotTrigger409Response) VisitSaveBotTriggerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type SaveBotTrigger503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response SaveBotTrigger503JSONResponse) VisitSaveBotTriggerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBotTriggerRequestObject struct {
+	WorkspaceId string `json:"workspaceId"`
+	BotId       string `json:"botId"`
+	TriggerId   string `json:"triggerId"`
+}
+
+type DeleteBotTriggerResponseObject interface {
+	VisitDeleteBotTriggerResponse(w http.ResponseWriter) error
+}
+
+type DeleteBotTrigger200JSONResponse BotMutationResult
+
+func (response DeleteBotTrigger200JSONResponse) VisitDeleteBotTriggerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBotTrigger404Response struct {
+}
+
+func (response DeleteBotTrigger404Response) VisitDeleteBotTriggerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type DeleteBotTrigger503JSONResponse struct {
+	ServiceUnavailableErrorJSONResponse
+}
+
+func (response DeleteBotTrigger503JSONResponse) VisitDeleteBotTriggerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// Start desktop account login
@@ -43154,6 +44630,15 @@ type StrictServerInterface interface {
 	// Enable or disable one daemon-owned system Agent Target
 	// (PATCH /v1/agent-targets/{agentTargetID}/enabled)
 	SetSystemAgentTargetEnabled(ctx context.Context, request SetSystemAgentTargetEnabledRequestObject) (SetSystemAgentTargetEnabledResponseObject, error)
+
+	// (GET /v1/bots)
+	ListBots(ctx context.Context, request ListBotsRequestObject) (ListBotsResponseObject, error)
+
+	// (POST /v1/bots)
+	SaveBot(ctx context.Context, request SaveBotRequestObject) (SaveBotResponseObject, error)
+
+	// (DELETE /v1/bots/{botId})
+	DeleteBot(ctx context.Context, request DeleteBotRequestObject) (DeleteBotResponseObject, error)
 	// List CLI capabilities visible in the current context
 	// (GET /v1/cli/capabilities)
 	ListCliCapabilities(ctx context.Context, request ListCliCapabilitiesRequestObject) (ListCliCapabilitiesResponseObject, error)
@@ -43907,6 +45392,36 @@ type StrictServerInterface interface {
 	// Decide one Tutti-owned workflow checkpoint
 	// (POST /v1/workspaces/{workspaceID}/workflows/{workflowID}/checkpoints/{checkpointID}/decision)
 	DecideWorkspaceWorkflowCheckpoint(ctx context.Context, request DecideWorkspaceWorkflowCheckpointRequestObject) (DecideWorkspaceWorkflowCheckpointResponseObject, error)
+
+	// (GET /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context)
+	GetBotHandoffMaterials(ctx context.Context, request GetBotHandoffMaterialsRequestObject) (GetBotHandoffMaterialsResponseObject, error)
+
+	// (PUT /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context)
+	PutBotHandoffMaterials(ctx context.Context, request PutBotHandoffMaterialsRequestObject) (PutBotHandoffMaterialsResponseObject, error)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/calls)
+	ListBotCalls(ctx context.Context, request ListBotCallsRequestObject) (ListBotCallsResponseObject, error)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/calls)
+	StartBotCall(ctx context.Context, request StartBotCallRequestObject) (StartBotCallResponseObject, error)
+
+	// (DELETE /v1/workspaces/{workspaceId}/bots/{botId}/calls/{callId})
+	CancelBotCall(ctx context.Context, request CancelBotCallRequestObject) (CancelBotCallResponseObject, error)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/experience)
+	ListBotExperience(ctx context.Context, request ListBotExperienceRequestObject) (ListBotExperienceResponseObject, error)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/experience)
+	ChangeBotExperience(ctx context.Context, request ChangeBotExperienceRequestObject) (ChangeBotExperienceResponseObject, error)
+
+	// (GET /v1/workspaces/{workspaceId}/bots/{botId}/triggers)
+	ListBotTriggers(ctx context.Context, request ListBotTriggersRequestObject) (ListBotTriggersResponseObject, error)
+
+	// (POST /v1/workspaces/{workspaceId}/bots/{botId}/triggers)
+	SaveBotTrigger(ctx context.Context, request SaveBotTriggerRequestObject) (SaveBotTriggerResponseObject, error)
+
+	// (DELETE /v1/workspaces/{workspaceId}/bots/{botId}/triggers/{triggerId})
+	DeleteBotTrigger(ctx context.Context, request DeleteBotTriggerRequestObject) (DeleteBotTriggerResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -44739,6 +46254,89 @@ func (sh *strictHandler) SetSystemAgentTargetEnabled(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetSystemAgentTargetEnabledResponseObject); ok {
 		if err := validResponse.VisitSetSystemAgentTargetEnabledResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBots operation middleware
+func (sh *strictHandler) ListBots(w http.ResponseWriter, r *http.Request) {
+	var request ListBotsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBots(ctx, request.(ListBotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBotsResponseObject); ok {
+		if err := validResponse.VisitListBotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveBot operation middleware
+func (sh *strictHandler) SaveBot(w http.ResponseWriter, r *http.Request) {
+	var request SaveBotRequestObject
+
+	var body SaveBotJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveBot(ctx, request.(SaveBotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveBot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveBotResponseObject); ok {
+		if err := validResponse.VisitSaveBotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBot operation middleware
+func (sh *strictHandler) DeleteBot(w http.ResponseWriter, r *http.Request, botId string) {
+	var request DeleteBotRequestObject
+
+	request.BotId = botId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteBot(ctx, request.(DeleteBotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBotResponseObject); ok {
+		if err := validResponse.VisitDeleteBotResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -52439,6 +54037,316 @@ func (sh *strictHandler) DecideWorkspaceWorkflowCheckpoint(w http.ResponseWriter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideWorkspaceWorkflowCheckpointResponseObject); ok {
 		if err := validResponse.VisitDecideWorkspaceWorkflowCheckpointResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBotHandoffMaterials operation middleware
+func (sh *strictHandler) GetBotHandoffMaterials(w http.ResponseWriter, r *http.Request, workspaceId string, sessionId string) {
+	var request GetBotHandoffMaterialsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBotHandoffMaterials(ctx, request.(GetBotHandoffMaterialsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBotHandoffMaterials")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBotHandoffMaterialsResponseObject); ok {
+		if err := validResponse.VisitGetBotHandoffMaterialsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutBotHandoffMaterials operation middleware
+func (sh *strictHandler) PutBotHandoffMaterials(w http.ResponseWriter, r *http.Request, workspaceId string, sessionId string) {
+	var request PutBotHandoffMaterialsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.SessionId = sessionId
+
+	var body PutBotHandoffMaterialsJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutBotHandoffMaterials(ctx, request.(PutBotHandoffMaterialsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutBotHandoffMaterials")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutBotHandoffMaterialsResponseObject); ok {
+		if err := validResponse.VisitPutBotHandoffMaterialsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBotCalls operation middleware
+func (sh *strictHandler) ListBotCalls(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, params ListBotCallsParams) {
+	var request ListBotCallsRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBotCalls(ctx, request.(ListBotCallsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBotCalls")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBotCallsResponseObject); ok {
+		if err := validResponse.VisitListBotCallsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartBotCall operation middleware
+func (sh *strictHandler) StartBotCall(w http.ResponseWriter, r *http.Request, workspaceId string, botId string) {
+	var request StartBotCallRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+
+	var body StartBotCallJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartBotCall(ctx, request.(StartBotCallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartBotCall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartBotCallResponseObject); ok {
+		if err := validResponse.VisitStartBotCallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelBotCall operation middleware
+func (sh *strictHandler) CancelBotCall(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, callId string) {
+	var request CancelBotCallRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+	request.CallId = callId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelBotCall(ctx, request.(CancelBotCallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelBotCall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelBotCallResponseObject); ok {
+		if err := validResponse.VisitCancelBotCallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBotExperience operation middleware
+func (sh *strictHandler) ListBotExperience(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, params ListBotExperienceParams) {
+	var request ListBotExperienceRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBotExperience(ctx, request.(ListBotExperienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBotExperience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBotExperienceResponseObject); ok {
+		if err := validResponse.VisitListBotExperienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeBotExperience operation middleware
+func (sh *strictHandler) ChangeBotExperience(w http.ResponseWriter, r *http.Request, workspaceId string, botId string) {
+	var request ChangeBotExperienceRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+
+	var body ChangeBotExperienceJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeBotExperience(ctx, request.(ChangeBotExperienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeBotExperience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeBotExperienceResponseObject); ok {
+		if err := validResponse.VisitChangeBotExperienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBotTriggers operation middleware
+func (sh *strictHandler) ListBotTriggers(w http.ResponseWriter, r *http.Request, workspaceId string, botId string) {
+	var request ListBotTriggersRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBotTriggers(ctx, request.(ListBotTriggersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBotTriggers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBotTriggersResponseObject); ok {
+		if err := validResponse.VisitListBotTriggersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveBotTrigger operation middleware
+func (sh *strictHandler) SaveBotTrigger(w http.ResponseWriter, r *http.Request, workspaceId string, botId string) {
+	var request SaveBotTriggerRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+
+	var body SaveBotTriggerJSONRequestBody
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveBotTrigger(ctx, request.(SaveBotTriggerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveBotTrigger")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveBotTriggerResponseObject); ok {
+		if err := validResponse.VisitSaveBotTriggerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBotTrigger operation middleware
+func (sh *strictHandler) DeleteBotTrigger(w http.ResponseWriter, r *http.Request, workspaceId string, botId string, triggerId string) {
+	var request DeleteBotTriggerRequestObject
+
+	request.WorkspaceId = workspaceId
+	request.BotId = botId
+	request.TriggerId = triggerId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteBotTrigger(ctx, request.(DeleteBotTriggerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBotTrigger")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBotTriggerResponseObject); ok {
+		if err := validResponse.VisitDeleteBotTriggerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

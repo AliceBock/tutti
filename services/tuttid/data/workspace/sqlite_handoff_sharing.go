@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS agent_handoff_shared_commits (
   revision INTEGER NOT NULL,
   PRIMARY KEY (workspace_id, shared_id)
 );
+CREATE TABLE IF NOT EXISTS agent_handoff_materials (
+  workspace_id TEXT NOT NULL,
+  shared_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  epoch INTEGER NOT NULL,
+  items BLOB NOT NULL,
+  PRIMARY KEY (workspace_id, shared_id)
+);
 -- The destination receives ownership with its canonical session row. Pending
 -- reservations never become members, and a deleted source cannot grant it.
 CREATE TRIGGER IF NOT EXISTS trg_agent_handoff_share_on_destination_insert
@@ -61,7 +69,7 @@ func (s *SQLiteStore) GetHandoffShared(ctx context.Context, workspaceID, session
 		return handoffsharing.Snapshot{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	id, _, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sessionID)
+	id, _, _, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sessionID)
 	if err != nil {
 		return handoffsharing.Snapshot{}, err
 	}
@@ -83,7 +91,7 @@ func (s *SQLiteStore) readHandoffContext(ctx context.Context, workspaceID, sourc
 		return handoffsharing.Snapshot{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	id, members, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sourceID)
+	id, _, members, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sourceID)
 	if err != nil {
 		return handoffsharing.Snapshot{}, err
 	}
@@ -136,7 +144,7 @@ func (s *SQLiteStore) SaveHandoffSharedCommit(ctx context.Context, workspaceID, 
 		return handoffsharing.Snapshot{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	id, members, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sessionID)
+	id, _, members, err := resolveHandoffSharedScope(ctx, tx, workspaceID, sessionID)
 	if err != nil {
 		return handoffsharing.Snapshot{}, err
 	}
@@ -203,14 +211,14 @@ FROM agent_handoff_shared_commits WHERE workspace_id = ? AND shared_id = ?
 
 // Only live group membership grants access. A record pinned to two live
 // components remains conflicted until its ownership can be resolved.
-func resolveHandoffSharedScope(ctx context.Context, tx *sql.Tx, workspaceID, sessionID string) (string, []string, error) {
+func resolveHandoffSharedScope(ctx context.Context, tx *sql.Tx, workspaceID, sessionID string) (string, string, []string, error) {
 	liveGroups, err := queryLiveAgentSessionHandoffGroupIDs(ctx, tx, workspaceID)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	group := liveGroups[sessionID]
 	if group == "" {
-		return "", nil, handoffsharing.ErrGroupNotFound
+		return "", "", nil, handoffsharing.ErrGroupNotFound
 	}
 	var members []string
 	for id, root := range liveGroups {
@@ -221,7 +229,7 @@ func resolveHandoffSharedScope(ctx context.Context, tx *sql.Tx, workspaceID, ses
 	rows, err := tx.QueryContext(ctx,
 		"SELECT session_id, shared_id FROM agent_handoff_shared_members WHERE workspace_id = ?", workspaceID)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	defer rows.Close()
 	var sharingID string
@@ -229,12 +237,12 @@ func resolveHandoffSharedScope(ctx context.Context, tx *sql.Tx, workspaceID, ses
 	for rows.Next() {
 		var id, candidate string
 		if err := rows.Scan(&id, &candidate); err != nil {
-			return "", nil, err
+			return "", "", nil, err
 		}
 		switch root := liveGroups[id]; {
 		case root == group:
 			if sharingID != "" && sharingID != candidate {
-				return "", nil, handoffsharing.ErrConflict
+				return "", "", nil, handoffsharing.ErrConflict
 			}
 			sharingID = candidate
 		case root != "":
@@ -242,10 +250,10 @@ func resolveHandoffSharedScope(ctx context.Context, tx *sql.Tx, workspaceID, ses
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	if otherGroups[sharingID] {
-		return "", nil, handoffsharing.ErrConflict
+		return "", "", nil, handoffsharing.ErrConflict
 	}
-	return sharingID, members, nil
+	return sharingID, group, members, nil
 }

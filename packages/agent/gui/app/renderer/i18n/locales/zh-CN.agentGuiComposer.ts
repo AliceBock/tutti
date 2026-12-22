@@ -1,4 +1,10 @@
 export const zhCNAgentGuiComposer = {
+  botRunning: "运行中",
+  botCanceled: "已取消",
+  botCancel: "取消 Bot 调用",
+  botCancelFailed: "取消 Bot 调用失败",
+  botCallFailed: "Bot 调用失败，请检查选中的 Bot、引用和 Agent 设置",
+  copyBotReference: "复制 Bot 消息引用",
   sessionOrchestrator: {
     name: "Orchestrator",
     configure: "配置 Orchestrator",

@@ -719,6 +719,9 @@ func (w *tuttiWiring) Close() error {
 	if w == nil {
 		return nil
 	}
+	if w.api.Bots != nil {
+		w.api.Bots.Close()
+	}
 	w.stopTuttiModeWatchdogWorker()
 	if w.desktopUpdateAdmission != nil {
 		w.desktopUpdateAdmission.Close()

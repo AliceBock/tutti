@@ -123,6 +123,10 @@ export class WorkspaceAgentActivityService
     Promise<AgentActivitySnapshot>
   >();
   private readonly sessionReplayActivityBridge: AgentSessionReplayActivityBridge;
+  get bots() {
+    return this.dependencies.tuttidClient.bots;
+  }
+
   constructor(dependencies: WorkspaceAgentActivityServiceDependencies) {
     super(dependencies);
     this.dependencies = dependencies;

@@ -2,10 +2,14 @@ import {
   Fragment,
   useCallback,
   useContext,
+  useState,
   type JSX,
   type ReactNode
 } from "react";
-import { toast } from "@tutti-os/ui-system";
+import { Button, toast } from "@tutti-os/ui-system";
+import { Link2 } from "lucide-react";
+import { useOptionalAgentGUIRuntime } from "../../../agentActivityRuntime";
+import { translate } from "../../../i18n";
 import { AgentPlanCard } from "./AgentPlanCard";
 import { AgentCollaborationRow } from "./AgentCollaborationRow";
 import { useOptionalAgentHostApi } from "../../../agentActivityHost";
@@ -38,6 +42,7 @@ import { AgentTuttiModeCheckpointWakeCard } from "./AgentTuttiModeCheckpointWake
 import { AgentTuttiPlanIssueLinkCard } from "./AgentTuttiPlanIssueLinkCard";
 import { RawTimelineJsonDisclosure } from "./RawTimelineJsonDisclosure";
 import styles from "../../../agent-gui/agentGuiNode/AgentGUIConversation.styles";
+import type { WorkspaceAgentActivityTimelineItem } from "../../workspaceAgentTimelineTypes";
 import { AgentUserImageGrid } from "./AgentMessageImages";
 import { AgentSelectedTextChip } from "./AgentSelectedTextChip";
 import {
@@ -93,6 +98,8 @@ export function AgentMessageBlock({
 }: AgentMessageBlockProps): JSX.Element {
   "use memo";
   const agentHostApi = useOptionalAgentHostApi();
+  const runtime = useOptionalAgentGUIRuntime();
+  const botMentions = runtime?.trySubmitBotMention;
   const renderReplyAction = useContext(AgentReplyActionContext);
   const isUser = row.speaker === "user";
   const {
@@ -234,105 +241,138 @@ export function AgentMessageBlock({
       !isUser && !message.visibleError
         ? recoverVisibleErrorFromMessage(message, provider)
         : null;
+    const botStatusItem = message.sourceTimelineItems?.find(
+      (item) =>
+        item.eventId.startsWith("bot-reply:") &&
+        (item.status === "running" || item.status === "canceled")
+    );
     const replyAction =
-      !isUser && message.isTurnFinalText && message.copyText && !recoveredError
+      !botStatusItem &&
+      !isUser &&
+      message.isTurnFinalText &&
+      message.copyText &&
+      !recoveredError
         ? renderReplyAction?.({
             id: message.id,
             text: message.copyText,
             turnId: message.turnId
           })
         : null;
-    const messageFooterAction = replyAction ? (
-      <>
-        {replyAction}
-        {rowFooterAction}
-      </>
-    ) : (
-      rowFooterAction
+    const referenceSource = message.sourceTimelineItems?.find(
+      (item) =>
+        item.itemType === "message.assistant" ||
+        item.itemType === "message.user"
     );
-    const renderedContent =
-      isUser &&
+    const botReferenceAction =
+      !botStatusItem && botMentions && message.copyText && referenceSource ? (
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={translate("agentHost.agentGui.copyBotReference")}
+          onClick={() =>
+            void handleCopyMessageText(
+              `[[message:${encodeURIComponent(referenceSource.agentSessionId)}/${encodeURIComponent(referenceSource.eventId)}]]`
+            )
+          }
+        >
+          <Link2 size={14} aria-hidden />
+        </Button>
+      ) : null;
+    const messageFooterAction =
+      replyAction || botReferenceAction ? (
+        <>
+          {replyAction}
+          {botReferenceAction}
+          {rowFooterAction}
+        </>
+      ) : (
+        rowFooterAction
+      );
+    const renderedContent = botStatusItem ? (
+      <BotCallStatus item={botStatusItem} cancel={runtime?.cancelBotCall} />
+    ) : isUser &&
       message.contentKind === "selected-text" &&
       message.selectedText ? (
-        <AgentSelectedTextChip selectedText={message.selectedText} />
-      ) : isUser && message.contentKind === "image-grid" ? (
-        <AgentUserImageGrid message={message} />
-      ) : isUser &&
-        message.contentKind === "tutti-checkpoint-wake" &&
-        message.checkpointWake ? (
-        <AgentTuttiModeCheckpointWakeCard
-          checkpointWake={message.checkpointWake}
-          fullText={message.body}
-        />
-      ) : isUser ? (
-        <AgentRichTextReadonly
-          value={message.body}
-          documentCacheKey={message.id}
-          className={`workspace-agents-status-panel__detail-user-message ${styles.userMessageBubble}`}
-          editorClassName="text-[inherit]"
-          onLinkClick={handleLinkClick}
-          availableSkills={availableSkills}
-          workspaceAppIcons={workspaceAppIcons}
-        />
-      ) : message.contentKind === "tutti-plan-issue-link" &&
-        message.planIssueLink ? (
-        <AgentTuttiPlanIssueLinkCard
-          planIssueLink={message.planIssueLink}
-          workspaceRoot={workspaceRoot}
-          basePath={basePath}
-          onLinkAction={onLinkAction}
-          workspaceAppIcons={workspaceAppIcons}
-        />
-      ) : message.visibleError ? (
-        <AgentVisibleErrorMessage
-          message={message}
-          onAuthLogin={onAuthLogin}
-          onExternalLink={handleExternalLinkClick}
-        />
-      ) : recoveredError ? (
-        <AgentVisibleErrorMessage
-          message={recoveredError}
-          onAuthLogin={onAuthLogin}
-          onExternalLink={handleExternalLinkClick}
-        />
-      ) : message.systemNotice ? (
-        <AgentSystemNoticeMessage message={message} />
-      ) : message.contentKind === "collaboration" && message.collaboration ? (
-        <AgentCollaborationRow
-          collaboration={message.collaboration}
-          workspaceRoot={workspaceRoot}
-          basePath={basePath}
-          onLinkAction={onLinkAction}
-          workspaceAppIcons={workspaceAppIcons}
-        />
-      ) : message.contentKind === "plan" ? (
-        <AgentPlanCardMessage
-          message={message}
-          workspaceRoot={workspaceRoot}
-          basePath={basePath}
-          onLinkAction={onLinkAction}
-          workspaceAppIcons={workspaceAppIcons}
-        />
-      ) : (
-        <AgentMessageMarkdown
-          content={message.body}
-          documentCacheKey={message.id}
-          className={styles.assistantMarkdown}
-          onLinkAction={onLinkAction}
-          workspaceLinkContext={{
-            workspaceRoot,
-            basePath,
-            source: "agent-markdown"
-          }}
-          workspaceAppIcons={workspaceAppIcons}
-          enableImageZoom
-          streaming={
-            isActiveTurn ||
-            message.statusKind === "working" ||
-            message.statusKind === "waiting"
-          }
-        />
-      );
+      <AgentSelectedTextChip selectedText={message.selectedText} />
+    ) : isUser && message.contentKind === "image-grid" ? (
+      <AgentUserImageGrid message={message} />
+    ) : isUser &&
+      message.contentKind === "tutti-checkpoint-wake" &&
+      message.checkpointWake ? (
+      <AgentTuttiModeCheckpointWakeCard
+        checkpointWake={message.checkpointWake}
+        fullText={message.body}
+      />
+    ) : isUser ? (
+      <AgentRichTextReadonly
+        value={message.body}
+        documentCacheKey={message.id}
+        className={`workspace-agents-status-panel__detail-user-message ${styles.userMessageBubble}`}
+        editorClassName="text-[inherit]"
+        onLinkClick={handleLinkClick}
+        availableSkills={availableSkills}
+        workspaceAppIcons={workspaceAppIcons}
+      />
+    ) : message.contentKind === "tutti-plan-issue-link" &&
+      message.planIssueLink ? (
+      <AgentTuttiPlanIssueLinkCard
+        planIssueLink={message.planIssueLink}
+        workspaceRoot={workspaceRoot}
+        basePath={basePath}
+        onLinkAction={onLinkAction}
+        workspaceAppIcons={workspaceAppIcons}
+      />
+    ) : message.visibleError ? (
+      <AgentVisibleErrorMessage
+        message={message}
+        onAuthLogin={onAuthLogin}
+        onExternalLink={handleExternalLinkClick}
+      />
+    ) : recoveredError ? (
+      <AgentVisibleErrorMessage
+        message={recoveredError}
+        onAuthLogin={onAuthLogin}
+        onExternalLink={handleExternalLinkClick}
+      />
+    ) : message.systemNotice ? (
+      <AgentSystemNoticeMessage message={message} />
+    ) : message.contentKind === "collaboration" && message.collaboration ? (
+      <AgentCollaborationRow
+        collaboration={message.collaboration}
+        workspaceRoot={workspaceRoot}
+        basePath={basePath}
+        onLinkAction={onLinkAction}
+        workspaceAppIcons={workspaceAppIcons}
+      />
+    ) : message.contentKind === "plan" ? (
+      <AgentPlanCardMessage
+        message={message}
+        workspaceRoot={workspaceRoot}
+        basePath={basePath}
+        onLinkAction={onLinkAction}
+        workspaceAppIcons={workspaceAppIcons}
+      />
+    ) : (
+      <AgentMessageMarkdown
+        content={message.body}
+        documentCacheKey={message.id}
+        className={styles.assistantMarkdown}
+        onLinkAction={onLinkAction}
+        workspaceLinkContext={{
+          workspaceRoot,
+          basePath,
+          source: "agent-markdown"
+        }}
+        workspaceAppIcons={workspaceAppIcons}
+        enableImageZoom
+        streaming={
+          isActiveTurn ||
+          message.statusKind === "working" ||
+          message.statusKind === "waiting"
+        }
+      />
+    );
     const editor =
       isEditingTarget && editState && editRetry ? (
         <AgentUserMessageEditor
@@ -503,5 +543,59 @@ function AgentPlanCardMessage({
         enableImageZoom
       />
     </AgentPlanCard>
+  );
+}
+
+function BotCallStatus({
+  item,
+  cancel
+}: {
+  item: WorkspaceAgentActivityTimelineItem;
+  cancel?: (input: {
+    workspaceId: string;
+    botId: string;
+    callId: string;
+  }) => Promise<void>;
+}) {
+  const [canceling, setCanceling] = useState(false);
+  const { botId, botCallId: callId, botName } = item.payload ?? {};
+  const workspaceId = item.workspaceId;
+  const running = item.status === "running";
+  return (
+    <div className="flex items-center gap-2">
+      <span role="status">
+        {typeof botName === "string" ? botName : ""}
+        {" · "}
+        {translate(
+          running
+            ? "agentHost.agentGui.botRunning"
+            : "agentHost.agentGui.botCanceled"
+        )}
+      </span>
+      {running &&
+      cancel &&
+      workspaceId &&
+      typeof botId === "string" &&
+      typeof callId === "string" ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={canceling}
+          onClick={async () => {
+            setCanceling(true);
+            try {
+              await cancel({ workspaceId, botId, callId });
+            } catch {
+              toast.error(translate("agentHost.agentGui.botCancelFailed"));
+            } finally {
+              setCanceling(false);
+            }
+          }}
+        >
+          {translate("agentHost.agentGui.botCancel")}
+        </Button>
+      ) : null}
+    </div>
   );
 }

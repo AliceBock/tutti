@@ -33,6 +33,7 @@ func (resolver agentSessionCLIProjectionResolver) ResolveAgentSessionCapabilityP
 		return cliservice.AgentSessionCapabilityProjection{}, nil
 	}
 	return cliservice.AgentSessionCapabilityProjection{
+		DenyAll:    projection.DenyAll,
 		AllowedIDs: append([]string(nil), projection.AllowedIDs...),
 		IncludeIntegrationIDs: append(
 			[]string(nil), projection.IncludeIntegrationIDs...,

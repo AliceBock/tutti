@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	activityshared "github.com/tutti-os/tutti/packages/agent/daemon/activity/events"
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
 func appServerThreadReasoningSummaryConfig(model string) string {
@@ -14,6 +15,21 @@ func appServerThreadReasoningSummaryConfig(model string) string {
 		return "auto"
 	}
 	return ""
+}
+
+func codexToolAuthority(session Session) (mode string, fixed bool) {
+	value := session.RuntimeContext[canonical.FixedToolAuthorityRuntimeContextKey]
+	switch value {
+	case "auto":
+		if session.PermissionModeID == "auto" {
+			return "auto", true
+		}
+		return "read-only", true
+	case "read-only", true:
+		return "read-only", true
+	default:
+		return session.PermissionModeID, false
+	}
 }
 
 func appServerThreadStartParams(session Session, cwd string) map[string]any {
@@ -37,13 +53,16 @@ func appServerThreadStartParams(session Session, cwd string) map[string]any {
 	if len(config) > 0 {
 		params["config"] = config
 	}
-	if approvalPolicy := codexAppServerApprovalPolicy(session.PermissionModeID); approvalPolicy != "" {
+	mode, fixed := codexToolAuthority(session)
+	if approvalPolicy := codexAppServerApprovalPolicy(mode); approvalPolicy != "" {
 		params["approvalPolicy"] = approvalPolicy
 	}
-	if sandbox := codexAppServerSandboxMode(session.PermissionModeID); sandbox != "" {
+	if sandbox := codexAppServerSandboxMode(mode); sandbox != "" {
 		params["sandbox"] = sandbox
 	}
-	if approvalsReviewer := codexAppServerApprovalsReviewer(session.PermissionModeID); approvalsReviewer != "" {
+	if fixed {
+		params["approvalPolicy"] = "never"
+	} else if approvalsReviewer := codexAppServerApprovalsReviewer(mode); approvalsReviewer != "" {
 		params["approvalsReviewer"] = approvalsReviewer
 	}
 	return params
@@ -94,13 +113,21 @@ func appServerTurnStartParams(
 	if summary := codexACPReasoningSummaryOverride(settings.Model); summary != "" {
 		params["summary"] = summary
 	}
-	if approvalPolicy := codexAppServerApprovalPolicy(session.PermissionModeID); approvalPolicy != "" {
+	mode, fixed := codexToolAuthority(session)
+	if approvalPolicy := codexAppServerApprovalPolicy(mode); approvalPolicy != "" {
 		params["approvalPolicy"] = approvalPolicy
 	}
-	if sandboxPolicy := codexAppServerSandboxPolicy(session.PermissionModeID, commandNetworkAccess); sandboxPolicy != nil {
+	if sandboxPolicy := codexAppServerSandboxPolicy(mode, commandNetworkAccess && !fixed); sandboxPolicy != nil {
+		if fixed && mode == "auto" {
+			sandboxPolicy["writableRoots"] = []string{}
+			sandboxPolicy["excludeTmpdirEnvVar"] = true
+			sandboxPolicy["excludeSlashTmp"] = true
+		}
 		params["sandboxPolicy"] = sandboxPolicy
 	}
-	if approvalsReviewer := codexAppServerApprovalsReviewer(session.PermissionModeID); approvalsReviewer != "" {
+	if fixed {
+		params["approvalPolicy"] = "never"
+	} else if approvalsReviewer := codexAppServerApprovalsReviewer(mode); approvalsReviewer != "" {
 		params["approvalsReviewer"] = approvalsReviewer
 	}
 	return params

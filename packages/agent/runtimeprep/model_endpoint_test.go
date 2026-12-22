@@ -1,9 +1,59 @@
 package runtimeprep
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestBotCodexConfigProjectsInstructionsWithoutUserCapabilities(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(config, []byte("[mcp_servers.user]\ncommand = \"user-tool\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	input := PrepareInput{
+		AgentInstructions:           "Core instruction\nApproved Skill: check citations.",
+		PermissionModeID:            "read-only",
+		CommandCapabilityProjection: &CommandCapabilityProjection{DenyAll: true},
+	}
+	if err := ensureCodexSessionConfig(config, input); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configText := string(content)
+	want := `developer_instructions = "Core instruction\nApproved Skill: check citations."`
+	if !strings.Contains(configText, want) || !strings.Contains(configText, "shell_tool = false") ||
+		strings.Contains(configText, "mcp_servers.user") {
+		t.Fatalf("unexpected Bot config:\n%s", content)
+	}
+}
+
+func TestBotCodexWriteConfigKeepsSessionSandboxAndShell(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "config.toml")
+	input := PrepareInput{
+		PermissionModeID:            "auto",
+		CommandCapabilityProjection: &CommandCapabilityProjection{DenyAll: true},
+	}
+	if err := ensureCodexSessionConfig(config, input); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configText := string(content)
+	if !strings.Contains(configText, "unified_exec = false") || strings.Contains(configText, "shell_tool = false") {
+		t.Fatalf("unexpected scoped write tool configuration:\n%s", content)
+	}
+	if got := strings.Contains(configText, "[windows]\nsandbox = \"unelevated\""); got != (runtime.GOOS == "windows") {
+		t.Fatalf("unexpected platform sandbox configuration:\n%s", content)
+	}
+}
 
 func TestCodexConfigWithModelPlanEndpointRewritesProvider(t *testing.T) {
 	t.Parallel()
