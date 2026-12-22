@@ -60,23 +60,23 @@ function bindingArgs(
 
 function turnInstruction(profile: SessionOrchestrator, targetId: string) {
   return [
-    "Tutti Orchestrator (this turn only). Infer intent from the user's words and context, including negation. Discuss/plan by default. Explicit user model or Agent choices override these assignments for this turn.",
+    "Tutti Orchestrator (this turn). User Agent/model/role and delegation choices override defaults. Infer scope from context. Respect negation and approvals. Discuss if unclear.",
+    "Direct: handle routine work yourself (clean commit/merge, restart, small edits). Batch safe steps with prechecks, stop on failure and verify.",
     profile.planner.agentTargetId === targetId
       ? "Plan: you."
       : "Plan: delegate discussion and planning to " +
         bindingArgs("plan", profile.planner) +
         ".",
-    "Execute (implement/change code): " +
+    "Execute: delegate substantial, context-heavy or iterative work to " +
       bindingArgs("execute", profile.executor) +
       ".",
-    "Review (independent, read only): " +
+    "Review: delegate requested reviews (independent, read-only) to " +
       bindingArgs("review", profile.reviewer) +
       ".",
-    "Delegate only requested phases. Send minimal context. Never open a standalone session or substitute another model. Review is read-only.",
-    "Prefer a native subagent only for the same Agent (" +
+    "Delegate only requested work with minimal context. Prefer a native subagent only on " +
       JSON.stringify(targetId) +
-      ") when it supports the exact model, effort and permissions. Wait for its result.",
-    "Otherwise use tutti-dev (or tutti) agent start with the exact --child-role and arguments above, --prompt and --json. Never omit --child-role or add --show. Use agent wait --session-id <id> --json until settled. Report results and actual model here. If unavailable report the blocker."
+      " with exact model, effort and permissions.",
+    "Else use tutti-dev (or tutti) agent start with exact --child-role args, --prompt and --json, then agent wait --session-id <id> --json. No --show, standalone sessions or substitutions. Await completion. Report result and actual model here or blocker."
   ].join("\n");
 }
 

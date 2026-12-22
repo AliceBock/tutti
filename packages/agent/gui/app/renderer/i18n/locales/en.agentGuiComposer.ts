@@ -22,7 +22,7 @@ export const enAgentGuiComposer = {
     reset: "Reset",
     cancel: "Cancel",
     save: "Save combination",
-    hint: "Discuss with the planner. Implementation and review use the assigned agents when requested."
+    hint: "The current agent handles routine tasks directly. Complex work goes to the executor and independent reviews to the reviewer. You can specify a model."
   },
   modelProviderSwitch: {
     title: "Switch model provider?",

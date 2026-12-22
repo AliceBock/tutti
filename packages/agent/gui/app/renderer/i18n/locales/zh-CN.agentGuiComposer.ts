@@ -21,7 +21,7 @@ export const zhCNAgentGuiComposer = {
     reset: "恢复默认",
     cancel: "取消",
     save: "保存组合",
-    hint: "与规划模型对话，需要写代码或审核时调用对应的 Agent 和模型"
+    hint: "简单操作由当前 Agent 直接完成，复杂任务交给执行 Agent，独立审核交给审核 Agent。你也可以直接指定模型"
   },
   modelProviderSwitch: {
     title: "切换模型供应商？",

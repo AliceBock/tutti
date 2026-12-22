@@ -565,7 +565,14 @@ describe("existing-session prompt submission", () => {
         displayPrompt: content[0]!.text,
         runtimeContent: expect.arrayContaining([
           expect.objectContaining({
-            text: expect.stringContaining("--agent-id local:b --model m3")
+            text: expect.stringMatching(
+              /iterative.*--child-role execute --agent-id local:a --model m2/i
+            )
+          }),
+          expect.objectContaining({
+            text: expect.stringMatching(
+              /read.only.*--child-role review --agent-id local:b --model m3/i
+            )
           })
         ]),
         requiredSettingsPatch: { model: "m1", reasoningEffort: "high" }

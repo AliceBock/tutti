@@ -22,6 +22,43 @@ import { useAgentGUINewConversationActivation } from "./useAgentGUINewConversati
 import { useAgentGUISubmitInteractionActions } from "./useAgentGUISubmitInteractionActions";
 
 describe("P0 new-conversation placement scenarios", () => {
+  it("keeps a routine merge request visible and sends direct execution guidance to the planner", async () => {
+    const scenario = renderNewConversationScenario({
+      activeConversation: null,
+      initialHomeProjectPath: null,
+      userProjects: []
+    });
+    const text = "提交、合并到主干，不重启";
+    const targetId = createLocalAgentGUIAgentTarget("codex").targetId;
+    const planner = {
+      agentTargetId: targetId,
+      model: "m1",
+      reasoningEffort: "high"
+    };
+    act(() => scenario.requestNewConversation());
+    act(() =>
+      scenario.submitPrompt([{ type: "text", text }], undefined, {
+        orchestrator: {
+          targetId,
+          profile: {
+            planner,
+            executor: { ...planner, model: "m2" },
+            reviewer: planner
+          }
+        }
+      })
+    );
+
+    expect(await scenario.waitForActivation()).toMatchObject({
+      settings: { model: "m1", reasoningEffort: "high" },
+      initialDisplayPrompt: text,
+      initialContent: [
+        { type: "text", text },
+        { type: "text", text: expect.stringMatching(/direct.*routine.*merge/i) }
+      ]
+    });
+  });
+
   it("does not persist a provisional session before canonical confirmation", async () => {
     const scenario = renderNewConversationScenario({
       activeConversation: null,

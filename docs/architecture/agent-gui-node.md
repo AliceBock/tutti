@@ -47,7 +47,18 @@ workspace workflow and role profile.
 At ordinary submission, keep the visible prompt and queue draft separate from
 the runtime-only role instructions. Local planning uses explicit create
 settings or the existing settings-before-send lane. A mismatched model or
-effort in the returned session blocks that send. The current Agent interprets intent and delegates only requested work.
+effort in the returned session blocks that send.
+
+The current Agent infers the requested scope from context on each turn.
+Explicit Agent, model, role and delegation choices take precedence. Routine
+operations such as a clean merge or a small edit stay with the current Agent.
+It can batch predictable steps while preserving preconditions, approvals,
+failure stops and verification. Substantial or context-heavy work and
+iterative debugging go to Execute. A merge that reveals conflicts can thus
+change the routing of the remaining authorized work. Requested independent
+reviews go to Review and remain read-only. These are instructions to the
+model, with no keyword classifier or separate routing request.
+
 For the same target it may use a native subagent if the requested model,
 effort and permissions are supported. Otherwise it calls `agent start` with
 `--child-role plan|execute|review` and the exact target and settings.
