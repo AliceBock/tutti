@@ -179,7 +179,11 @@ func (a *standardACPAdapter) Start(ctx context.Context, session Session) ([]acti
 		})
 		return nil, err
 	}
-	if err := a.applyACPMode(ctx, client, session, a.startupModeID(session)); err != nil {
+	startupMode, err := a.botStartupMode(session, a.startupModeID(session))
+	if err != nil {
+		return nil, err
+	}
+	if err := a.applyACPMode(ctx, client, session, startupMode); err != nil {
 		a.logStandardACPStartupDiagnostics("session_mode.failed", map[string]any{
 			"room_id":             session.RoomID,
 			"agent_session_id":    session.AgentSessionID,
@@ -383,8 +387,11 @@ func (a *standardACPAdapter) resumeLocked(ctx context.Context, session Session) 
 	if err := a.applySessionConfigOptions(ctx, client, session, loadSessionResult); err != nil {
 		return err
 	}
-	targetModeID := a.startupModeID(session)
-	if standardACPResumeModeMatchesPersistedSelection(session, targetModeID) {
+	targetModeID, err := a.botStartupMode(session, a.startupModeID(session))
+	if err != nil {
+		return err
+	}
+	if !isIsolatedACPBot(session) && standardACPResumeModeMatchesPersistedSelection(session, targetModeID) {
 		a.setSessionCurrentMode(session.AgentSessionID, targetModeID)
 	}
 	if err := a.applyACPMode(ctx, client, session, targetModeID); err != nil {
@@ -545,6 +552,9 @@ func (a *standardACPAdapter) startClient(
 	if a == nil || a.transport == nil {
 		return nil, nil, false, errors.New("ACP process transport is unavailable")
 	}
+	if isIsolatedACPBot(session) {
+		allowAttachedCheckpoint = false
+	}
 	command := append([]string(nil), a.config.command...)
 	env := append(a.config.env(session), session.Env...)
 	if a.config.commandResolver != nil {
@@ -595,6 +605,10 @@ func (a *standardACPAdapter) startClient(
 			cleanupPreparedLaunch(cleanup)
 			return nil, nil, false, err
 		}
+	}
+	if err := prepareStandardACPBotProcess(&spec, session); err != nil {
+		cleanupPreparedLaunch(cleanup)
+		return nil, nil, false, err
 	}
 	processStartedAt := time.Now()
 	a.logStandardACPStartupDiagnostics("process_start.start", map[string]any{

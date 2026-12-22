@@ -78,7 +78,7 @@ func (a *standardACPAdapter) applyACPMode(ctx context.Context, client *acpClient
 			"elapsed_ms":          time.Since(setModeStartedAt).Milliseconds(),
 			"error":               err.Error(),
 		})
-		if a.config.failOnSetModeError {
+		if a.config.failOnSetModeError || isIsolatedACPBot(session) {
 			return fmt.Errorf("agent session ACP mode confirmation failed: %w", err)
 		}
 		slog.Warn("agent session ACP mode was not confirmed; continuing",

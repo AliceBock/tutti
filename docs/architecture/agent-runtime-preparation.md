@@ -133,8 +133,8 @@ OpenCode config layers.
 Agent Extensions may declare a constrained `runtimePrep` overlay in the signed
 composer profile when a provider needs a per-session home or config merge. The
 service validates that declaration before launch and passes it through
-`PrepareInput.ExtensionRuntimePrep`; runtimeprep must not branch on extension
-provider IDs. The overlay can write the standard instructions file, create a
+`PrepareInput.ExtensionRuntimePrep`. The ordinary extension overlay is
+provider-neutral. It can write the standard instructions file, create a
 session-scoped home, copy declared opaque files from a user home source, expose
 the home through one validated environment variable, materialize Tutti-managed
 skills into session-scoped roots derived from the extension's declared workspace
@@ -185,6 +185,21 @@ There is no provider-ID migration branch to remove; if Hermes later exposes a
 native ACP/runtime option for additive skill roots and home isolation, remove the
 signed `runtimePrep` declaration from the Hermes package and let the generic
 instruction/skill preparer handle it like other ACP extensions.
+
+A Bot runtime is prepared through the private ACP path when the daemon's
+Bot policy requires isolated ACP state. Its profile lives in `bot-acp` beneath
+the canonical Bot Session runtime root. The Bot discussion determines the
+Session identity. The daemon uses the same preparation for creation and
+resume, including after a daemon restart. The standard ACP adapter applies
+the provider's private root and launch mode to the final subprocess arguments
+and environment. Metadata from Bot definitions, Orca files, and ordinary
+extension overlays cannot choose that path or raise a call's permission.
+
+Only supported authentication artifacts and Hermes model connection settings
+are seeded from existing installations. The Bot prepares its own history and
+configuration at the workspace boundary. Hermes automatic memory and user
+profile injection are disabled. The Bot's authorized instructions, skills,
+references, and experience are sent by Tutti for the current discussion.
 
 Product-owned responsibilities remain outside the module:
 

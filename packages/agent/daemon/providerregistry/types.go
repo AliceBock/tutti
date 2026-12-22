@@ -197,7 +197,8 @@ const (
 	BotWorkspaceWrite = "workspace-write"
 	BotFullAccess     = "full-access"
 
-	BotMemoryDisabled = "disabled"
+	BotMemoryDisabled    = "disabled"
+	BotMemoryIsolatedACP = "isolated-acp"
 )
 
 // BotRuntimePolicy records execution modes separately from native memory.

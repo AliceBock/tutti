@@ -8,7 +8,7 @@ Bot 定义属于当前 Tutti 本地用户。Agent 会话侧栏在搜索和新建
 2. 在 Agent 会话侧栏的 **Bot** 分区点 **+** 新建，或通过 **管理 Bot** 打开目录。点击 Bot 行直接进入该 Bot 的独立对话和详情。可以新建空白定义、从审查员和研究员模板创建，也可以导入选中的 Orca Bot 目录。目录应含 `bot.json`，建议含 `SOUL.md`。导入只复制选中的文本，原目录和工作区 Agent 设置保持原样。
 3. 明确选择 Agent 来源，保存名称、职责、权限上限、可选模型和推理强度。模型留空时采用所选 Agent 的模型设置。更换来源会清空模型、推理强度和之前选定的提权。支持只读的运行时默认选只读。仅支持完整权限的运行时，须先自行选择该权限才能保存。Bot 面板留空来源会话 ID，即可发送独立消息和查看历史。
 
-Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.md` 可导入。支持 Orca 的 `claude`、`claude-code` 和 `codex` 标识。缺少来源或来源不可用时，须显式选择 Agent，替换时重新指定模型和推理强度。导入默认只读。所选 `MEMORY.md` 和 `memory/` 文本在独立对话范围内可检索为候选资料。导入后可展开预览 `skills/<名称>/SKILL.md`，逐项勾选后保存。已启用的文本指令总量上限为 12 KB。撤回 Skill 后，下一次调用使用新的运行会话。附带脚本、外部工具、授权和计划默认禁用。Tutti 自带的模板没有个人记忆或连接。Orca 的导入发现和配置计划是另一套流程，Tutti 读用户选中的已有 Bot 目录。 [Orca 创建说明](https://orca.dev/docs/bots) · [Orca 导入说明](https://orca.dev/docs/bots/import)
+Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.md` 可导入。支持 `claude`、`claude-code`、`codex` 及已安装扩展的 `antigravity`、`qoder`、`dsh`、`hermes` 标识。缺少来源或来源不可用时，须显式选择 Agent，替换时重新指定模型和推理强度。能用只读模式的导入默认只读。仅支持完整权限的导入保留待确认的权限选项，须由用户在 Tutti 中选择。所选 `MEMORY.md` 和 `memory/` 文本在独立对话范围内可检索为候选资料。导入后可展开预览 `skills/<名称>/SKILL.md`，逐项勾选后保存。已启用的文本指令总量上限为 12 KB。撤回 Skill 后，下一次调用使用新的运行会话。附带脚本、外部工具、授权和计划默认禁用。Tutti 自带的模板没有个人记忆或连接。Orca 的导入发现和配置计划是另一套流程，Tutti 读用户选中的已有 Bot 目录。 [Orca 创建说明](https://orca.dev/docs/bots) · [Orca 导入说明](https://orca.dev/docs/bots/import)
 
 ## Agent 来源
 
@@ -19,9 +19,13 @@ Bot 表单、保存和调用使用 daemon 的运行时能力判定。工作区�
 | Codex、Tutti Agent                                   | 只读、项目写入、完整权限。使用专属 app-server 目录，关闭原生自动记忆，启动和恢复均核对运行时报告的目录          |
 | Claude Code                                          | 只读和完整权限。使用专属 SDK 配置，关闭原生自动记忆及个人配置。只读关闭原生工具。完整权限启用所选的本地读写工具 |
 | Kimi Code                                            | 普通 Agent 会话。已验证 0.34.0 的原生目录分离，Bot 的模型、凭据、核心指令及 Windows 配置仍需完整链路验证        |
-| DeepSeek Harness、Google Antigravity、Qoder          | 普通 Agent 会话。当前尚未验证 ACP 启动与恢复能始终关闭或按组隔离原生记忆                                        |
-| Hermes Agent                                         | Bot 可以读取当前范围的 Hermes 本地笔记。Hermes ACP 执行端尚未验证如何在启动及恢复时关闭外部记忆并隔离进程状态   |
+| Google Antigravity                                   | 完整权限。ACP 使用讨论专属的 Gemini 状态目录和工作进程，关闭默认自定义内容                                      |
+| Qoder                                                | 完整权限。ACP 使用讨论专属的配置目录和 `yolo` 模式                                                              |
+| DeepSeek Harness                                     | 完整权限。ACP 使用讨论专属的 DSH home、Agent 目录与会话日志，以及原生 `danger-full-access` 模式                 |
+| Hermes Agent                                         | 完整权限。ACP 使用独立的 `HERMES_HOME` 和 `dont_ask` 编辑模式，关闭自动记忆和用户档案                           |
 | Cursor、OpenCode、Nexight、OpenClaw 及其他自定义来源 | 普通 Agent 会话。Bot 需要可验证的讨论隔离策略                                                                   |
+
+在 **Agent 设置 → Agents** 安装并启用以上 ACP 扩展。安装版的权限声明必须与 Bot 支持的模式一致。DeepSeek Harness 需要独立的 `dsh-acp` 启动器，普通 Agent 可继续使用个人的 `dsh --profile acp`。讨论配置可使用已配置的模型连接和支持的登录材料，原生历史、个人 Skill、插件和外部记忆不进入讨论目录。某些安装使用独立登录或本地环境凭据，启动报认证错误时请按所选扩展的提示配置模型或登录。工作区命名 Agent 的模型路由随其设置。完整权限是 Tutti 对本次调用的许可上限，各运行时原有的文件与工具保护继续生效。
 
 ## 在工作会话中调用
 
@@ -43,7 +47,7 @@ Bot 默认在独立的空工作目录运行。Bot 定义提供核心指令和已
 
 在独立对话或 `@Bot` 中以 `纠正：`、`更正：` 或 `Correction:` 开头，Tutti 会在对应讨论范围保存候选经验。Bot 面板选择同一来源会话即可检索。连续中文可用自然语言查询，例如已保存“湿度阈值是40%”，输入“请检查湿度阈值是否合理”也能找到。支持和反对证据分别保存，同一证据的重复输入不会增加记录。用户可验证、争议或撤回经验。核心指令始终通过 Bot 设置由用户显式保存。
 
-- **Hermes**。在 Bot 设置启用。经验面板显示该 Bot、工作区、讨论和定义修订的专属 Hermes home。可把独立 Hermes 进程的 `HERMES_HOME` 设为该目录，使用 Hermes 原生工具写入 `memories/MEMORY.md`。每个 home 同一时间只供一个 Hermes 进程使用。Tutti 只读其本地笔记，并标为候选。启用了外部记忆提供方、声明插件或工作区资料范围内的目录被重定向时，此来源不可用。Tutti 的用户数据目录及其上级目录可以由系统联接或符号链接定位。当前适配器只读取各自 home 的原生本地记忆。可使用独立 Hermes 进程验证记忆；Bot 不会自动启动它。Hermes ACP 对话需要可验证的仅记忆工具和进程隔离，当前安装版本的 ACP 会启用终端和文件工具，因此 Tutti 会拒绝以该 ACP 运行 Bot。[Hermes 原生记忆](https://hermesagent.com/docs/user-guide/features/memory) · [Hermes 外部记忆提供方](https://hermesagent.com/docs/user-guide/features/memory-providers)
+- **Hermes**。在 Bot 设置启用。经验面板显示该 Bot、工作区、讨论和定义修订的专属 Hermes home。可把独立 Hermes 进程的 `HERMES_HOME` 设为该目录，使用 Hermes 原生工具写入 `memories/MEMORY.md`。每个 home 同一时间只供一个 Hermes 进程使用。Tutti 只读其本地笔记，并标为候选。启用了外部记忆提供方、声明插件或工作区资料范围内的目录被重定向时，此来源不可用。Tutti 的用户数据目录及其上级目录可以由系统联接或符号链接定位。将 Hermes ACP 选为运行时使用独立的执行目录，模型的自动记忆关闭，已选的讨论经验由 Tutti 按调用范围提供。[Hermes 原生记忆](https://hermesagent.com/docs/user-guide/features/memory) · [Hermes 外部记忆提供方](https://hermesagent.com/docs/user-guide/features/memory-providers)
 - **PersonalAgent**。在独立 Bot 的经验面板可搜索 PersonalAgent。填写其 `config/` 目录下的配置文件绝对路径，选用可信的本地安装，并在该安装目录内准备 `.venv`。本地 `run.py` 需要支持 `knowledge search --summary --json`。输入暂停 300 毫秒后查询。修改关键词会取消上一条查询，只显示当前请求的结果。Tutti 只查询该接口的摘要，外部经验以候选显示，独立验证数保留为来源信息。也可选择下面的 JSON 导出格式。两种入口可任选一种。清除路径可关闭。来源不可用时，本地经验仍可使用。导出格式为 `{"version":1,"records":[{"id":"note-1","revision":"1","scope":{"workspaceId":"<workspace ID>","kind":"independent","id":""},"text":"Example convention","support":[],"against":[]}]}`。其他范围使用 `session` 或 `handoff` 以及对应的准确会话或组标识。
 
 ## 自动化、存储和升级
@@ -78,3 +82,20 @@ pnpm --filter @tutti-os/desktop preview
 ```
 
 进入 **Agent 设置 → Agents**，启用要用的运行时并配置模型凭据，然后在 Agent 会话侧栏创建 Bot，打开其面板并发送一条独立消息。也可在原会话用纯文本 `@Bot名称 问题` 调用，观察源会话中的运行状态和署名回复。按相同的数据目录设置再次启动可继续使用已有历史。
+
+## ACP Bot 定向验证
+
+在仓库根目录运行以下命令。测试通过独立的 tuttid 状态目录，检查四个扩展的目录、保存、调用和重启恢复，ACP 程序采用合成夹具。
+
+```powershell
+go test ./services/tuttid/integration -run '^TestTuttidACPBotCatalogSavesAndRunsSelectedExtension$' -count=1 -v
+```
+
+安装 Hermes 并使 `hermes` 可在 PATH 中找到后，可运行以下用例。此用例使用真实 Hermes ACP 与回环模型夹具。
+
+```powershell
+$env:TUTTI_TEST_NATIVE_HERMES_BOT = "1"
+go test ./services/tuttid/integration -run '^TestTuttidNativeHermesACPBotReturnsLoopbackReply$' -count=1 -v
+```
+
+仅核对已安装二进制的隔离启动时，设置 `TUTTI_REAL_ACP_BOT_PROVIDER` 为 `acp:` 来源 ID，设置 `TUTTI_REAL_ACP_BOT_COMMAND` 为该启动命令的 JSON 参数数组。运行 `go test ./packages/agent/daemon/runtime -run '^TestRealACPBotIsolatedStartup$' -count=1 -v`。启动探测使用空白讨论目录，不发送提示词。需要登录的运行时会报告认证要求。

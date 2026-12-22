@@ -14,6 +14,36 @@ import (
 	activityshared "github.com/tutti-os/tutti/packages/agent/daemon/activity/events"
 )
 
+func TestACPBotsRejectMissingDiscussionPreparationOnStartAndResume(t *testing.T) {
+	for _, provider := range []string{"acp:antigravity", "acp:qoder", "acp:dsh", "acp:hermes"} {
+		t.Run(provider, func(t *testing.T) {
+			transport := newStandardACPTransport("Isolated test agent", "remote-test-session")
+			adapter, err := NewStandardACPAdapter(StandardACPAdapterConfig{
+				Provider: provider, Name: "isolated-test", Command: []string{"fixture-acp"},
+			}, transport, LegacyHostMetadata())
+			if err != nil {
+				t.Fatal(err)
+			}
+			session := standardTestSession(provider)
+			session.AgentSessionID = "bot-private"
+			session.RuntimeContext = map[string]any{
+				"botMemoryIsolation": "isolated-acp",
+				"fixedToolAuthority": "full-access",
+			}
+			if _, err := adapter.Start(t.Context(), session); err == nil {
+				t.Error("start accepted an ACP Bot with no private discussion directory")
+			}
+			session.ProviderSessionID = "remote-test-session"
+			if err := adapter.Resume(t.Context(), session); err == nil {
+				t.Error("resume accepted an ACP Bot with no private discussion directory")
+			}
+			if len(transport.specs) != 0 {
+				t.Fatalf("unprepared Bot opened %d provider processes", len(transport.specs))
+			}
+		})
+	}
+}
+
 func TestStandardACPProtocolCWDPreservesProvidedPath(t *testing.T) {
 	const cwd = `C:\workspace\project`
 	if got := standardACPProtocolCWD(cwd); got != cwd {

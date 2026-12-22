@@ -63,9 +63,6 @@ func (a DaemonAgent) ResolveTarget(ctx context.Context, ws, targetID string) (Ta
 			return a.validateBotHarness(ctx, target, 0)
 		}
 	}
-	if targetID == "extension:hermes" || targetID == "local:hermes" {
-		return Target{}, hermesRuntimeError()
-	}
 	return Target{}, bot.Reject("bot_runtime_setup_required", "enable and configure the selected Agent in Agent Settings")
 }
 
@@ -75,10 +72,13 @@ func (a DaemonAgent) validateBotHarness(ctx context.Context, target agenttarget.
 	case "":
 		return Target{Provider: provider, HarnessID: target.ID, Revision: revision,
 			LaunchRef: target.LaunchRefJSON, Executable: target.ExecutablePath}, nil
-	case "hermes":
-		return Target{}, hermesRuntimeError()
 	case "setup":
+		if provider == "acp:dsh" {
+			return Target{}, bot.Reject("bot_runtime_setup_required", "install and enable standalone dsh-acp in Agent Settings")
+		}
 		return Target{}, bot.Reject("bot_runtime_setup_required", "enable, install and configure the selected Agent in Agent Settings")
+	case "permission":
+		return Target{}, bot.Reject("bot_runtime_setup_required", "the selected Agent extension profile does not declare its required Full Access mode")
 	case "native-memory":
 		return Target{}, bot.Reject("bot_runtime_isolation_unverified", "the selected Agent has no verified isolation for native discussion memory")
 	default:
@@ -95,6 +95,12 @@ func (a DaemonAgent) botHarnessAvailability(ctx context.Context, target agenttar
 	if !target.Enabled || target.AvailabilityStatus == "not_installed" || target.AvailabilityStatus == "unsupported" {
 		return provider, "setup"
 	}
+	if provider == "acp:dsh" && target.ExecutablePath != "" {
+		executable := filepath.Base(target.ExecutablePath)
+		if strings.EqualFold(strings.TrimSuffix(executable, filepath.Ext(executable)), "dsh") {
+			return provider, "setup"
+		}
+	}
 	policy := providerregistry.BotPolicy(provider)
 	if policy.UnavailableReason != "" {
 		return provider, policy.UnavailableReason
@@ -102,17 +108,21 @@ func (a DaemonAgent) botHarnessAvailability(ctx context.Context, target agenttar
 	if len(policy.Permissions()) == 0 {
 		return provider, "isolation"
 	}
-	if ref["kind"] != agenttarget.LaunchRefTypeBuiltinLocal {
+	requiredKind := agenttarget.LaunchRefTypeBuiltinLocal
+	if policy.MemoryIsolation == providerregistry.BotMemoryIsolatedACP {
+		requiredKind = agenttarget.LaunchRefTypeAgentExtension
+	}
+	if ref["kind"] != requiredKind {
 		return provider, "isolation"
+	}
+	if requiredKind == agenttarget.LaunchRefTypeAgentExtension && a.Sessions != nil &&
+		!a.Sessions.BotExtensionPermissionDeclared(ctx, ref, provider, policy.FullAccessMode) {
+		return provider, "permission"
 	}
 	if ref["kind"] == agenttarget.LaunchRefTypeBuiltinLocal && a.Sessions != nil && a.runtimeNeedsSetup(ctx, provider) {
 		return provider, "setup"
 	}
 	return provider, ""
-}
-
-func hermesRuntimeError() error {
-	return bot.Reject("bot_runtime_isolation_unverified", "this Hermes ACP installation does not provide a verified memory-only tool and process boundary")
 }
 
 func (a DaemonAgent) Scope(ctx context.Context, workspaceID, sourceID string) (bot.Scope, SourceAuthority, error) {
@@ -225,7 +235,11 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 	if permission == providerregistry.BotWorkspaceWrite {
 		authority = "auto"
 	}
-	content := []agent.PromptContentBlock{{Type: "text", Text: exec.Prompt}}
+	prompt := exec.Prompt
+	if policy.MemoryIsolation == providerregistry.BotMemoryIsolatedACP {
+		prompt = "Bot instructions from Tutti:\n" + exec.Definition.Instructions + "\n\n" + prompt
+	}
+	content := []agent.PromptContentBlock{{Type: "text", Text: prompt}}
 	submitID := "bot:" + call.ID
 	if policy.RequiresUUIDSubmitID {
 		// Claude persists its root user message under a UUID. Keep the submit

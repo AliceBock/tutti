@@ -602,6 +602,7 @@ components:
           type: boolean
         permissions:
           type: array
+          description: Supported permission ceilings for this installed target. A Full Access-only target requires an explicit choice when saving and calling.
           items:
             $ref: "#/components/schemas/BotPermission"
         requiresExplicitCredentials:
@@ -614,7 +615,15 @@ components:
             type: string
         unavailableReason:
           type: string
-          enum: [setup, isolation, native-memory, hermes, workspace-agent]
+          enum:
+            [
+              setup,
+              isolation,
+              native-memory,
+              hermes,
+              permission,
+              workspace-agent
+            ]
     BotList:
       type: object
       properties:

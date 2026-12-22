@@ -16,6 +16,7 @@ export const zhCN = {
       isolation: "缺少 Bot 隔离能力",
       "native-memory": "原生记忆隔离未验证",
       hermes: "仅支持记忆",
+      permission: "缺少兼容权限模式",
       "workspace-agent": "工作区 Agent 不可用"
     },
     runtimeHelp: {
@@ -25,6 +26,8 @@ export const zhCN = {
         "该运行时尚无经验证的方式关闭原生记忆，或将其按 Bot 讨论分开",
       hermes:
         "Hermes ACP 无法强制执行 Bot 工具权限上限。可为受支持的运行时启用隔离的 Hermes 记忆",
+      permission:
+        "当前扩展的配置未声明 Bot 所需的完整权限模式，请在 Agent 设置中安装兼容版本",
       "workspace-agent":
         "请到该 Agent 所在的工作区打开 Bot，检查 Agent 配置或选择其他运行时"
     },
@@ -80,7 +83,7 @@ export const zhCN = {
     workspaceWrite: "明确授权后可写项目",
     fullAccess: "完整权限",
     fullAccessScope:
-      "完整权限允许按系统账号权限访问文件。在会话中调用时，请在正文前单独一行填写 /allow-full-access",
+      "完整权限允许在系统账号权限和 Agent 自身保护范围内访问文件。在会话中调用时，请在正文前单独一行填写 /allow-full-access",
     allowFullAccessCall: "本条消息允许使用完整权限",
     allowFullAccessRule: "允许这条规则使用完整权限",
     callPermission: "本次调用使用{{permission}}权限",

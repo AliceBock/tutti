@@ -96,6 +96,7 @@ export function WorkspaceBotPanel({
     isolation: t("bots.runtimeReasons.isolation"),
     "native-memory": t("bots.runtimeReasons.native-memory"),
     hermes: t("bots.runtimeReasons.hermes"),
+    permission: t("bots.runtimeReasons.permission"),
     "workspace-agent": t("bots.runtimeReasons.workspace-agent")
   };
   const runtimeHelp = {
@@ -103,6 +104,7 @@ export function WorkspaceBotPanel({
     isolation: t("bots.runtimeHelp.isolation"),
     "native-memory": t("bots.runtimeHelp.native-memory"),
     hermes: t("bots.runtimeHelp.hermes"),
+    permission: t("bots.runtimeHelp.permission"),
     "workspace-agent": t("bots.runtimeHelp.workspace-agent")
   };
   const choices =

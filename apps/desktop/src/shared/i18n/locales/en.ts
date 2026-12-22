@@ -15,6 +15,7 @@ export const en = {
       isolation: "Bot isolation unavailable",
       "native-memory": "native memory isolation unverified",
       hermes: "memory only",
+      permission: "compatible permission mode unavailable",
       "workspace-agent": "workspace Agent unavailable"
     },
     runtimeHelp: {
@@ -25,6 +26,8 @@ export const en = {
         "The runtime has no verified way to disable or separate native memory across Bot discussions.",
       hermes:
         "Hermes ACP cannot enforce the Bot tool ceiling. You can enable scoped Hermes memory with a supported runtime.",
+      permission:
+        "Install a compatible version of this Agent extension in Agent settings. Its current profile does not declare the Full Access mode required by Bots.",
       "workspace-agent":
         "Open this Bot in the workspace that owns the Agent, repair its configuration, or choose another runtime."
     },
@@ -88,7 +91,7 @@ export const en = {
     workspaceWrite: "Project writes with explicit permission",
     fullAccess: "Full Access",
     fullAccessScope:
-      "Full Access permits file access under your system account. In a conversation, put /allow-full-access before the request on its own line.",
+      "Full Access permits file access under your system account and the Agent's own protections. In a conversation, put /allow-full-access before the request on its own line.",
     allowFullAccessCall: "Allow Full Access for this message",
     allowFullAccessRule: "Allow Full Access for this rule",
     callPermission: "This call uses {{permission}}",

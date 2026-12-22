@@ -339,6 +339,9 @@ func (p *DefaultPreparer) provider(input PrepareInput) ProviderPreparer {
 		return nil
 	}
 	providerID := strings.TrimSpace(input.Provider)
+	if input.BotACP {
+		return botACPPreparer{}
+	}
 	if provider := p.providers[providerID]; provider != nil {
 		return provider
 	}

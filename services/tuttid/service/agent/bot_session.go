@@ -44,6 +44,27 @@ func requireBotRuntimePolicy(provider, mode string, runtimeContext map[string]an
 	return nil
 }
 
+// BotExtensionPermissionDeclared checks the installed extension profile
+// without starting the user's ordinary Agent or a live model catalog probe.
+func (s *Service) BotExtensionPermissionDeclared(ctx context.Context, ref map[string]any, provider, mode string) bool {
+	profile, err := s.extensionComposerProfileForLaunch(ctx, ref)
+	if err != nil {
+		return false
+	}
+	projection, err := projectExtensionPermissionConfig(extensionPermissionProjectionInput{
+		Profile: profile, Provider: provider,
+	})
+	if err != nil {
+		return false
+	}
+	for _, candidate := range projection.Config.Modes {
+		if candidate.ID == mode && candidate.Semantic == PermissionModeSemanticFullAccess {
+			return true
+		}
+	}
+	return false
+}
+
 // Existing Bot sessions already used the restricted Codex home or bare
 // Claude configuration. Restore their history with the current launch guard.
 func upgradeLegacyBotRuntimeContext(session *PersistedSession) {

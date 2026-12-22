@@ -61,9 +61,13 @@ func BotPolicy(provider string) BotRuntimePolicy {
 	index, ok := providerDescriptorIndex[normalize(provider)]
 	if !ok {
 		switch normalize(provider) {
-		case "acp:hermes", "hermes":
-			return BotRuntimePolicy{UnavailableReason: "hermes"}
-		case "acp:antigravity", "acp:qoder", "acp:dsh", "acp:kimi-code":
+		case "acp:antigravity", "acp:dsh":
+			return BotRuntimePolicy{MemoryIsolation: BotMemoryIsolatedACP, FullAccessMode: "full-access"}
+		case "acp:qoder":
+			return BotRuntimePolicy{MemoryIsolation: BotMemoryIsolatedACP, FullAccessMode: "yolo"}
+		case "acp:hermes":
+			return BotRuntimePolicy{MemoryIsolation: BotMemoryIsolatedACP, FullAccessMode: "dont_ask"}
+		case "acp:kimi-code":
 			return BotRuntimePolicy{UnavailableReason: "native-memory"}
 		default:
 			return BotRuntimePolicy{UnavailableReason: "isolation"}

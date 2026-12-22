@@ -13,6 +13,7 @@ import (
 	agentruntime "github.com/tutti-os/tutti/packages/agent/daemon/runtime"
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	runtimeprep "github.com/tutti-os/tutti/packages/agent/runtimeprep"
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 	"github.com/tutti-os/tutti/services/tuttid/biz/agentprovider"
 	agenttargetbiz "github.com/tutti-os/tutti/services/tuttid/biz/agenttarget"
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
@@ -97,7 +98,7 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 			return createSessionFailureResult(input, err)
 		}
 	}
-	if input.StrictPermissionMode && requestedPermissionModeID != "" &&
+	if input.StrictPermissionMode && providerTargetRefKind(input.ProviderTargetRef) != "agent_extension" && requestedPermissionModeID != "" &&
 		!permissionModeConfigHasModeID(permissionConfigForProvider(provider), requestedPermissionModeID) {
 		return createSessionFailureResult(input, fmt.Errorf("%w: permission mode is unsupported by the workspace agent harness", ErrInvalidArgument))
 	}
@@ -254,7 +255,8 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 		if profileErr != nil {
 			return createSessionFailureResult(input, profileErr)
 		}
-		validateSettingsAtStartup := profile.ValidateSettingsAtStartup && planResolution.Endpoint == nil
+		botACP := input.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] == providerregistry.BotMemoryIsolatedACP
+		validateSettingsAtStartup := botACP || (profile.ValidateSettingsAtStartup && planResolution.Endpoint == nil)
 		if validateSettingsAtStartup {
 			useACPStartupPreferences = true
 		} else if len(normalizedContent) == 0 && input.InitialGoalControl == nil && planResolution.Endpoint == nil &&
@@ -711,6 +713,7 @@ func (s *Service) prepareRuntimeWithModelEndpoint(
 		ProviderTargetRef:         clonePayload(input.ProviderTargetRef),
 		ExtensionSkillRoots:       s.resolveExtensionSkillRoots(ctx, input.ProviderTargetRef),
 		ExtensionRuntimePrep:      s.resolveExtensionRuntimePrep(ctx, input.ProviderTargetRef),
+		BotACP:                    input.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] == providerregistry.BotMemoryIsolatedACP,
 		Model:                     clampComposerModelForLaunch(provider, input.ProviderTargetRef, value(input.Model)),
 		ReasoningEffort:           normalizeReasoningEffortForLaunch(provider, input.ProviderTargetRef, value(input.ReasoningEffort)),
 		ConversationDetailMode:    input.ConversationDetailMode,

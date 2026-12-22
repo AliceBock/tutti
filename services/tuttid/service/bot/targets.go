@@ -98,11 +98,12 @@ func orcaImportIDs(id, provider string) []string {
 
 func orcaRuntimeID(value string) (string, error) {
 	agent := strings.ToLower(strings.TrimSpace(value))
-	switch agent {
-	case "hermes", "acp:hermes", "local:hermes", "extension:hermes":
-		return "", hermesRuntimeError()
-	case "":
+	if agent == "" {
 		return "", fmt.Errorf("%w: the Orca Bot has no runtime. Choose an Agent explicitly", bot.ErrInvalid)
+	}
+	key := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(agent, "extension:"), "acp:"), "local:")
+	if providerregistry.BotPolicy("acp:"+key).MemoryIsolation == providerregistry.BotMemoryIsolatedACP {
+		return "extension:" + key, nil
 	}
 	descriptor, ok := providerregistry.Find(strings.TrimPrefix(agent, "local:"))
 	if ok && len(descriptor.Runtime.Bot.Permissions()) != 0 {

@@ -189,7 +189,7 @@ func startTestDaemon(t *testing.T) *testDaemon {
 	return startTestDaemonInStateDir(t, t.TempDir())
 }
 
-func startTestDaemonInStateDir(t *testing.T, stateDir string) *testDaemon {
+func startTestDaemonInStateDir(t *testing.T, stateDir string, overrides ...string) *testDaemon {
 	t.Helper()
 
 	binaryPath := mustBuildDaemonBinary(t)
@@ -207,6 +207,7 @@ func startTestDaemonInStateDir(t *testing.T, stateDir string) *testDaemon {
 		"TUTTI_AGENT_EXTENSION_HERMES_PACKAGE_DIR="+testAgentExtensionPackageDir(t, "hermes"),
 		"TUTTI_AGENT_EXTENSION_KIMI_CODE_PACKAGE_DIR="+testAgentExtensionPackageDir(t, "kimi-code"),
 	)
+	cmd.Env = append(cmd.Env, overrides...)
 
 	daemon := &testDaemon{
 		accessToken: accessToken,

@@ -100,7 +100,9 @@ type PrepareInput struct {
 	// home, user-home file copies, and config merges instead of Tutti core
 	// branching on a provider ID.
 	ExtensionRuntimePrep *ExtensionRuntimePrep
-	Metadata             map[string]any
+	// BotACP selects the restricted native state preparation for verified ACP Bot runtimes.
+	BotACP   bool
+	Metadata map[string]any
 	// CommandCapabilityProjection narrows the command guide for a dedicated
 	// internal session. A non-empty AllowedIDs is an exact public/integration
 	// set; otherwise public commands remain visible unless explicitly excluded.

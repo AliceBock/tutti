@@ -1632,6 +1632,7 @@ const (
 	BotTargetUnavailableReasonHermes         BotTargetUnavailableReason = "hermes"
 	BotTargetUnavailableReasonIsolation      BotTargetUnavailableReason = "isolation"
 	BotTargetUnavailableReasonNativeMemory   BotTargetUnavailableReason = "native-memory"
+	BotTargetUnavailableReasonPermission     BotTargetUnavailableReason = "permission"
 	BotTargetUnavailableReasonSetup          BotTargetUnavailableReason = "setup"
 	BotTargetUnavailableReasonWorkspaceAgent BotTargetUnavailableReason = "workspace-agent"
 )
@@ -1644,6 +1645,8 @@ func (e BotTargetUnavailableReason) Valid() bool {
 	case BotTargetUnavailableReasonIsolation:
 		return true
 	case BotTargetUnavailableReasonNativeMemory:
+		return true
+	case BotTargetUnavailableReasonPermission:
 		return true
 	case BotTargetUnavailableReasonSetup:
 		return true
@@ -7151,8 +7154,10 @@ type BotTarget struct {
 	Id string `json:"id"`
 
 	// ImportIds Orca runtime identifiers accepted for this built-in or extension target.
-	ImportIds   *[]string       `json:"importIds,omitempty"`
-	Name        string          `json:"name"`
+	ImportIds *[]string `json:"importIds,omitempty"`
+	Name      string    `json:"name"`
+
+	// Permissions Supported permission ceilings for this installed target. A Full Access-only target requires an explicit choice when saving and calling.
 	Permissions []BotPermission `json:"permissions"`
 	Provider    string          `json:"provider"`
 

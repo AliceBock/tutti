@@ -5665,6 +5665,9 @@ export type BotTarget = {
   name: string;
   provider: string;
   workspaceWrite: boolean;
+  /**
+   * Supported permission ceilings for this installed target. A Full Access-only target requires an explicit choice when saving and calling.
+   */
   permissions: Array<BotPermission>;
   /**
    * The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
@@ -5679,6 +5682,7 @@ export type BotTarget = {
     | "isolation"
     | "native-memory"
     | "hermes"
+    | "permission"
     | "workspace-agent";
 };
 

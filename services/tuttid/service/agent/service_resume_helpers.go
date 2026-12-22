@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
@@ -90,6 +92,12 @@ func (s *Service) prepareRuntimeForResume(ctx context.Context, session Persisted
 		}
 	}
 	input := createSessionInputFromPersisted(session)
+	if botSession {
+		input.RuntimeContext = session.InternalRuntimeContext
+		if input.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] == providerregistry.BotMemoryIsolatedACP {
+			input.PermissionModeID = &session.Settings.PermissionModeID
+		}
+	}
 	snapshot, exists, err := sessionRuntimeSnapshotFromContext(
 		session.InternalRuntimeContext,
 		session.Provider,
