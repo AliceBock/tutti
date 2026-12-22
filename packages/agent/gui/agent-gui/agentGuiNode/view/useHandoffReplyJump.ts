@@ -67,13 +67,18 @@ export function useHandoffReplyJump(input: {
     const match = rows.some(
       (row) =>
         row.kind === "message" &&
-        row.speaker === "assistant" &&
         row.turnId === jump.turnId &&
         row.messages.some(
           (m) =>
-            m.id === jump.messageId &&
             m.turnId === jump.turnId &&
-            m.isTurnFinalText
+            (row.speaker === "user" || m.isTurnFinalText) &&
+            (m.sourceTimelineItems?.some(
+              (item) =>
+                item.itemType === "message." + row.speaker &&
+                item.persistedMessageId === jump.messageId &&
+                item.turnId === jump.turnId
+            ) ||
+              (row.speaker === "assistant" && m.id === jump.messageId))
         )
     );
     if (!match) {

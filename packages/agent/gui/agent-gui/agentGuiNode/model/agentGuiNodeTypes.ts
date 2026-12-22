@@ -220,6 +220,7 @@ export interface AgentComposerQuoteSource {
 export interface AgentComposerQuoteReplyReference {
   turnId: string;
   messageId: string;
+  author?: "user" | "assistant";
 }
 
 /** Transcript text retained as visible, unsent composer context. */
@@ -231,6 +232,9 @@ export interface AgentComposerQuoteBlock {
   originalText?: string;
   /** Exact reply locator; when present `text` is preview-only. */
   replyReference?: AgentComposerQuoteReplyReference;
+  /** Whole-session locator. The text is a local preview of the source. */
+  sessionReference?: true;
+  handoffBatchId?: string;
   handoffSharedContext?: {
     sharedId: string;
     revision: number;

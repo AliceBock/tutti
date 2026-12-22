@@ -12,10 +12,40 @@ export interface DesktopAgentGUIOpenSessionComposerRequest {
   draftQuote?: Parameters<
     NonNullable<AgentGUIProps["hostActions"]["onHandoffConversation"]>
   >[0]["draftQuote"];
+  draftQuotes?: AgentGUIComposerAppendRequest["quotes"];
   sharedContext?: AgentGUIComposerAppendRequest["sharedContext"];
   focusComposer: true;
   mode: "append";
   sequence: number;
+}
+
+export function toDesktopAgentGUIComposerAppend(
+  request: DesktopAgentGUIOpenSessionComposerRequest | null
+): AgentGUIComposerAppendRequest | null {
+  if (!request) return null;
+  const common = {
+    agentSessionId: request.agentSessionId,
+    sharedContext: request.sharedContext,
+    ...(request.sharedContextRefresh
+      ? { sharedContextRefresh: request.sharedContextRefresh }
+      : {}),
+    sequence: request.sequence
+  };
+  if (request.draftQuotes) {
+    return {
+      ...common,
+      quotes: request.draftQuotes,
+      prompt: request.draftPrompt
+    };
+  }
+  if (request.draftQuote) {
+    return {
+      ...common,
+      quote: request.draftQuote,
+      ...(request.draftPrompt.trim() ? { prompt: request.draftPrompt } : {})
+    };
+  }
+  return { ...common, prompt: request.draftPrompt };
 }
 
 export function clearDesktopAgentGUIOpenSessionComposerRequest(

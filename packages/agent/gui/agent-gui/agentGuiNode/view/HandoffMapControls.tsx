@@ -40,12 +40,18 @@ export function HandoffMapControls({
   layout,
   save,
   close,
+  renderTransfer,
   children
 }: {
   members: Member[];
   layout: { columns: number; style: CSSProperties };
   save: (ids: string[], field: Edit["field"], value: string) => boolean;
   close: () => void;
+  renderTransfer?: (
+    ids: readonly string[],
+    count: number,
+    reset: () => void
+  ) => ReactNode;
   children: (controls: MapControls) => ReactNode;
 }) {
   const ids = members.map((m) => m.agentSessionId);
@@ -159,7 +165,7 @@ export function HandoffMapControls({
         <div className="ah-heading">
           {translate("agentHost.agentGui.handoffMap")}
           <small>
-            {selected ? selected.size + "/" : ""}
+            {selection ? selection.size + "/" : ""}
             {members.length}
           </small>
           <button
@@ -232,6 +238,14 @@ export function HandoffMapControls({
           </form>
         ) : selected ? (
           <div className="ah-name">
+            {renderTransfer?.([...selected], selection!.size, reset)}
+            {selected.size !== selection!.size ? (
+              <span role="alert">
+                {translate(
+                  "agentHost.agentGui.handoffBatchSelectionUnavailable"
+                )}
+              </span>
+            ) : null}
             <button type="button" onClick={() => setSelection(new Set(ids))}>
               {translate("agentHost.agentGui.handoffSelectAll")}
             </button>

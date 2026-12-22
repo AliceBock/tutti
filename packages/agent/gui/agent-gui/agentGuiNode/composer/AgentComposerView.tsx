@@ -134,6 +134,7 @@ export function AgentComposerView(
     handleWorkspaceReferencePicker,
     removeDraftImage,
     removeDraftLargeText,
+    removeDraftQuote,
     removeDraftQuotes,
     removeSharedContext,
     trimDraftQuote,
@@ -392,6 +393,7 @@ export function AgentComposerView(
                   onRemoveImage={removeDraftImage}
                   onRemoveLargeText={removeDraftLargeText}
                   onExpandLargeText={expandDraftLargeTextToPrompt}
+                  onRemoveQuote={removeDraftQuote}
                   onRemoveQuotes={removeDraftQuotes}
                   onRemoveSharedContext={removeSharedContext}
                   onTrimQuote={trimDraftQuote}

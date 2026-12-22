@@ -9,6 +9,7 @@ import (
 
 type ListMessagesInput struct {
 	MessageID     string
+	MessageAuthor string
 	TurnID        string
 	AfterVersion  uint64
 	BeforeVersion uint64
@@ -77,6 +78,38 @@ func (s *Service) ListMessages(
 	if workspaceID == "" || agentSessionID == "" {
 		return SessionMessagesPage{}, ErrInvalidArgument
 	}
+	if input.MessageAuthor != "" {
+		if (input.MessageAuthor != "user" && input.MessageAuthor != "assistant") ||
+			strings.TrimSpace(input.MessageID) == "" || strings.TrimSpace(input.TurnID) == "" {
+			return SessionMessagesPage{}, ErrInvalidArgument
+		}
+		source, err := s.get(ctx, workspaceID, agentSessionID, false)
+		if err != nil {
+			return SessionMessagesPage{}, err
+		}
+		if source.ID != agentSessionID || !source.Visible {
+			return SessionMessagesPage{}, ErrSessionNotFound
+		}
+		turn, found, err := s.GetTurn(ctx, workspaceID, agentSessionID, input.TurnID)
+		if err != nil {
+			return SessionMessagesPage{}, err
+		}
+		if !found {
+			return SessionMessagesPage{}, ErrInvalidArgument
+		}
+		page, err := s.ListMessages(ctx, workspaceID, agentSessionID, ListMessagesInput{
+			MessageID: input.MessageID, TurnID: input.TurnID, Limit: 1, Order: agentactivitybiz.MessageOrderDesc,
+		})
+		if err != nil {
+			return SessionMessagesPage{}, err
+		}
+		if page.HasMore || len(page.Messages) != 1 || !IsHandoffReferenceMessage(
+			page.Messages[0], agentSessionID, input.TurnID, input.MessageID, input.MessageAuthor, turn.FinalAssistantMessageID,
+		) {
+			return SessionMessagesPage{}, ErrInvalidArgument
+		}
+		return page, nil
+	}
 	if input.Limit < 0 {
 		return SessionMessagesPage{}, ErrInvalidArgument
 	}
@@ -126,6 +159,20 @@ func (s *Service) ListMessages(
 		return SessionMessagesPage{}, ErrSessionNotFound
 	}
 	return emptySessionMessagesPage(agentSessionID, input), nil
+}
+
+// IsHandoffReferenceMessage admits a persisted user message or a turn's
+// completed visible assistant reply using its full canonical identity.
+func IsHandoffReferenceMessage(message SessionMessage, sessionID, turnID, messageID, author, finalID string) bool {
+	if message.AgentSessionID != sessionID || message.TurnID != turnID ||
+		message.MessageID != messageID || message.Role != author || message.Version == 0 {
+		return false
+	}
+	if author == "user" {
+		return message.Kind == "text"
+	}
+	return author == "assistant" && finalID == messageID && message.Status == "completed" &&
+		(message.Kind == "text" || (message.Semantics != nil && message.Semantics.UserVisibleAssistantResponse))
 }
 
 func (s *Service) ListGeneratedFiles(

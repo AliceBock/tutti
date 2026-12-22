@@ -46,6 +46,7 @@ import { WorkspaceAgentActivityAnalytics } from "./workspaceAgentActivityAnalyti
 import { WorkspaceAgentActivityQueryOperations } from "./workspaceAgentActivityQueryOperations.ts";
 import { WorkspaceAgentActivityImportOperations } from "./workspaceAgentActivityImportOperations.ts";
 import { WorkspaceAgentActivityMutationOperations } from "./workspaceAgentActivityMutationOperations.ts";
+import { validateDesktopHandoffBatch } from "./validateDesktopHandoffBatch.ts";
 import { resolveDesktopAgentHandoffSession } from "./resolveDesktopAgentHandoffSession.ts";
 import {
   logAgentComposerSettingsDiagnostic,
@@ -903,6 +904,12 @@ export class WorkspaceAgentActivityService
       agentSessionId,
       includeSource
     );
+  }
+
+  validateHandoffBatch(
+    input: Parameters<typeof validateDesktopHandoffBatch>[1]
+  ) {
+    return validateDesktopHandoffBatch(this.dependencies.tuttidClient, input);
   }
 
   getHandoffShared(...args: Parameters<TuttidClient["getHandoffShared"]>) {

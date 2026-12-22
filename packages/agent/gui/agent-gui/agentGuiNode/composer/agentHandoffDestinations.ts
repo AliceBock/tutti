@@ -26,6 +26,8 @@ export const AgentHandoffDestinationLoader = createContext<
     ) => Promise<readonly AgentHandoffDestination[]>)
   | null
 >(null);
+/** The host opts in after wiring validation and ordered draft delivery. */
+export const AgentHandoffBatchEnabled = createContext(false);
 const AgentHandoffSourceSession = createContext<string | null>(null);
 
 export function withAgentHandoffSource(

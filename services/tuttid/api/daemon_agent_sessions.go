@@ -194,6 +194,19 @@ func (api DaemonAPI) ListWorkspaceAgentSessionMessages(ctx context.Context, requ
 	workspaceID := string(request.WorkspaceID)
 	agentSessionID := string(request.AgentSessionID)
 	input := agentservice.ListMessagesInput{}
+	if request.Params.MessageId != nil || request.Params.TurnId != nil || request.Params.MessageAuthor != nil {
+		if request.Params.MessageId == nil || request.Params.TurnId == nil ||
+			request.Params.MessageAuthor == nil || !request.Params.MessageAuthor.Valid() ||
+			request.Params.AfterVersion != nil || request.Params.BeforeVersion != nil {
+			return writeListWorkspaceAgentSessionMessagesError(agentservice.ErrInvalidArgument), nil
+		}
+		input.MessageID = strings.TrimSpace(*request.Params.MessageId)
+		input.TurnID = strings.TrimSpace(*request.Params.TurnId)
+		if input.MessageID == "" || input.TurnID == "" {
+			return writeListWorkspaceAgentSessionMessagesError(agentservice.ErrInvalidArgument), nil
+		}
+		input.MessageAuthor = string(*request.Params.MessageAuthor)
+	}
 	if request.Params.AfterVersion != nil {
 		afterVersion, err := workspaceAgentMessageCursorFromRequest(*request.Params.AfterVersion)
 		if err != nil {

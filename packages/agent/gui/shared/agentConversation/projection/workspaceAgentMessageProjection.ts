@@ -451,6 +451,15 @@ function messageTimelineItem({
     seq,
     ...(turnId ? { turnId } : {}),
     eventId,
+    ...(message.version > 0 &&
+    !isWorkspaceAgentActivityOptimisticMessage(message) &&
+    turnId &&
+    message.turnId === turnId &&
+    (message.kind === "text" ||
+      (message.role === "assistant" &&
+        message.semantics?.userVisibleAssistantResponse))
+      ? { persistedMessageId: message.messageId }
+      : {}),
     actorType,
     actorId: actorType === "user" ? "user" : message.agentSessionId,
     itemType,

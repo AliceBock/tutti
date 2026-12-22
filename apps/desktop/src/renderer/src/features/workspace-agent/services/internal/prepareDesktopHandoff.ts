@@ -1,8 +1,14 @@
 import type { AgentGUIComposerAppendRequest } from "@tutti-os/agent-gui";
-import { isAgentComposerReplyReferenceValid } from "@tutti-os/agent-gui/composer-quote-reference";
+import {
+  isAgentComposerBatchReferenceValid,
+  isAgentComposerReplyReferenceValid
+} from "@tutti-os/agent-gui/composer-quote-reference";
 import type { HandoffSharedSnapshot } from "@tutti-os/client-tuttid-ts";
 import { desktopHandoffTargetSharedState } from "../../../../../../shared/agentHandoffSharedState.ts";
-import type { IWorkspaceAgentActivityService } from "../workspaceAgentActivityService.interface";
+import type {
+  IWorkspaceAgentActivityService,
+  WorkspaceAgentHandoffBatchValidationInput
+} from "../workspaceAgentActivityService.interface";
 import {
   syncDesktopHandoffSharedCommit,
   type DesktopHandoffSharedCommitSyncResult
@@ -14,6 +20,9 @@ export interface PrepareDesktopHandoffInput {
   destinationSessionId?: string;
   draftPrompt: string;
   draftQuote?: AgentGUIComposerAppendRequest["quote"];
+  draftQuotes?: AgentGUIComposerAppendRequest["quotes"];
+  handoffBatchRequestId?: string;
+  isHandoffSourceCurrent?: () => boolean;
   sourceAgentSessionId: string;
   userProjectPath?: string | null;
   workspaceId: string;
@@ -27,6 +36,9 @@ export interface PrepareDesktopHandoffDependencies {
     | "previewHandoffSharedCommit"
     | "recordHandoffSharedCommit"
   >;
+  validateBatch?: (
+    input: WorkspaceAgentHandoffBatchValidationInput
+  ) => Promise<void>;
   syncSharedCommit?: (
     input: Parameters<typeof syncDesktopHandoffSharedCommit>[0]
   ) => Promise<DesktopHandoffSharedCommitSyncResult>;
@@ -34,6 +46,7 @@ export interface PrepareDesktopHandoffDependencies {
 
 export interface PreparedDesktopHandoff {
   draftQuote?: AgentGUIComposerAppendRequest["quote"];
+  draftQuotes?: AgentGUIComposerAppendRequest["quotes"];
   agentSessionId: string;
   draftPrompt: string;
   sharedSnapshot: HandoffSharedSnapshot | null;
@@ -47,8 +60,11 @@ export interface PreparedDesktopHandoff {
 }
 
 export class DesktopHandoffReferenceError extends Error {
-  constructor() {
+  readonly item?: number;
+
+  constructor(item?: number) {
     super("handoff_reference_unavailable");
+    this.item = item;
     this.name = "DesktopHandoffReferenceError";
   }
 }
@@ -67,18 +83,62 @@ export async function prepareDesktopHandoff(
   ) {
     throw new DesktopHandoffReferenceError();
   }
+  if (input.draftQuotes) {
+    if (
+      !input.draftQuotes.length ||
+      input.draftQuote ||
+      input.draftPrompt.trim() ||
+      Boolean(input.destinationSessionId) ===
+        Boolean(input.createNewHandoffSession) ||
+      !input.handoffBatchRequestId ||
+      !dependencies.validateBatch ||
+      input.draftQuotes.some(
+        (quote) =>
+          !isAgentComposerBatchReferenceValid(quote) ||
+          quote.handoffBatchId !== input.handoffBatchRequestId ||
+          quote.source?.workspaceId !== input.workspaceId ||
+          quote.source.agentSessionId === input.destinationSessionId
+      )
+    )
+      throw new DesktopHandoffReferenceError();
+    requireCurrentHandoffSource(input);
+    await dependencies.validateBatch({
+      workspaceId: input.workspaceId,
+      sourceAgentSessionId: input.sourceAgentSessionId,
+      agentTargetId: input.agentTargetId,
+      destinationSessionId: input.destinationSessionId,
+      draftQuotes: input.draftQuotes
+    });
+    requireCurrentHandoffSource(input);
+  }
   const agentSessionId = await dependencies.service.resolveHandoffSession({
     agentTargetId: input.agentTargetId,
     destinationSessionId: input.destinationSessionId,
     createRequestId: input.createNewHandoffSession
-      ? crypto.randomUUID()
+      ? (input.handoffBatchRequestId ?? crypto.randomUUID())
       : undefined,
-    sourceAgentSessionId: input.sourceAgentSessionId,
+    // A map anchor can be the destination when it was not checked. The
+    // existing reservation endpoint expects a different member for this read.
+    sourceAgentSessionId:
+      input.destinationSessionId === input.sourceAgentSessionId &&
+      input.draftQuotes?.[0]?.sessionReference
+        ? input.draftQuotes[0].source!.agentSessionId
+        : input.sourceAgentSessionId,
     userProjectPath: input.userProjectPath,
     workspaceId: input.workspaceId
   });
+  if (input.draftQuotes) {
+    requireCurrentHandoffSource(input);
+    if (
+      input.draftQuotes.some(
+        (quote) => quote.source?.agentSessionId === agentSessionId
+      )
+    )
+      throw new DesktopHandoffReferenceError();
+  }
   if (
     input.createNewHandoffSession &&
+    !input.draftQuotes &&
     !input.draftQuote &&
     !input.draftPrompt.trim()
   ) {
@@ -130,12 +190,27 @@ export async function prepareDesktopHandoff(
     sharedContextRefresh = "empty";
   }
 
+  requireCurrentHandoffSource(input);
   return {
     agentSessionId,
     draftPrompt: input.draftPrompt.trim(),
+    ...(input.draftQuotes ? { draftQuotes: input.draftQuotes } : {}),
     draftQuote: input.draftQuote,
     sharedSnapshot,
     ...(sharedContextRefresh ? { sharedContextRefresh } : {}),
     targetSharedState
   };
+}
+
+function requireCurrentHandoffSource(input: PrepareDesktopHandoffInput) {
+  if (input.isHandoffSourceCurrent?.() === false) {
+    throw new DesktopHandoffReferenceError();
+  }
+}
+
+export class DesktopHandoffTargetCapabilityError extends Error {
+  constructor() {
+    super("handoff_target_cannot_read_references");
+    this.name = "DesktopHandoffTargetCapabilityError";
+  }
 }

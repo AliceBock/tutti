@@ -13526,6 +13526,18 @@ export type ListWorkspaceAgentSessionMessagesData = {
     agentSessionID: string;
   };
   query?: {
+    /**
+     * Exact persisted message ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+     */
+    messageId?: string;
+    /**
+     * Exact turn ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+     */
+    turnId?: string;
+    /**
+     * Author of the exact visible message. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+     */
+    messageAuthor?: "user" | "assistant";
     afterVersion?: WorkspaceAgentMessageCursor;
     beforeVersion?: WorkspaceAgentMessageCursor;
     order?: "asc" | "desc";

@@ -5326,6 +5326,45 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceAgentSessionMessages(w http.Resp
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListWorkspaceAgentSessionMessagesParams
 
+	// ------------- Optional query parameter "messageId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "messageId", r.URL.Query(), &params.MessageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "messageId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "turnId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "turnId", r.URL.Query(), &params.TurnId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "turnId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "turnId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "messageAuthor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "messageAuthor", r.URL.Query(), &params.MessageAuthor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "messageAuthor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageAuthor", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "afterVersion" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "afterVersion", r.URL.Query(), &params.AfterVersion, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})

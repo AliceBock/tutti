@@ -5225,6 +5225,29 @@ paths:
       summary: List persisted messages for one workspace agent session
       parameters:
         - in: query
+          name: messageId
+          required: false
+          description: Exact persisted message ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+          schema:
+            type: string
+            minLength: 1
+        - in: query
+          name: turnId
+          required: false
+          description: Exact turn ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+          schema:
+            type: string
+            minLength: 1
+        - in: query
+          name: messageAuthor
+          required: false
+          description: Author of the exact visible message. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+          schema:
+            type: string
+            enum:
+              - user
+              - assistant
+        - in: query
           name: afterVersion
           required: false
           schema:

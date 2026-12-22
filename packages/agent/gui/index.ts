@@ -300,4 +300,7 @@ export type {
   AgentActivityNeedsAttentionItem,
   AgentActivitySnapshot
 } from "@tutti-os/agent-activity-core";
-export { AgentHandoffDestinationLoader } from "./agent-gui/agentGuiNode/composer/agentHandoffDestinations";
+export {
+  AgentHandoffBatchEnabled,
+  AgentHandoffDestinationLoader
+} from "./agent-gui/agentGuiNode/composer/agentHandoffDestinations";

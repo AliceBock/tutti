@@ -569,9 +569,34 @@ only attribution and a compact locator. The CLI resolves an exact message on
 demand. Selected excerpts and older plain quotes keep their original text.
 Whole-session handoff keeps the existing background-only reference.
 
-Desktop prepares transfers through `prepareDesktopHandoff`. It validates the
-reference, resolves the destination and collects shared Git state. The
-workbench activates the session and delivers the resulting draft once.
+Message actions can select persisted visible user messages and completed
+assistant replies from one transcript. The draft follows transcript order
+and identifies the exact author, conversation, turn and message. Optimistic
+messages and private events are ineligible. Changing the source conversation
+clears the selection. Map selection can transfer checked sessions from the
+current group in creation-tree order in either layout. A checked ancestor
+contributes only its own session. Group and project resolution continue to
+use the active conversation, independently of the checked sources.
+
+Hosts enable the batch actions explicitly after wiring validation and ordered
+draft delivery. Both batch entries select one existing or new destination. A referenced
+session is excluded from the destination list. The destination composer
+gets one attachment per batch, with an item count, previews and removal per
+reference. It preserves existing draft content and waits for explicit
+submission. Stable workspace, session, turn and message identities prevent
+duplicate entries without collapsing distinct messages with matching bodies.
+Only attribution and locators reach the provider. Exact references use the
+host's `agent get --view trace` with `--message-id` and `--message-author`. A
+session reference uses `agent get --view conversation` for its exact session.
+The host does not substitute another turn or message for a missing source.
+
+Desktop prepares transfers through `prepareDesktopHandoff`. Batch preflight
+checks current membership, visible sources, authoritative message identity
+and author, and the destination's local CLI access before resolving the
+destination. A failed preflight preserves the selection. A retry of the
+same destination choice reuses its creation request identity. The workbench
+activates the session and appends the draft once, after resolving shared Git
+context.
 
 A newer shared-context revision refreshes an existing draft reference even when
 the user inserted it manually; the manual intent and draft body stay, only the

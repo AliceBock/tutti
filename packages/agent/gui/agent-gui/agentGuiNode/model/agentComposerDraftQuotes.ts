@@ -7,7 +7,10 @@ import type {
   AgentComposerQuoteBlock,
   AgentComposerSupplementaryBlock
 } from "./agentGuiNodeTypes";
-import { isAgentComposerReplyReferenceValid } from "./agentComposerQuoteReference";
+import {
+  isAgentComposerBatchReferenceValid,
+  isAgentComposerReplyReferenceValid
+} from "./agentComposerQuoteReference";
 
 export function agentComposerDraftQuotes(
   draft: AgentComposerDraftContent
@@ -24,6 +27,9 @@ export function appendAgentComposerDraftQuote(
   if (quote.handoffSharedContext) {
     return setAgentComposerSharedContext(draft, quote);
   }
+  if (quote.handoffBatchId && !isAgentComposerBatchReferenceValid(quote)) {
+    return draft;
+  }
   const existingQuotes = agentComposerDraftQuotes(draft);
   if (
     quote.replyReference &&
@@ -31,18 +37,30 @@ export function appendAgentComposerDraftQuote(
       (item) =>
         item.replyReference?.turnId === quote.replyReference?.turnId &&
         item.replyReference?.messageId === quote.replyReference?.messageId &&
-        item.source?.agentSessionId === quote.source?.agentSessionId
+        item.source?.agentSessionId === quote.source?.agentSessionId &&
+        item.source?.workspaceId === quote.source?.workspaceId
     )
   ) {
     return draft;
   }
-  const text = quote.replyReference
+  if (
+    quote.sessionReference &&
+    existingQuotes.some(
+      (item) =>
+        item.sessionReference &&
+        item.source?.agentSessionId === quote.source?.agentSessionId &&
+        item.source?.workspaceId === quote.source?.workspaceId
+    )
+  )
+    return draft;
+  const isReference = quote.replyReference || quote.sessionReference;
+  const text = isReference
     ? quote.text
     : quote.source
       ? quote.text
       : quote.text.trim();
   if (
-    (!text.trim() && !quote.replyReference) ||
+    (!text.trim() && !isReference) ||
     existingQuotes.some((item) =>
       quote.source ? item.id === quote.id : !item.source && item.text === text
     )
@@ -171,6 +189,45 @@ export function agentComposerQuotePromptContent(
             }
           ];
     }
+    if (quote.handoffBatchId) {
+      if (!isAgentComposerBatchReferenceValid(quote)) return [];
+      const source = quote.source!;
+      const author = quote.replyReference?.author;
+      const heading = translate(
+        author === "user"
+          ? "agentHost.agentGui.handoffBatchUserSource"
+          : quote.sessionReference
+            ? "agentHost.agentGui.handoffBatchSessionSource"
+            : "agentHost.agentGui.handoffReplyAttribution",
+        { agent: source.agentLabel }
+      );
+      const text = forDisplay
+        ? createAgentSessionMarkdownLink({
+            ...source,
+            label: heading,
+            withAtPrefix: false,
+            replyReference: quote.replyReference
+          })
+        : quote.sessionReference
+          ? translate("agentHost.agentGui.handoffBatchSessionReference", {
+              workspace: source.workspaceId,
+              session: source.agentSessionId
+            })
+          : translate("agentHost.agentGui.handoffBatchMessageReference", {
+              workspace: source.workspaceId,
+              session: source.agentSessionId,
+              turn: quote.replyReference!.turnId,
+              message: quote.replyReference!.messageId,
+              author: author!
+            });
+      return [
+        {
+          type: "text" as const,
+          text: forDisplay ? text : heading + "\n" + text
+        }
+      ];
+    }
+    if (quote.sessionReference) return [];
     if (quote.replyReference) {
       if (!isAgentComposerReplyReferenceValid(quote)) return [];
       const source = quote.source!;

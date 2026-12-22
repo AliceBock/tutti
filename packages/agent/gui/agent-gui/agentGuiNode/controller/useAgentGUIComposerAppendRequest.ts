@@ -39,24 +39,35 @@ export type AgentGUIComposerAppendRequest = {
       files?: never;
       prompt?: never;
       quote?: never;
+      quotes?: never;
     }
   | {
       connectorKey?: never;
       files: readonly AgentComposerDraftFile[];
       prompt?: string;
       quote?: never;
+      quotes?: never;
     }
   | {
       connectorKey?: never;
       files?: never;
       prompt: string;
       quote?: AgentComposerQuoteBlock;
+      quotes?: never;
     }
   | {
       connectorKey?: never;
       files?: never;
       prompt?: string;
       quote: AgentComposerQuoteBlock;
+      quotes?: never;
+    }
+  | {
+      connectorKey?: never;
+      files?: never;
+      prompt?: string;
+      quote?: never;
+      quotes: readonly AgentComposerQuoteBlock[];
     }
 );
 
@@ -142,14 +153,14 @@ export function resolveAgentGUIComposerAppendRequest(input: {
     agentSessionId: activeConversationId
   });
   const currentDraft = draftByScopeKey[draftKey] ?? emptyAgentComposerDraft();
+  const quotes = request.quotes ?? (request.quote ? [request.quote] : []);
+  const draftWithQuotes = quotes.reduce(
+    appendAgentComposerDraftQuote,
+    currentDraft
+  );
   const nextDraft = appendAgentGUIComposerConnector(
     appendAgentGUIComposerFiles(
-      appendAgentGUIComposerPrompt(
-        request.quote
-          ? appendAgentComposerDraftQuote(currentDraft, request.quote)
-          : currentDraft,
-        request.prompt ?? ""
-      ),
+      appendAgentGUIComposerPrompt(draftWithQuotes, request.prompt ?? ""),
       request.files ?? []
     ),
     request.connectorKey ?? ""

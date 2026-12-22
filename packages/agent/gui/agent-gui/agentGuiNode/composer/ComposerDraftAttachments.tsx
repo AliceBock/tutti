@@ -27,7 +27,8 @@ interface Props {
   onRemoveImage: (id: string) => void;
   onRemoveLargeText: (id: string) => void;
   onExpandLargeText: (id: string) => void;
-  onRemoveQuotes: () => void;
+  onRemoveQuotes: (batchId?: string) => void;
+  onRemoveQuote?: (id: string) => void;
   onRemoveSharedContext?: () => void;
   onTrimQuote?: (id: string, text: string) => void;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
@@ -42,6 +43,7 @@ export function ComposerDraftAttachments({
   onRemoveLargeText: removeDraftLargeText,
   onExpandLargeText: expandDraftLargeTextToPrompt,
   onRemoveQuotes,
+  onRemoveQuote,
   onRemoveSharedContext,
   onTrimQuote,
   onLinkAction
@@ -50,21 +52,13 @@ export function ComposerDraftAttachments({
   const sharedContext = allDraftQuotes.find(
     (quote) => quote.handoffSharedContext
   );
-  const draftQuotes = allDraftQuotes.filter(
-    (quote) => !quote.handoffSharedContext
-  );
-  const onlySource =
-    draftQuotes.length === 1 ? draftQuotes[0]?.source : undefined;
-  const quoteCountLabel = onlySource
-    ? translate("agentHost.agentGui.handoffReplyAttribution", {
-        agent: onlySource.agentLabel
-      })
-    : translate(
-        draftQuotes.length === 1
-          ? "agentHost.agentGui.selectionReferenceCountOne"
-          : "agentHost.agentGui.selectionReferenceCountMany",
-        { count: draftQuotes.length }
-      );
+  const quoteGroups = new Map<string | undefined, AgentComposerQuoteBlock[]>();
+  for (const quote of allDraftQuotes) {
+    if (quote.handoffSharedContext) continue;
+    const group = quoteGroups.get(quote.handoffBatchId);
+    if (group) group.push(quote);
+    else quoteGroups.set(quote.handoffBatchId, [quote]);
+  }
   const hasAttachments =
     allDraftQuotes.length > 0 ||
     draftImages.length > 0 ||
@@ -75,63 +69,18 @@ export function ComposerDraftAttachments({
       className="mb-2 flex min-h-0 max-w-full flex-col gap-2"
       data-testid="agent-gui-composer-attachment-drafts"
     >
-      {draftQuotes.length > 0 ? (
-        <div
-          className="flex max-w-full items-center"
-          data-testid="agent-gui-composer-quote-drafts"
-        >
-          <Popover>
-            <div className="group inline-flex max-w-full items-center rounded-[10px] border border-[var(--line-1)] bg-[var(--background-fronted)] text-sm font-medium text-[var(--text-primary)]">
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="inline-flex min-w-0 items-center gap-2 rounded-l-[9px] py-2 pl-3 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:color-mix(in_srgb,var(--text-primary)_34%,transparent)]"
-                  data-testid="agent-gui-composer-quote-trigger"
-                >
-                  <MessageSquareText
-                    aria-hidden
-                    className="shrink-0 text-[var(--text-secondary)]"
-                    size={16}
-                    strokeWidth={2}
-                  />
-                  <span className="truncate">{quoteCountLabel}</span>
-                </button>
-              </PopoverTrigger>
-              <button
-                type="button"
-                className="mr-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--transparency-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--text-primary)_34%,transparent)]"
-                aria-label={labels.removeMention}
-                title={labels.removeMention}
-                onClick={onRemoveQuotes}
-              >
-                <X size={12} strokeWidth={2.4} aria-hidden />
-              </button>
-            </div>
-            <PopoverContent
-              side="top"
-              align="start"
-              aria-label={quoteCountLabel}
-              className="nodrag max-h-[min(320px,var(--radix-popover-content-available-height))] w-auto max-w-[min(520px,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain text-left text-sm leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
-              data-testid="agent-gui-composer-quote-preview"
-              tabIndex={0}
-            >
-              {draftQuotes.map((quote) =>
-                quote.source && onTrimQuote ? (
-                  <AgentHandoffQuoteDraft
-                    key={quote.id}
-                    quote={quote}
-                    source={quote.source}
-                    onTrim={onTrimQuote}
-                    onLinkAction={onLinkAction}
-                  />
-                ) : (
-                  <p key={quote.id}>“{quote.text.trim()}”</p>
-                )
-              )}
-            </PopoverContent>
-          </Popover>
-        </div>
-      ) : null}
+      {[...quoteGroups].map(([batchId, draftQuotes]) => (
+        <DraftQuoteAttachment
+          key={batchId ?? "selection"}
+          batchId={batchId}
+          draftQuotes={draftQuotes}
+          removeLabel={removeLabel}
+          onRemoveQuotes={onRemoveQuotes}
+          onRemoveQuote={onRemoveQuote}
+          onTrimQuote={onTrimQuote}
+          onLinkAction={onLinkAction}
+        />
+      ))}
       {sharedContext ? (
         <div className="flex max-w-full items-center gap-1">
           <Popover>
@@ -251,6 +200,103 @@ export function ComposerDraftAttachments({
           })}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function DraftQuoteAttachment({
+  batchId,
+  draftQuotes,
+  removeLabel,
+  onRemoveQuotes,
+  onRemoveQuote,
+  onTrimQuote,
+  onLinkAction
+}: Pick<
+  Props,
+  | "draftQuotes"
+  | "removeLabel"
+  | "onRemoveQuotes"
+  | "onRemoveQuote"
+  | "onTrimQuote"
+  | "onLinkAction"
+> & { batchId?: string }) {
+  const onlySource =
+    draftQuotes.length === 1 ? draftQuotes[0]?.source : undefined;
+  const quoteCountLabel = batchId
+    ? translate("agentHost.agentGui.handoffBatchReferenceCount", {
+        count: draftQuotes.length
+      })
+    : onlySource
+      ? translate("agentHost.agentGui.handoffReplyAttribution", {
+          agent: onlySource.agentLabel
+        })
+      : translate(
+          draftQuotes.length === 1
+            ? "agentHost.agentGui.selectionReferenceCountOne"
+            : "agentHost.agentGui.selectionReferenceCountMany",
+          { count: draftQuotes.length }
+        );
+  return (
+    <div
+      className="flex max-w-full items-center"
+      data-testid="agent-gui-composer-quote-drafts"
+    >
+      <Popover>
+        <div className="group inline-flex max-w-full items-center rounded-[10px] border border-[var(--line-1)] bg-[var(--background-fronted)] text-sm font-medium text-[var(--text-primary)]">
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex min-w-0 items-center gap-2 rounded-l-[9px] py-2 pl-3 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:color-mix(in_srgb,var(--text-primary)_34%,transparent)]"
+              data-testid="agent-gui-composer-quote-trigger"
+            >
+              <MessageSquareText
+                aria-hidden
+                className="shrink-0 text-[var(--text-secondary)]"
+                size={16}
+                strokeWidth={2}
+              />
+              <span className="truncate">{quoteCountLabel}</span>
+            </button>
+          </PopoverTrigger>
+          <button
+            type="button"
+            className="mr-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--transparency-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--text-primary)_34%,transparent)]"
+            aria-label={removeLabel}
+            title={removeLabel}
+            onClick={() => onRemoveQuotes(batchId)}
+          >
+            <X size={12} strokeWidth={2.4} aria-hidden />
+          </button>
+        </div>
+        <PopoverContent
+          side="top"
+          align="start"
+          aria-label={quoteCountLabel}
+          className="nodrag max-h-[min(320px,var(--radix-popover-content-available-height))] w-auto max-w-[min(520px,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain text-left text-sm leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
+          data-testid="agent-gui-composer-quote-preview"
+          tabIndex={0}
+        >
+          {draftQuotes.map((quote) =>
+            quote.source && onTrimQuote ? (
+              <AgentHandoffQuoteDraft
+                key={quote.id}
+                quote={quote}
+                source={quote.source}
+                onTrim={onTrimQuote}
+                onRemove={
+                  batchId && onRemoveQuote
+                    ? () => onRemoveQuote(quote.id)
+                    : undefined
+                }
+                onLinkAction={onLinkAction}
+              />
+            ) : (
+              <p key={quote.id}>“{quote.text.trim()}”</p>
+            )
+          )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

@@ -52,6 +52,7 @@ import {
 import { useAgentUserMessageEditRetry } from "./useAgentUserMessageEditRetry";
 import { AgentCopyableMessageGroup } from "./AgentMessageActions";
 import { AgentSystemNoticeMessage } from "./AgentSystemNoticeMessage";
+import { AgentMessageBatchActionContext } from "./agentMessageBatchActionContext";
 import { AgentReplyActionContext } from "./agentReplyActionContext";
 
 const DEFAULT_TOOL_CALLS_LABEL = (count: number): string =>
@@ -101,6 +102,7 @@ export function AgentMessageBlock({
   const runtime = useOptionalAgentGUIRuntime();
   const botMentions = runtime?.trySubmitBotMention;
   const renderReplyAction = useContext(AgentReplyActionContext);
+  const batchAction = useContext(AgentMessageBatchActionContext);
   const isUser = row.speaker === "user";
   const {
     canEdit,
@@ -279,11 +281,16 @@ export function AgentMessageBlock({
           <Link2 size={14} aria-hidden />
         </Button>
       ) : null;
+    const messageBatchAction = batchAction?.render(row, message);
+    const footerBatchAction = batchAction?.selecting
+      ? null
+      : messageBatchAction;
     const messageFooterAction =
-      replyAction || botReferenceAction ? (
+      replyAction || botReferenceAction || footerBatchAction ? (
         <>
           {replyAction}
           {botReferenceAction}
+          {footerBatchAction}
           {rowFooterAction}
         </>
       ) : (
@@ -396,17 +403,36 @@ export function AgentMessageBlock({
       ) : (
         renderedContent
       );
-    const content =
-      !isUser && message.isTurnFinalText ? (
-        <div
-          data-handoff-message={message.id}
-          data-handoff-turn={message.turnId}
-        >
-          {messageContent}
+    const persistedId = message.sourceTimelineItems?.find(
+      (item) =>
+        item.itemType === "message." + row.speaker &&
+        item.turnId === message.turnId &&
+        item.persistedMessageId
+    )?.persistedMessageId;
+    const handoffMessageId = isUser
+      ? persistedId
+      : message.isTurnFinalText
+        ? (persistedId ?? message.id)
+        : undefined;
+    const body =
+      batchAction?.selecting && messageBatchAction ? (
+        <div className="flex min-w-0 items-start gap-1">
+          {messageBatchAction}
+          <div className="min-w-0">{messageContent}</div>
         </div>
       ) : (
         messageContent
       );
+    const content = handoffMessageId ? (
+      <div
+        data-handoff-message={handoffMessageId}
+        data-handoff-turn={message.turnId}
+      >
+        {body}
+      </div>
+    ) : (
+      body
+    );
     const editAction =
       isEditTarget && !isEditing && editRetry
         ? {

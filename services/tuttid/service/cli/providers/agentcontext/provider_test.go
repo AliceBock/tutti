@@ -2405,6 +2405,59 @@ func TestGetCommandMessageIDReadsExactlyOneTraceMessage(t *testing.T) {
 	}
 }
 
+func TestGetCommandHandoffMessageReadsExactVisibleAuthor(t *testing.T) {
+	sessions := &fakeAgentSessions{
+		getSession: agentservice.Session{ID: "SESSION-1", Visible: true},
+		turns: []agentactivitybiz.Turn{{
+			TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled, FinalAssistantMessageID: "final-1",
+		}},
+		messagesByTurn: map[string][]agentservice.SessionMessage{"turn-1": {
+			{AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "client-submit:user:constraint", Role: "user", Kind: "text", Status: "completed", Version: 1, Payload: map[string]any{"content": []any{
+				map[string]any{"type": "text", "text": "  source constraint\n"},
+				map[string]any{"type": "reasoning", "text": "excluded block"},
+				map[string]any{"type": "text", "text": " supplemental "},
+			}}},
+			{AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "tool-1", Role: "assistant", Kind: "tool_call", Status: "completed", Version: 2, Payload: map[string]any{"text": "private tool output"}},
+			{AgentSessionID: "SESSION-1", TurnID: "turn-1", MessageID: "final-1", Role: "assistant", Kind: "text", Status: "completed", Version: 3, Payload: map[string]any{"text": "source conclusion"}},
+		}},
+	}
+	command := newTestProvider(fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions).newGetCommand()
+	for _, tc := range []struct{ id, author, text string }{
+		{"client-submit:user:constraint", "user", "  source constraint\n\n\n supplemental "},
+		{"final-1", "assistant", "source conclusion"},
+		{"client-submit:user:constraint", "assistant", ""},
+		{"tool-1", "assistant", ""},
+		{"missing-1", "user", ""},
+	} {
+		t.Run(tc.id+"/"+tc.author, func(t *testing.T) {
+			output, err := command.Handler(context.Background(), cliservice.InvokeRequest{
+				Input: map[string]any{
+					"session-id": "SESSION-1", "view": getViewTrace, "turn-id": "turn-1",
+					"message-id": tc.id, "message-author": tc.author,
+				},
+				OutputMode: cliservice.OutputModeJSON,
+			})
+			if tc.text == "" {
+				if !errors.Is(err, cliservice.ErrInvalidInput) {
+					t.Fatalf("expected unavailable message, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("read exact message: %v", err)
+			}
+			message := output.Value["message"].(map[string]any)
+			if message["messageId"] != tc.id || message["role"] != tc.author || message["text"] != tc.text || output.Value["messages"] != nil {
+				t.Fatalf("output = %#v", output.Value)
+			}
+			wire, err := json.Marshal(output.Value)
+			if err != nil || strings.Contains(string(wire), "excluded block") || strings.Contains(string(wire), "private tool output") {
+				t.Fatalf("non-text or adjacent message leaked into output: %s (%v)", wire, err)
+			}
+		})
+	}
+}
+
 func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
 	body := "Intro\n\n## R4\nR4 details\n\n## R5\nR5 details"
 	sessions := &fakeAgentSessions{

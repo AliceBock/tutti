@@ -10,6 +10,8 @@ import { useHandoffReplyJump } from "./useHandoffReplyJump";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vitest";
 import { AgentHandoffDestinationLoader } from "../composer/agentHandoffDestinations";
+import type { AgentGUIBatchHandoff } from "./AgentGUIBatchHandoffMenu";
+import { withAgentHandoffSource } from "../composer/agentHandoffDestinations";
 import { useHandoffNavigation } from "./AgentHandoffNavigation";
 import { AgentMessageBlock } from "../../../shared/agentConversation/components/AgentMessageBlock";
 import { agentComposerQuotePromptContent } from "../model/agentComposerDraftQuotes";
@@ -615,4 +617,92 @@ it("discards a canceled box and still opens a session with a normal click", asyn
   fireEvent.pointerUp(card, { ...press, clientX: 11 });
   fireEvent.click(card, { detail: 1 });
   expect(screen.getByRole("status").textContent?.trim()).toBe("root");
+});
+
+it("transfers only the checked map sessions in tree order across layouts", async () => {
+  const send = vi.fn<AgentGUIBatchHandoff>(() => true);
+  const navigate = vi.fn();
+  const destinations = async () =>
+    members.map((member) =>
+      member.agentSessionId === "root"
+        ? member
+        : { ...member, title: "Same title" }
+    );
+  function MapBatch({ deleted }: { deleted?: Record<string, true> }) {
+    const nav = useHandoffNavigation({
+      workspaceId: "ws",
+      active: "root",
+      groupId: "map-group",
+      conversations: [],
+      deletedSessionIds: deleted,
+      targets: [
+        {
+          targetId: "new",
+          provider: "codex",
+          ref: { kind: "agent-directory", provider: "codex" },
+          label: "New agent"
+        }
+      ],
+      batchHandoff: send,
+      batchMenuLabels: {
+        menu: "Handoff destinations",
+        self: "Self",
+        shared: "Shared"
+      },
+      select: navigate
+    });
+    return withAgentHandoffSource(
+      "root",
+      <>
+        {nav.tabs}
+        {nav.panel}
+      </>
+    );
+  }
+  const mount = (deleted?: Record<string, true>) => (
+    <AgentHandoffDestinationLoader.Provider value={destinations}>
+      <MapBatch deleted={deleted} />
+    </AgentHandoffDestinationLoader.Provider>
+  );
+  const { rerender } = render(mount());
+  fireEvent.click(await screen.findByRole("button", { name: "Session map" }));
+  const panel = within(screen.getByRole("complementary"));
+  fireEvent.click(panel.getByRole("button", { name: "Select" }));
+  const nodes = panel.getAllByRole("button", { name: "Same title" });
+  fireEvent.click(nodes[1]!);
+  expect(nodes[0]).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(nodes[0]!);
+  fireEvent.click(panel.getByRole("button", { name: "Show as list" }));
+  for (const node of panel.getAllByRole("button", { name: "Same title" })) {
+    expect(node).toHaveAttribute("aria-pressed", "true");
+  }
+  expect(navigate).not.toHaveBeenCalled();
+  const trigger = panel.getByRole("button", { name: "Transfer selection" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  expect(await screen.findByRole("menuitem", { name: "Source" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: /Same title/ })).toBeNull();
+  fireEvent.click(
+    await screen.findByTestId("agent-gui-handoff-create-trigger")
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "New agent" }));
+  await waitFor(() => expect(send).toHaveBeenCalledOnce());
+  const choice = send.mock.calls[0]!;
+  expect(choice[0].createNewHandoffSession).toBe(true);
+  expect(choice[1]).toBe("root");
+  expect(choice[2].map((quote) => quote.source?.agentSessionId)).toEqual([
+    "b",
+    "c"
+  ]);
+
+  fireEvent.click(await panel.findByRole("button", { name: "Select" }));
+  for (const node of panel.getAllByRole("button", { name: "Same title" }))
+    fireEvent.click(node);
+  rerender(mount({ b: true }));
+  expect(panel.getByRole("alert").textContent).toMatch(
+    /selected source is unavailable/
+  );
+  expect(
+    panel.getByRole("button", { name: "Transfer selection" })
+  ).toBeDisabled();
+  expect(send).toHaveBeenCalledOnce();
 });

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { WorkspaceAgentSessionDetailResponse } from "@tutti-os/client-tuttid-ts";
+import { resolveDesktopAgentHandoffSession } from "./resolveDesktopAgentHandoffSession.ts";
+import { validateDesktopHandoffBatch } from "./validateDesktopHandoffBatch.ts";
 import {
   DesktopHandoffReferenceError,
+  DesktopHandoffTargetCapabilityError,
   prepareDesktopHandoff
 } from "./prepareDesktopHandoff.ts";
 
@@ -181,4 +185,341 @@ test("adding a group tab creates an empty session without synchronizing Git", as
   assert.equal(prepared.draftPrompt, "");
   assert.equal(prepared.draftQuote, undefined);
   assert.equal(prepared.sharedSnapshot, null);
+});
+
+const batch = {
+  agentTargetId: "local:target",
+  sourceAgentSessionId: "source",
+  workspaceId: "workspace-1",
+  createNewHandoffSession: true,
+  handoffBatchRequestId: "batch-1",
+  draftPrompt: "",
+  draftQuotes: ["beta", "gamma"].map((id) => ({
+    ...quote,
+    id,
+    sessionReference: true as const,
+    handoffBatchId: "batch-1",
+    source: {
+      agentSessionId: id,
+      agentLabel: "Source",
+      title: "Same title",
+      workspaceId: "workspace-1"
+    }
+  }))
+};
+
+function batchClient({
+  removed,
+  unsupported
+}: { removed?: string; unsupported?: boolean } = {}): Parameters<
+  typeof validateDesktopHandoffBatch
+>[0] {
+  return {
+    async listAgentTargets() {
+      return {
+        targets: unsupported
+          ? []
+          : [
+              {
+                id: batch.agentTargetId,
+                enabled: true,
+                provider: "codex",
+                launchRef: { type: "builtin_local", provider: "codex" },
+                name: "Target",
+                source: "system",
+                sortOrder: 0,
+                createdAtUnixMs: 1,
+                updatedAtUnixMs: 1
+              }
+            ]
+      };
+    },
+    async getWorkspaceAgentSession(_workspaceId, agentSessionId) {
+      if (agentSessionId === removed) throw new Error("session removed");
+      return {
+        session: {
+          id: agentSessionId,
+          agentTargetId: batch.agentTargetId,
+          visible: true,
+          handoffGroupId: "group"
+        }
+      } as WorkspaceAgentSessionDetailResponse;
+    },
+    async listAgentSessionHandoffDestinations() {
+      return ["source", "beta", "gamma"].map((agentSessionId, ordinal) => ({
+        agentSessionId,
+        agentTargetId: batch.agentTargetId,
+        title: "Same title",
+        ordinal
+      }));
+    },
+    async listWorkspaceAgentSessionMessages() {
+      return assert.fail("session batch should not read message bodies");
+    }
+  };
+}
+
+const userMessageId = "client-submit:user:constraint";
+const assistantMessageId = "final-reply";
+const messageBatch = {
+  ...batch,
+  draftQuotes: [
+    { turnId: "turn-1", messageId: userMessageId, author: "user" as const },
+    {
+      turnId: "turn-3",
+      messageId: assistantMessageId,
+      author: "assistant" as const
+    }
+  ].map((replyReference) => ({
+    ...quote,
+    id: replyReference.messageId,
+    handoffBatchId: batch.handoffBatchRequestId,
+    source: {
+      ...batch.draftQuotes[0]!.source,
+      agentSessionId: batch.sourceAgentSessionId
+    },
+    replyReference
+  }))
+};
+
+function messageBatchClient(
+  readIds: string[],
+  missingId?: string
+): ReturnType<typeof batchClient> {
+  return {
+    ...batchClient(),
+    async listAgentSessionHandoffDestinations() {
+      return assert.fail(
+        "message preflight must not substitute map members for messages"
+      );
+    },
+    async listWorkspaceAgentSessionMessages(workspaceId, sessionId, query) {
+      const reference = messageBatch.draftQuotes.find(
+        (entry) => entry.replyReference.messageId === query?.messageId
+      )?.replyReference;
+      assert.ok(reference);
+      assert.equal(workspaceId, batch.workspaceId);
+      assert.equal(sessionId, batch.sourceAgentSessionId);
+      assert.deepEqual(query, {
+        turnId: reference.turnId,
+        messageId: reference.messageId,
+        messageAuthor: reference.author,
+        limit: 1
+      });
+      readIds.push(reference.messageId);
+      return {
+        agentSessionId: sessionId,
+        hasMore: false,
+        latestVersion: 2,
+        messages:
+          reference.messageId === missingId
+            ? []
+            : [
+                {
+                  agentSessionId: sessionId,
+                  messageId: reference.messageId,
+                  turnId: reference.turnId,
+                  role: reference.author,
+                  kind: "text",
+                  status: "completed",
+                  sequence: readIds.length,
+                  version: readIds.length,
+                  occurredAtUnixMs: readIds.length
+                }
+              ]
+      };
+    }
+  };
+}
+
+test("message batch resolves a draft only after validating each exact author and locator", async () => {
+  const readIds: string[] = [];
+  const prepared = await prepareDesktopHandoff(messageBatch, {
+    ...baseDependencies,
+    service: {
+      ...serviceFor({}),
+      async resolveHandoffSession(request) {
+        assert.deepEqual(readIds, [userMessageId, assistantMessageId]);
+        assert.equal(
+          request.createRequestId,
+          messageBatch.handoffBatchRequestId
+        );
+        return "target-session";
+      }
+    },
+    validateBatch: (input) =>
+      validateDesktopHandoffBatch(messageBatchClient(readIds), input)
+  });
+  assert.equal(prepared.agentSessionId, "target-session");
+  assert.equal(prepared.draftPrompt, "");
+  assert.deepEqual(prepared.draftQuotes, messageBatch.draftQuotes);
+});
+
+test("a missing second message rejects the batch before reserving a destination or syncing shared context", async () => {
+  const readIds: string[] = [];
+  await assert.rejects(
+    prepareDesktopHandoff(messageBatch, {
+      service: {
+        ...serviceFor({}),
+        async resolveHandoffSession() {
+          return assert.fail(
+            "partial reference batch must not reserve a destination"
+          );
+        }
+      },
+      syncSharedCommit: async () =>
+        assert.fail("partial reference batch must not sync context"),
+      validateBatch: (input) =>
+        validateDesktopHandoffBatch(
+          messageBatchClient(readIds, assistantMessageId),
+          input
+        )
+    }),
+    (error) => error instanceof DesktopHandoffReferenceError && error.item === 2
+  );
+  assert.deepEqual(readIds, [userMessageId, assistantMessageId]);
+});
+
+test("uses a checked map member to resolve the unchecked active session as an existing destination", async () => {
+  const destinationSessionId = batch.sourceAgentSessionId;
+  let resolvedFrom: string | undefined;
+  let sharedFrom: string | undefined;
+  const prepared = await prepareDesktopHandoff(
+    { ...batch, createNewHandoffSession: false, destinationSessionId },
+    {
+      ...baseDependencies,
+      validateBatch: (input) =>
+        validateDesktopHandoffBatch(batchClient(), input),
+      service: {
+        ...serviceFor({}),
+        async resolveHandoffSession(request) {
+          const resolved = await resolveDesktopAgentHandoffSession(
+            {
+              async reserve(workspaceId, sourceSessionId, targetId, choice) {
+                assert.equal(workspaceId, batch.workspaceId);
+                assert.equal(targetId, batch.agentTargetId);
+                assert.equal(
+                  choice?.destinationSessionId,
+                  destinationSessionId
+                );
+                assert.equal(choice?.createRequestId, undefined);
+                resolvedFrom = sourceSessionId;
+                return destinationSessionId;
+              },
+              async getSession(_workspaceId, agentSessionId) {
+                return {
+                  agentSessionId,
+                  agentTargetId: batch.agentTargetId,
+                  cwd: ""
+                };
+              },
+              async createSession() {
+                return assert.fail(
+                  "an existing map destination must not start a session"
+                );
+              }
+            },
+            request
+          );
+          return resolved.agentSessionId;
+        },
+        async getHandoffShared(
+          _workspaceId,
+          sourceSessionId,
+          _signal,
+          targetSessionId
+        ) {
+          assert.equal(targetSessionId, destinationSessionId);
+          sharedFrom = sourceSessionId;
+          return v3;
+        }
+      }
+    }
+  );
+  assert.equal(resolvedFrom, batch.draftQuotes[0]!.source.agentSessionId);
+  assert.equal(sharedFrom, batch.sourceAgentSessionId);
+  assert.equal(prepared.agentSessionId, destinationSessionId);
+  assert.deepEqual(prepared.draftQuotes, batch.draftQuotes);
+});
+
+test("rejects a removed source or an unsupported target before reserving a batch destination", async () => {
+  for (const options of [{ removed: "gamma" }, { unsupported: true }]) {
+    await assert.rejects(
+      prepareDesktopHandoff(batch, {
+        ...baseDependencies,
+        service: {
+          ...serviceFor({}),
+          async resolveHandoffSession() {
+            return assert.fail(
+              "an incomplete batch must not reserve a destination"
+            );
+          }
+        },
+        validateBatch: (input) =>
+          validateDesktopHandoffBatch(batchClient(options), input)
+      }),
+      (error) =>
+        options.unsupported
+          ? error instanceof DesktopHandoffTargetCapabilityError
+          : error instanceof DesktopHandoffReferenceError && error.item === 2
+    );
+  }
+});
+
+test("a changed source selection during preflight cannot reserve a destination", async () => {
+  let sourceCurrent = true;
+  await assert.rejects(
+    prepareDesktopHandoff(
+      { ...batch, isHandoffSourceCurrent: () => sourceCurrent },
+      {
+        ...baseDependencies,
+        service: {
+          ...serviceFor({}),
+          async resolveHandoffSession() {
+            return assert.fail("stale selection cannot reserve a destination");
+          }
+        },
+        validateBatch: async (input) => {
+          await validateDesktopHandoffBatch(batchClient(), input);
+          sourceCurrent = false;
+        }
+      }
+    ),
+    DesktopHandoffReferenceError
+  );
+});
+
+test("retrying a batch uses the original reservation and resolves shared context once on success", async () => {
+  const reservationIds = new Set<string>();
+  let lost = true;
+  let syncs = 0;
+  const dependencies = {
+    service: {
+      ...serviceFor({}),
+      async resolveHandoffSession(request: { createRequestId?: string }) {
+        assert.ok(request.createRequestId);
+        reservationIds.add(request.createRequestId);
+        if (lost) {
+          lost = false;
+          throw new Error("response lost after reservation");
+        }
+        return "target-session";
+      }
+    },
+    validateBatch: (input: Parameters<typeof validateDesktopHandoffBatch>[1]) =>
+      validateDesktopHandoffBatch(batchClient(), input),
+    syncSharedCommit: async () => {
+      syncs++;
+      return { status: "unchanged" as const, snapshot: v3 };
+    }
+  };
+  await assert.rejects(
+    prepareDesktopHandoff(batch, dependencies),
+    /response lost/
+  );
+  const prepared = await prepareDesktopHandoff(batch, dependencies);
+  assert.deepEqual([...reservationIds], ["batch-1"]);
+  assert.equal(syncs, 1);
+  assert.equal(prepared.agentSessionId, "target-session");
+  assert.deepEqual(prepared.draftQuotes, batch.draftQuotes);
 });

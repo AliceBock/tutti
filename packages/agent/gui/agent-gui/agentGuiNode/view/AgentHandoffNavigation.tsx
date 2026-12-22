@@ -11,10 +11,18 @@ import {
   ChevronRight,
   Network,
   ArrowRight,
+  CheckSquare,
+  Square,
   Trash2
 } from "lucide-react";
 import { HandoffDeleteDialog } from "./HandoffDeleteDialog";
 import { useHandoffSessionNames } from "./useHandoffSessionNames";
+import {
+  AgentGUIBatchHandoffMenu,
+  type AgentGUIBatchHandoff
+} from "./AgentGUIBatchHandoffMenu";
+import type { AgentHandoffMenuLabels } from "../composer/AgentHandoffMenu";
+import type { AgentComposerQuoteBlock } from "../model/agentGuiNodeTypes";
 import { HandoffMapControls, type MapControls } from "./HandoffMapControls";
 import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
 import { translate } from "../../../i18n";
@@ -59,6 +67,12 @@ type Transfer = {
 interface Input {
   workspaceId: string;
   active: string | null;
+  batchHandoff?: AgentGUIBatchHandoff;
+  batchMenuLabels?: Pick<
+    AgentHandoffMenuLabels,
+    "deviceSource" | "menu" | "self" | "shared"
+  >;
+  showHandoffTargetOwnershipLabels?: boolean;
   groupId?: string | null;
   targets: readonly AgentGUIAgentTarget[];
   conversations: readonly AgentGUIConversationSummary[];
@@ -177,6 +191,9 @@ function revealCurrentSession(node: HTMLElement | null) {
 export function useHandoffNavigation({
   workspaceId,
   active,
+  batchHandoff,
+  batchMenuLabels,
+  showHandoffTargetOwnershipLabels,
   groupId,
   targets,
   conversations,
@@ -372,7 +389,15 @@ export function useHandoffNavigation({
                 visit({ id: m.agentSessionId });
             }}
           >
-            {badge(m)}
+            {controls.selected ? (
+              controls.selected.has(m.agentSessionId) ? (
+                <CheckSquare aria-hidden size={16} />
+              ) : (
+                <Square aria-hidden size={16} />
+              )
+            ) : (
+              badge(m)
+            )}
             <span>
               <b>{m.label}</b>
               {m.shortName || (m.title && m.title !== m.label) ? (
@@ -497,6 +522,48 @@ export function useHandoffNavigation({
         save={save}
         close={() => setOpened(null)}
         layout={mapLayout(ordered)}
+        renderTransfer={
+          batchHandoff && batchMenuLabels
+            ? (ids, count, reset) => {
+                const quotes: AgentComposerQuoteBlock[] = ids.flatMap((id) => {
+                  const member = find(id);
+                  if (!member) return [];
+                  return [
+                    {
+                      id: JSON.stringify([workspaceId, id]),
+                      type: "quote" as const,
+                      text: displayName(member),
+                      source: {
+                        workspaceId,
+                        agentSessionId: id,
+                        agentTargetId: member.agentTargetId,
+                        agentLabel:
+                          member.target?.label ??
+                          translate(
+                            "agentHost.agentGui.handoffBatchUnknownAgent"
+                          ),
+                        title:
+                          (member.shortName || member.title) +
+                          handoffSessionTitleSuffix(member.ordinal)
+                      },
+                      sessionReference: true as const
+                    }
+                  ];
+                });
+                return (
+                  <AgentGUIBatchHandoffMenu
+                    labels={batchMenuLabels}
+                    onComplete={reset}
+                    onHandoff={batchHandoff}
+                    quotes={quotes}
+                    selectedCount={count}
+                    showOwnershipLabels={showHandoffTargetOwnershipLabels}
+                    targets={targets}
+                  />
+                );
+              }
+            : undefined
+        }
       >
         {(controls) =>
           ordered.map(({ depth }, i) =>

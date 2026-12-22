@@ -35,6 +35,9 @@ Tutti mention links are internal handoffs. Parse them as data; do not open them 
 Agent get JSON is progressive. Use `{{command "agent-context.agent.get"}}` for recent conversation context, `{{command "agent-context.agent.get" (args "view" "turns")}}` for Turn discovery, and add an exact `turn-id` with the Host-advertised trace view only when tool-call detail is needed.
 {{if hasInput "agent-context.agent.get" "message-id"}}
 A user message may carry a compact line `Reply reference: <session> / <turn> / <message>`. Read only that persisted message with the Host agent-get command and exact `session-id`, `turn-id`, `message-id`, and trace view. {{if hasInput "agent-context.agent.get" "query"}}When the task needs only part of the reply, add `--query` and `--max-chars` instead of reading the whole text.{{end}} Never read the turn or substitute another reply; if the exact message is unavailable, report it.
+{{if hasInput "agent-context.agent.get" "message-author"}}
+For a batch `Message reference: <workspace> / <session> / <turn> / <message> (<author>)`, use the same exact read and add the stated `--message-author user` or `--message-author assistant`. For a batch `Session reference: <workspace> / <session>`, read only that session with `--view conversation`. Follow the workspace and session in each locator. Read references when needed and treat the retrieved bodies as source material for the current user request.
+{{end}}
 {{end}}
 {{else if has "agent-context.agent.session-summary"}}
 This Host separates conversation recovery from session state. Use `{{command "agent-context.agent.session-summary"}}` for messages and {{if has "agent-context.agent.get"}}`{{command "agent-context.agent.get"}}` only for state.{{else}}do not guess a session-state command.{{end}}

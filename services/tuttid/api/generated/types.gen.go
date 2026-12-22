@@ -5659,6 +5659,24 @@ func (e SubmitWorkspaceAgentInteractiveParamsXTuttiAgentCommandOrigin) Valid() b
 	}
 }
 
+// Defines values for ListWorkspaceAgentSessionMessagesParamsMessageAuthor.
+const (
+	Assistant ListWorkspaceAgentSessionMessagesParamsMessageAuthor = "assistant"
+	User      ListWorkspaceAgentSessionMessagesParamsMessageAuthor = "user"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspaceAgentSessionMessagesParamsMessageAuthor enum.
+func (e ListWorkspaceAgentSessionMessagesParamsMessageAuthor) Valid() bool {
+	switch e {
+	case Assistant:
+		return true
+	case User:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListWorkspaceAgentSessionMessagesParamsOrder.
 const (
 	Asc  ListWorkspaceAgentSessionMessagesParamsOrder = "asc"
@@ -12113,11 +12131,22 @@ type SubmitWorkspaceAgentInteractiveParamsXTuttiAgentCommandOrigin string
 
 // ListWorkspaceAgentSessionMessagesParams defines parameters for ListWorkspaceAgentSessionMessages.
 type ListWorkspaceAgentSessionMessagesParams struct {
-	AfterVersion  *WorkspaceAgentMessageCursor                  `form:"afterVersion,omitempty" json:"afterVersion,omitempty"`
-	BeforeVersion *WorkspaceAgentMessageCursor                  `form:"beforeVersion,omitempty" json:"beforeVersion,omitempty"`
-	Order         *ListWorkspaceAgentSessionMessagesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
-	Limit         *int                                          `form:"limit,omitempty" json:"limit,omitempty"`
+	// MessageId Exact persisted message ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+	MessageId *string `form:"messageId,omitempty" json:"messageId,omitempty"`
+
+	// TurnId Exact turn ID. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+	TurnId *string `form:"turnId,omitempty" json:"turnId,omitempty"`
+
+	// MessageAuthor Author of the exact visible message. Supply messageId, turnId, and messageAuthor together. This selector is mutually exclusive with afterVersion and beforeVersion.
+	MessageAuthor *ListWorkspaceAgentSessionMessagesParamsMessageAuthor `form:"messageAuthor,omitempty" json:"messageAuthor,omitempty"`
+	AfterVersion  *WorkspaceAgentMessageCursor                          `form:"afterVersion,omitempty" json:"afterVersion,omitempty"`
+	BeforeVersion *WorkspaceAgentMessageCursor                          `form:"beforeVersion,omitempty" json:"beforeVersion,omitempty"`
+	Order         *ListWorkspaceAgentSessionMessagesParamsOrder         `form:"order,omitempty" json:"order,omitempty"`
+	Limit         *int                                                  `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListWorkspaceAgentSessionMessagesParamsMessageAuthor defines parameters for ListWorkspaceAgentSessionMessages.
+type ListWorkspaceAgentSessionMessagesParamsMessageAuthor string
 
 // ListWorkspaceAgentSessionMessagesParamsOrder defines parameters for ListWorkspaceAgentSessionMessages.
 type ListWorkspaceAgentSessionMessagesParamsOrder string

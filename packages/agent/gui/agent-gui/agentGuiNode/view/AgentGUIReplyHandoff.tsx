@@ -1,16 +1,19 @@
+import { AgentGUIMessageBatchHandoff } from "./AgentGUIMessageBatchHandoff";
+import type { AgentGUIBatchHandoff } from "./AgentGUIBatchHandoffMenu";
 import { useHandoffNavigation } from "./AgentHandoffNavigation";
 import { useAgentGUIRuntime } from "../../../agentActivityRuntime";
 import { useEngineSelector } from "../../../shared/engine/useEngineSelector";
 import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
 import type { AgentGUITextSelectionHandoff } from "./AgentGUITextSelectionActions";
 import type { AgentGUIDetailPaneProps } from "./AgentGUIDetailPane.types";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, type ReactNode } from "react";
 import { translate } from "../../../i18n";
 import type { AgentGUIAgentTarget } from "../../../types";
 import type { UiLanguage } from "../../../contexts/settings/domain/agentSettings";
 import { AgentReplyActionContext } from "../../../shared/agentConversation/components/agentReplyActionContext";
 import { AgentHandoffMenu } from "../composer/AgentHandoffMenu";
 import {
+  AgentHandoffBatchEnabled,
   useAgentHandoffDestinations,
   type AgentHandoffTarget
 } from "../composer/agentHandoffDestinations";
@@ -97,6 +100,7 @@ export function useAgentGUIDetailHandoff({
 
 export function AgentGUIReplyHandoff({
   children,
+  batch,
   labels,
   onHandoff,
   showOwnershipLabels,
@@ -104,6 +108,11 @@ export function AgentGUIReplyHandoff({
   targets
 }: {
   children: ReactNode;
+  batch?: {
+    conversation: AgentConversationVM | null;
+    source: AgentComposerQuoteBlock["source"] | null;
+    onHandoff?: AgentGUIBatchHandoff;
+  };
   labels: Pick<
     AgentGUIViewLabels,
     | "handoffConversationMenu"
@@ -179,7 +188,25 @@ export function AgentGUIReplyHandoff({
           : null
       }
     >
-      {children}
+      {batch?.onHandoff ? (
+        <AgentGUIMessageBatchHandoff
+          conversation={batch.conversation}
+          source={batch.source ?? null}
+          labels={{
+            deviceSource: handoffTargetDeviceSource,
+            menu: handoffConversationMenu,
+            self: handoffTargetSelf,
+            shared: handoffTargetShared
+          }}
+          onHandoff={batch.onHandoff}
+          showOwnershipLabels={showOwnershipLabels}
+          targets={targets}
+        >
+          {children}
+        </AgentGUIMessageBatchHandoff>
+      ) : (
+        children
+      )}
     </AgentReplyActionContext.Provider>
   );
 }
@@ -238,6 +265,55 @@ export function useDetailHandoff({
     uiLanguage,
     viewModel
   });
+  const messageHandoffSource = describeAgentHandoffSource({
+    activeConversation: viewModel.rail.activeConversation,
+    labels,
+    selectedAgentTarget: composerSelectedProviderTarget,
+    uiLanguage,
+    workspaceId: viewModel.shell.workspaceId
+  });
+  const batchEnabled = useContext(AgentHandoffBatchEnabled);
+  const batchHandoff = useOptionalStableEventCallback<
+    Parameters<AgentGUIBatchHandoff>,
+    ReturnType<AgentGUIBatchHandoff>
+  >(
+    batchEnabled && onHandoffConversation
+      ? (
+          target,
+          sourceAgentSessionId,
+          draftQuotes,
+          handoffBatchRequestId,
+          isHandoffSourceCurrent
+        ) => {
+          const active = viewModel.rail.activeConversation;
+          if (
+            !active ||
+            active.id !== sourceAgentSessionId ||
+            sourceAgentSessionId !== viewModel.rail.activeConversationId ||
+            !isHandoffSourceCurrent()
+          )
+            return false;
+          return onHandoffConversation({
+            agentTargetId: target.agentTargetId ?? target.targetId,
+            destinationSessionId: target.destinationSessionId,
+            createNewHandoffSession: target.createNewHandoffSession,
+            draftPrompt: "",
+            draftQuotes,
+            handoffBatchRequestId,
+            isHandoffSourceCurrent,
+            provider: target.provider,
+            sourceAgentSessionId,
+            userProjectPath: handoffProjectPathForConversation(active)
+          });
+        }
+      : undefined
+  );
+  const batchMenuLabels = {
+    deviceSource: labels.handoffTargetDeviceSource,
+    menu: labels.handoffConversationMenu,
+    self: labels.handoffTargetSelf,
+    shared: labels.handoffTargetShared
+  };
   const handoffSelection = useMemo<AgentGUITextSelectionHandoff | null>(() => {
     if (!stableHandoffConversation || !viewModel.rail.activeConversationId)
       return null;
@@ -288,6 +364,9 @@ export function useDetailHandoff({
   );
   const navigation = useHandoffNavigation({
     deletedSessionIds,
+    batchHandoff,
+    batchMenuLabels,
+    showHandoffTargetOwnershipLabels,
     onConfirmDeleteConversation: actions.confirmDeleteConversation,
     deleting:
       viewModel.operations.isDeletingConversation ||
@@ -313,6 +392,11 @@ export function useDetailHandoff({
     composerProvider,
     composerSelectedProviderTarget,
     stableHandoffConversation,
+    messageBatch: {
+      source: messageHandoffSource,
+      conversation,
+      onHandoff: batchHandoff
+    },
     handoffSelection
   };
 }

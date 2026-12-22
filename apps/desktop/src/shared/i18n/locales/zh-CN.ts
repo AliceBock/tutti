@@ -458,6 +458,9 @@ export const zhCN = {
       saveFailed: "无法记录当前提交"
     },
     agentHandoff: {
+      referencesUnavailable: "本次选择已不可用，请调整后重试",
+      referenceItemUnavailable: "第 {{index}} 条引用已不可用，请调整选择后重试",
+      referenceTargetUnavailable: "此 Agent 无法读取这些引用，请选择其他目标",
       opening: "正在打开配对会话…",
       ready: "交接草稿已就绪",
       readyWithoutSharedContext: "交接草稿已就绪，无法读取组内共享",

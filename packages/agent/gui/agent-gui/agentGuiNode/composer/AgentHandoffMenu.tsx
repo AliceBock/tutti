@@ -49,7 +49,9 @@ export interface AgentHandoffMenuProps {
   align?: "center" | "end" | "start";
   contentClassName?: string;
   disabled?: boolean;
+  excludedSessionIds?: ReadonlySet<string>;
   iconOnly?: boolean;
+  includeSourceDestination?: boolean;
   isolateTriggerEvents?: boolean;
   labels: AgentHandoffMenuLabels;
   onOpenChange?: (open: boolean) => void;
@@ -66,7 +68,9 @@ export function AgentHandoffMenu({
   align = "start",
   contentClassName,
   disabled = false,
+  excludedSessionIds,
   iconOnly = false,
+  includeSourceDestination,
   isolateTriggerEvents = false,
   labels,
   onOpenChange,
@@ -92,9 +96,9 @@ export function AgentHandoffMenu({
       ? destinationList
       : undefined;
   const existing = destinationSource
-    ? (loaded?.items ?? []).map((member) =>
-        existingHandoffTarget(member, targets)
-      )
+    ? (loaded?.items ?? [])
+        .filter((member) => !excludedSessionIds?.has(member.agentSessionId))
+        .map((member) => existingHandoffTarget(member, targets))
     : targets;
   const createLabel = translate("agentHost.agentGui.handoffCreateConversation");
   const createTargets = targets.filter((target) => !target.disabled);
@@ -108,7 +112,7 @@ export function AgentHandoffMenu({
     const { load, source } = destinationSource;
     const request = ++destinationRequest.current;
     setDestinationList(undefined);
-    void load(source).then(
+    void (includeSourceDestination ? load(source, true) : load(source)).then(
       (items) => {
         if (request === destinationRequest.current)
           setDestinationList({ source, items });

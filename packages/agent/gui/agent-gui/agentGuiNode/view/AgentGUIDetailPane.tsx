@@ -262,6 +262,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
     composerProvider,
     composerSelectedProviderTarget,
     stableHandoffConversation,
+    messageBatch,
     handoffSelection,
     navigation,
     stableLinkAction
@@ -706,6 +707,7 @@ export const AgentGUIDetailPane = memo(function AgentGUIDetailPane({
         >
           <AgentGUIReplyHandoff
             labels={labels}
+            batch={messageBatch}
             onHandoff={stableHandoffConversation}
             showOwnershipLabels={showHandoffTargetOwnershipLabels}
             sourceTarget={composerSelectedProviderTarget}

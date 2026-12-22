@@ -1,7 +1,7 @@
 import type { AgentComposerQuoteBlock } from "./agentGuiNodeTypes";
 
 export function isAgentComposerReplyReferenceValid(
-  quote: AgentComposerQuoteBlock
+  quote: Pick<AgentComposerQuoteBlock, "source" | "replyReference">
 ): boolean {
   const reference = quote.replyReference;
   if (!reference) return true;
@@ -9,9 +9,33 @@ export function isAgentComposerReplyReferenceValid(
   return Boolean(
     source &&
     isSafeHandoffReferenceId(source.agentSessionId) &&
+    (!reference.author ||
+      reference.author === "user" ||
+      reference.author === "assistant") &&
     isSafeHandoffReferenceId(reference.turnId) &&
     isSafeHandoffReferenceId(reference.messageId) &&
-    !/^(seq|message|optimistic|client-submit):/u.test(reference.messageId)
+    (!/^(seq|message|optimistic|client-submit):/u.test(reference.messageId) ||
+      (reference.author === "user" &&
+        reference.messageId.startsWith("client-submit:user:")))
+  );
+}
+
+export function isAgentComposerBatchReferenceValid(
+  quote: AgentComposerQuoteBlock
+): boolean {
+  if (
+    !quote.handoffBatchId ||
+    !quote.source ||
+    !isSafeHandoffReferenceId(quote.source.workspaceId) ||
+    !isSafeHandoffReferenceId(quote.source.agentSessionId) ||
+    quote.handoffSharedContext ||
+    quote.originalText !== undefined
+  )
+    return false;
+  if (quote.sessionReference) return !quote.replyReference;
+  return (
+    Boolean(quote.replyReference?.author) &&
+    isAgentComposerReplyReferenceValid(quote)
   );
 }
 

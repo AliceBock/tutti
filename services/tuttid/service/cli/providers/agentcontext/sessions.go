@@ -35,6 +35,7 @@ type getSessionInput struct {
 	Turns         *int64  `cli:"turns" validate:"min=1,max=20" description:"Number of recent turns for turns or conversation view; defaults to 3."`
 	TurnID        string  `cli:"turn-id" description:"Exact turn to inspect in conversation or trace view."`
 	MessageID     *string `cli:"message-id" description:"Exact message to read in trace view; requires --turn-id and cannot page other messages."`
+	MessageAuthor string  `cli:"message-author" enum:"user,assistant" description:"Require an exact visible user message or completed assistant reply."`
 	Query         string  `cli:"query" description:"Restrict exact-message text to paragraphs or lines matching this plain-text query."`
 	MaxChars      *int64  `cli:"max-chars" validate:"min=1,max=200000" description:"Maximum characters of exact-message text."`
 	BeforeTurnID  string  `cli:"before-turn-id" description:"Return an older turns or conversation page before this turn."`

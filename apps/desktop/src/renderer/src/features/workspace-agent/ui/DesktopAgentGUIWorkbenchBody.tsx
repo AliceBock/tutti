@@ -11,9 +11,9 @@ import {
 } from "react";
 import { AgentGUI } from "@tutti-os/agent-gui/agent-gui";
 import {
+  AgentHandoffBatchEnabled,
   AgentHandoffDestinationLoader,
   AgentTargetUsageTooltipContent,
-  type AgentGUIComposerAppendRequest,
   type AgentGUIAgentTargetInfoRenderer,
   type AgentGUIProps,
   type AgentGUISessionLaunchMode,
@@ -46,7 +46,10 @@ import {
   type DesktopAgentGUINodeState
 } from "../desktopAgentGUINodeState";
 import { consumeDesktopAgentGUIOpenSessionActivation } from "../services/desktopAgentGUIOpenSessionActivation.ts";
-import type { DesktopAgentGUIOpenSessionComposerRequest } from "../services/desktopAgentGUIOpenSessionComposerActivation.ts";
+import {
+  toDesktopAgentGUIComposerAppend,
+  type DesktopAgentGUIOpenSessionComposerRequest
+} from "../services/desktopAgentGUIOpenSessionComposerActivation.ts";
 import {
   consumeDesktopAgentGUIPrefillPromptActivation,
   type DesktopAgentGUIPrefillPromptRequest
@@ -83,6 +86,7 @@ import { useDesktopAgentGUIComposerFooterAccessory } from "./useDesktopAgentGUIC
 import { useDesktopHandoffDestinationLoader } from "./useDesktopHandoffDestinationLoader.ts";
 import {
   DesktopHandoffReferenceError,
+  DesktopHandoffTargetCapabilityError,
   prepareDesktopHandoff
 } from "../services/internal/prepareDesktopHandoff.ts";
 import { desktopHandoffSharedContext } from "./desktopHandoffSharedContext.ts";
@@ -730,7 +734,7 @@ function DesktopAgentGUISurfaceImpl({
   >(
     async (request) => {
       const agentTargetId = request.agentTargetId?.trim();
-      if (!agentTargetId || handoffInProgressRef.current) return;
+      if (!agentTargetId || handoffInProgressRef.current) return false;
       handoffInProgressRef.current = true;
       const toast = Toast.Loading(t("workspace.agentHandoff.opening"));
       try {
@@ -741,7 +745,11 @@ function DesktopAgentGUISurfaceImpl({
             workspaceId
           },
           {
-            service: workspaceAgentActivityService
+            service: workspaceAgentActivityService,
+            validateBatch: workspaceAgentActivityService.validateHandoffBatch
+              ? (input) =>
+                  workspaceAgentActivityService.validateHandoffBatch!(input)
+              : undefined
           }
         );
         const agentSessionId = prepared.agentSessionId;
@@ -780,7 +788,7 @@ function DesktopAgentGUISurfaceImpl({
         });
         const normalizedDraftPrompt = finalDraftPrompt.trim();
         setOpenSessionComposerRequest(
-          normalizedDraftPrompt || prepared.draftQuote
+          normalizedDraftPrompt || prepared.draftQuote || prepared.draftQuotes
             ? {
                 agentSessionId,
                 draftPrompt: normalizedDraftPrompt,
@@ -788,6 +796,9 @@ function DesktopAgentGUISurfaceImpl({
                 ...(sharedContextRefresh ? { sharedContextRefresh } : {}),
                 ...(prepared.draftQuote
                   ? { draftQuote: prepared.draftQuote }
+                  : {}),
+                ...(prepared.draftQuotes
+                  ? { draftQuotes: prepared.draftQuotes }
                   : {}),
                 focusComposer: true,
                 mode: "append",
@@ -802,14 +813,22 @@ function DesktopAgentGUISurfaceImpl({
               : "workspace.agentHandoff.ready"
           )
         );
+        return true;
       } catch (error) {
-        toast.reject(
-          t(
-            error instanceof DesktopHandoffReferenceError
-              ? "workspace.agentHandoff.referenceUnavailable"
-              : "workspace.agentHandoff.failed"
-          )
-        );
+        const message =
+          error instanceof DesktopHandoffTargetCapabilityError
+            ? t("workspace.agentHandoff.referenceTargetUnavailable")
+            : error instanceof DesktopHandoffReferenceError
+              ? error.item
+                ? t("workspace.agentHandoff.referenceItemUnavailable", {
+                    index: error.item
+                  })
+                : request.draftQuotes
+                  ? t("workspace.agentHandoff.referencesUnavailable")
+                  : t("workspace.agentHandoff.referenceUnavailable")
+              : t("workspace.agentHandoff.failed");
+        toast.reject(message);
+        return false;
       } finally {
         handoffInProgressRef.current = false;
       }
@@ -841,37 +860,9 @@ function DesktopAgentGUISurfaceImpl({
       sharingService: workspaceAgentActivityService,
       workspaceId
     });
-  const openSessionComposerAppend: AgentGUIComposerAppendRequest | null =
-    openSessionComposerRequest?.draftQuote
-      ? {
-          agentSessionId: openSessionComposerRequest.agentSessionId,
-          sharedContext: openSessionComposerRequest.sharedContext,
-          ...(openSessionComposerRequest.sharedContextRefresh
-            ? {
-                sharedContextRefresh:
-                  openSessionComposerRequest.sharedContextRefresh
-              }
-            : {}),
-          quote: openSessionComposerRequest.draftQuote,
-          ...(openSessionComposerRequest.draftPrompt.trim()
-            ? { prompt: openSessionComposerRequest.draftPrompt }
-            : {}),
-          sequence: openSessionComposerRequest.sequence
-        }
-      : openSessionComposerRequest
-        ? {
-            agentSessionId: openSessionComposerRequest.agentSessionId,
-            sharedContext: openSessionComposerRequest.sharedContext,
-            ...(openSessionComposerRequest.sharedContextRefresh
-              ? {
-                  sharedContextRefresh:
-                    openSessionComposerRequest.sharedContextRefresh
-                }
-              : {}),
-            prompt: openSessionComposerRequest.draftPrompt,
-            sequence: openSessionComposerRequest.sequence
-          }
-        : null;
+  const openSessionComposerAppend = toDesktopAgentGUIComposerAppend(
+    openSessionComposerRequest
+  );
   const renderConversationRailAccessory = useWorkspaceBotRailAccessory(
     workspaceAgentActivityService.bots,
     workspaceId
@@ -981,44 +972,48 @@ function DesktopAgentGUISurfaceImpl({
           />
         </Suspense>
       ) : null}
-      <AgentGUI
-        agentDirectory={visibleAgentDirectory}
-        allAgentsPresentation={allAgentsPresentation}
-        providerRailHiddenTargetIds={DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS}
-        renderAgentsEmpty={renderAgentsEmpty}
-        agentActivityRuntime={agentActivityRuntime}
-        agentSideConversationRuntime={
-          sideConversationEnabled ? agentSideConversationRuntime : null
-        }
-        agentHostApi={agentHostApiWithToast}
-        disabled={["clone-github-repository"]}
-        tuttiModePlanReviewRuntime={
-          capabilityMenuState?.tuttiMode?.enabled === false
-            ? null
-            : tuttiModePlanReviewRuntime
-        }
-        i18n={i18n}
-        locale={locale}
-        identity={agentGUIHostProps.identity}
-        workspace={agentGUIHostProps.workspace}
-        frame={{
-          conversationRailAutoCollapseMode:
-            surface.conversationRailAutoCollapseMode,
-          position: DESKTOP_AGENT_GUI_POSITION,
-          width: frame.width,
-          height: frame.height,
-          desktopSize,
-          isMaximized: surface.displayMode === "fullscreen",
-          isActive: surface.isFocused,
-          isVisible: surface.isVisible,
-          embedded: true
-        }}
-        state={nodeState}
-        runtimeRequests={agentGUIHostProps.runtimeRequests}
-        hostCapabilities={agentGUIHostProps.hostCapabilities}
-        hostActions={agentGUIHostProps.hostActions}
-        renderSlots={agentGUIHostProps.renderSlots}
-      />
+      <AgentHandoffBatchEnabled.Provider
+        value={Boolean(workspaceAgentActivityService.validateHandoffBatch)}
+      >
+        <AgentGUI
+          agentDirectory={visibleAgentDirectory}
+          allAgentsPresentation={allAgentsPresentation}
+          providerRailHiddenTargetIds={DESKTOP_AGENT_RAIL_HIDDEN_TARGET_IDS}
+          renderAgentsEmpty={renderAgentsEmpty}
+          agentActivityRuntime={agentActivityRuntime}
+          agentSideConversationRuntime={
+            sideConversationEnabled ? agentSideConversationRuntime : null
+          }
+          agentHostApi={agentHostApiWithToast}
+          disabled={["clone-github-repository"]}
+          tuttiModePlanReviewRuntime={
+            capabilityMenuState?.tuttiMode?.enabled === false
+              ? null
+              : tuttiModePlanReviewRuntime
+          }
+          i18n={i18n}
+          locale={locale}
+          identity={agentGUIHostProps.identity}
+          workspace={agentGUIHostProps.workspace}
+          frame={{
+            conversationRailAutoCollapseMode:
+              surface.conversationRailAutoCollapseMode,
+            position: DESKTOP_AGENT_GUI_POSITION,
+            width: frame.width,
+            height: frame.height,
+            desktopSize,
+            isMaximized: surface.displayMode === "fullscreen",
+            isActive: surface.isFocused,
+            isVisible: surface.isVisible,
+            embedded: true
+          }}
+          state={nodeState}
+          runtimeRequests={agentGUIHostProps.runtimeRequests}
+          hostCapabilities={agentGUIHostProps.hostCapabilities}
+          hostActions={agentGUIHostProps.hostActions}
+          renderSlots={agentGUIHostProps.renderSlots}
+        />
+      </AgentHandoffBatchEnabled.Provider>
     </AgentHandoffDestinationLoader.Provider>
   );
 }

@@ -11,11 +11,13 @@ export function AgentHandoffQuoteDraft({
   quote,
   source,
   onTrim,
+  onRemove,
   onLinkAction
 }: {
   quote: AgentComposerQuoteBlock;
   source: AgentComposerQuoteSource;
   onTrim: (id: string, text: string) => void;
+  onRemove?: () => void;
   onLinkAction?: (action: WorkspaceLinkAction) => void;
 }) {
   const [selection, setSelection] = useState<{
@@ -23,9 +25,9 @@ export function AgentHandoffQuoteDraft({
     end: number;
   } | null>(null);
   const text = quote.text.replace(/\r\n?/gu, "\n");
-  const isReference = Boolean(quote.replyReference);
+  const isReference = Boolean(quote.replyReference || quote.sessionReference);
   const removeSelection = () => {
-    if (!selection) return;
+    if (!selection || isReference) return;
     onTrim(
       quote.id,
       text.slice(0, selection.start) + text.slice(selection.end)
@@ -37,41 +39,52 @@ export function AgentHandoffQuoteDraft({
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="text-[var(--text-secondary)]">
         <span className="font-medium">
-          {translate("agentHost.agentGui.handoffReplyAttribution", {
-            agent: source.agentLabel
-          })}
+          {translate(
+            quote.sessionReference
+              ? "agentHost.agentGui.handoffBatchSessionSource"
+              : quote.replyReference?.author === "user"
+                ? "agentHost.agentGui.handoffBatchUserSource"
+                : "agentHost.agentGui.handoffReplyAttribution",
+            {
+              agent: source.agentLabel
+            }
+          )}
         </span>
         {" · "}
         <span>{source.title}</span>
       </div>
-      <label className="flex flex-col gap-1.5 text-xs text-[var(--text-secondary)]">
-        {translate(
-          isReference
-            ? "agentHost.agentGui.handoffReplyReferencePreview"
-            : "agentHost.agentGui.handoffReplyTrimLabel"
-        )}
-        <Textarea
-          readOnly
-          rows={5}
-          value={text}
-          className="min-h-20 resize-y whitespace-pre-wrap text-sm"
-          onSelect={(event) => {
-            const { selectionStart: start, selectionEnd: end } =
-              event.currentTarget;
-            setSelection(start < end ? { start, end } : null);
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.nativeEvent.isComposing ||
-              !selection ||
-              (event.key !== "Backspace" && event.key !== "Delete")
-            )
-              return;
-            event.preventDefault();
-            removeSelection();
-          }}
-        />
-      </label>
+      {!quote.sessionReference ? (
+        <label className="flex flex-col gap-1.5 text-xs text-[var(--text-secondary)]">
+          {translate(
+            isReference
+              ? quote.handoffBatchId
+                ? "agentHost.agentGui.handoffBatchMessagePreview"
+                : "agentHost.agentGui.handoffReplyReferencePreview"
+              : "agentHost.agentGui.handoffReplyTrimLabel"
+          )}
+          <Textarea
+            readOnly
+            rows={5}
+            value={text}
+            className="min-h-20 resize-y whitespace-pre-wrap text-sm"
+            onSelect={(event) => {
+              const { selectionStart: start, selectionEnd: end } =
+                event.currentTarget;
+              setSelection(start < end ? { start, end } : null);
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.nativeEvent.isComposing ||
+                !selection ||
+                (event.key !== "Backspace" && event.key !== "Delete")
+              )
+                return;
+              event.preventDefault();
+              removeSelection();
+            }}
+          />
+        </label>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1">
         {!isReference ? (
           <Button
@@ -83,6 +96,23 @@ export function AgentHandoffQuoteDraft({
             onClick={removeSelection}
           >
             {translate("agentHost.agentGui.handoffReplyTrimSelection")}
+          </Button>
+        ) : null}
+        {onRemove ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={translate(
+              "agentHost.agentGui.handoffBatchRemoveNamed",
+              {
+                source: source.title,
+                message: text.slice(0, 80)
+              }
+            )}
+            onClick={onRemove}
+          >
+            {translate("agentHost.agentGui.handoffBatchRemove")}
           </Button>
         ) : null}
         {onLinkAction ? (

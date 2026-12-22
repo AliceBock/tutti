@@ -19,6 +19,8 @@ export interface WorkspaceAgentActivityTimelineItem {
   turnId?: string;
   eventSource?: string;
   eventId: string;
+  /** Present only for a persisted, visible-text message in a real turn. */
+  persistedMessageId?: string;
   actorType: string;
   actorId: string;
   itemType: "message" | "call" | "event" | "error" | "lifecycle" | string;

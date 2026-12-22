@@ -217,6 +217,23 @@ func messageCompactText(payload map[string]any, kind string) string {
 	return ""
 }
 
+func exactConversationMessageText(payload map[string]any) string {
+	for _, key := range []string{"text", "content"} {
+		if text, ok := payload[key].(string); ok && strings.TrimSpace(text) != "" {
+			return text
+		}
+	}
+	blocks, _ := payload["content"].([]any)
+	var parts []string
+	for _, block := range blocks {
+		value, _ := block.(map[string]any)
+		if text, ok := value["text"].(string); ok && value["type"] == "text" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
 func messageCompactToolBodyText(value any) string {
 	body, ok := value.(map[string]any)
 	if !ok {

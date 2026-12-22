@@ -475,6 +475,12 @@ export const en = {
       saveFailed: "Could not record the current commit."
     },
     agentHandoff: {
+      referencesUnavailable:
+        "The selection is unavailable. Update the selection and try again.",
+      referenceItemUnavailable:
+        "Reference {{index}} is unavailable. Update the selection and try again.",
+      referenceTargetUnavailable:
+        "This agent cannot read these references. Choose another destination.",
       opening: "Opening the paired conversation…",
       ready: "Handoff draft ready",
       readyWithoutSharedContext:

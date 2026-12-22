@@ -209,10 +209,13 @@ export interface AgentGUINodeHostActions {
     createNewHandoffSession?: boolean;
     draftPrompt: string;
     draftQuote?: AgentComposerQuoteBlock;
+    draftQuotes?: readonly AgentComposerQuoteBlock[];
+    handoffBatchRequestId?: string;
+    isHandoffSourceCurrent?: () => boolean;
     provider: AgentGUIProvider;
     sourceAgentSessionId: string;
     userProjectPath?: string | null;
-  }) => void | Promise<void>;
+  }) => void | boolean | Promise<void | boolean>;
   onCapabilitySettingsRequest?: (
     capability: AgentComposerCapabilitySettingsTarget
   ) => void | Promise<void>;

@@ -930,6 +930,9 @@ export interface TuttidClient
     workspaceID: string,
     agentSessionID: string,
     request?: {
+      messageId?: string;
+      messageAuthor?: "user" | "assistant";
+      turnId?: string;
       afterVersion?: number;
       beforeVersion?: number;
       order?: "asc" | "desc";

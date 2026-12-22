@@ -39,11 +39,12 @@ type sessionGetTurnResult struct {
 }
 
 type sessionGetTraceResult struct {
-	Turn     agentactivitybiz.SessionTurnSummary
-	Page     agentservice.SessionMessagesPage
-	Message  *agentservice.SessionMessage
-	Query    string
-	MaxChars *int64
+	Turn                     agentactivitybiz.SessionTurnSummary
+	Page                     agentservice.SessionMessagesPage
+	Message                  *agentservice.SessionMessage
+	Query                    string
+	MaxChars                 *int64
+	ExactConversationMessage bool
 }
 
 func (p Provider) getSessionContext(ctx context.Context, workspaceID string, input getSessionInput) (any, error) {
@@ -65,6 +66,9 @@ func (p Provider) getSessionContext(ctx context.Context, workspaceID string, inp
 	session, err := p.sessions.Get(ctx, workspaceID, input.SessionID)
 	if err != nil {
 		return nil, err
+	}
+	if input.MessageAuthor != "" && (session.ID != input.SessionID || !session.Visible) {
+		return nil, fmt.Errorf("%w: source session %q is unavailable", cliservice.ErrInvalidInput, input.SessionID)
 	}
 	result := sessionGetResult{
 		View:           view,
@@ -126,6 +130,9 @@ func validateGetSessionInput(input getSessionInput) (string, error) {
 	}
 	if messageID != "" && view != getViewTrace {
 		return "", fmt.Errorf("%w: --message-id requires --view trace", cliservice.ErrInvalidInput)
+	}
+	if input.MessageAuthor != "" && (messageID == "" || (input.MessageAuthor != "user" && input.MessageAuthor != "assistant")) {
+		return "", fmt.Errorf("%w: --message-author requires --message-id and a user or assistant author", cliservice.ErrInvalidInput)
 	}
 	if (strings.TrimSpace(input.Query) != "" || input.MaxChars != nil) && messageID == "" {
 		return "", fmt.Errorf("%w: --query and --max-chars require --message-id", cliservice.ErrInvalidInput)
@@ -245,6 +252,7 @@ func (p Provider) getSessionTrace(
 			input.SessionID,
 			turn,
 			strings.TrimSpace(*input.MessageID),
+			input.MessageAuthor,
 			strings.TrimSpace(input.Query),
 			input.MaxChars,
 		)
@@ -275,6 +283,7 @@ func (p Provider) getSessionTraceMessage(
 	sessionID string,
 	turn agentactivitybiz.SessionTurnSummary,
 	messageID string,
+	author string,
 	query string,
 	maxChars *int64,
 ) (sessionGetTraceResult, error) {
@@ -288,7 +297,7 @@ func (p Provider) getSessionTraceMessage(
 	if err != nil {
 		return sessionGetTraceResult{}, err
 	}
-	if len(page.Messages) != 1 {
+	if len(page.Messages) != 1 || page.HasMore {
 		return sessionGetTraceResult{}, fmt.Errorf(
 			"%w: message %q was not found in turn %q",
 			cliservice.ErrInvalidInput, messageID, turnID,
@@ -301,6 +310,12 @@ func (p Provider) getSessionTraceMessage(
 			cliservice.ErrInvalidInput, messageID, messageTurnID, turnID,
 		)
 	}
+	if message.MessageID != messageID || (message.AgentSessionID != "" && message.AgentSessionID != sessionID) {
+		return sessionGetTraceResult{}, fmt.Errorf("%w: exact message %q is unavailable", cliservice.ErrInvalidInput, messageID)
+	}
+	if author != "" && !agentservice.IsHandoffReferenceMessage(message, sessionID, turnID, messageID, author, turn.FinalAssistantMessageID) {
+		return sessionGetTraceResult{}, fmt.Errorf("%w: visible %s message %q is unavailable", cliservice.ErrInvalidInput, author, messageID)
+	}
 	if !isTraceMessage(message) {
 		return sessionGetTraceResult{}, fmt.Errorf(
 			"%w: message %q is not a conversation or tool message",
@@ -308,10 +323,11 @@ func (p Provider) getSessionTraceMessage(
 		)
 	}
 	return sessionGetTraceResult{
-		Turn:     turn,
-		Message:  &message,
-		Query:    query,
-		MaxChars: maxChars,
+		Turn:                     turn,
+		Message:                  &message,
+		Query:                    query,
+		MaxChars:                 maxChars,
+		ExactConversationMessage: author != "",
 	}, nil
 }
 
@@ -397,6 +413,7 @@ func sessionGetJSONValue(result any) map[string]any {
 				got.ImageLocalPath,
 				trace.Query,
 				trace.MaxChars,
+				trace.ExactConversationMessage,
 			)
 			return value
 		}
@@ -412,9 +429,13 @@ func messageReferenceValue(
 	imageLocalPath imageLocalPathResolver,
 	query string,
 	maxChars *int64,
+	exactConversationMessage bool,
 ) map[string]any {
 	value := messageCompactValue(message, imageLocalPath)
 	fullText, _ := value["text"].(string)
+	if exactConversationMessage {
+		fullText = exactConversationMessageText(message.Payload)
+	}
 	text, matched, truncated := clipExactMessageText(fullText, query, maxChars)
 	if text == "" {
 		delete(value, "text")

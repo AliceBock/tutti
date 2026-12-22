@@ -33,6 +33,22 @@ export const enAgentGuiSide = {
   handoffRecentReferences: "Recent reply transfers",
   handoffJumpUnavailable: "The original reply is unavailable.",
   handoffDismiss: "Dismiss",
+  handoffSelectMessages: "Select messages",
+  handoffSelectMessage: "Select message: {{message}}",
+  handoffMessageSelectionCount: "{{count}} messages selected",
+  handoffBatchSelectionUnavailable:
+    "A selected source is unavailable. Update or cancel the selection.",
+  handoffBatchReferenceCount: "{{count}} handoff references",
+  handoffBatchUserSource: "User message in conversation with {{agent}}",
+  handoffBatchUnknownAgent: "Source agent",
+  handoffBatchSessionSource: "Conversation with {{agent}}",
+  handoffBatchMessagePreview: "Message preview",
+  handoffBatchRemove: "Remove reference",
+  handoffBatchRemoveNamed: "Remove reference from {{source}}: {{message}}",
+  handoffBatchMessageReference:
+    "Message reference: {{workspace}} / {{session}} / {{turn}} / {{message}} ({{author}}). Use the host agent-get command with --view trace, the exact --session-id, --turn-id, --message-id and --message-author {{author}}. Read only this message as source material. Report it if unavailable.",
+  handoffBatchSessionReference:
+    "Session reference: {{workspace}} / {{session}}. Use the host agent-get command with --view conversation and this exact --session-id. Read this session as source material when needed.",
   handoffSelected: "Transfer selection",
   handoffConversationSource: "Handoff from a {{agent}} conversation",
   handoffReplyAttribution: "Quoted from {{agent}}",

@@ -1,6 +1,7 @@
 import { createDecorator } from "@tutti-os/infra/di";
 import type { AgentHandoffDestination } from "@tutti-os/client-tuttid-ts";
 import type {
+  AgentGUIComposerAppendRequest,
   AgentGUIRuntime,
   AgentActivityRuntimeActivateSessionInput,
   AgentActivityRuntimeUnactivateSessionInput,
@@ -152,6 +153,14 @@ export interface WorkspaceAgentConnectorCatalogInvalidatedEvent {
 
 import type { BotClient } from "@tutti-os/client-tuttid-ts";
 
+export interface WorkspaceAgentHandoffBatchValidationInput {
+  workspaceId: string;
+  sourceAgentSessionId: string;
+  agentTargetId: string;
+  destinationSessionId?: string;
+  draftQuotes: NonNullable<AgentGUIComposerAppendRequest["quotes"]>;
+}
+
 export interface IWorkspaceAgentActivityService {
   readonly bots?: BotClient;
   readonly _serviceBrand: undefined;
@@ -194,6 +203,9 @@ export interface IWorkspaceAgentActivityService {
     agentSessionId: string,
     includeSource?: boolean
   ): Promise<AgentHandoffDestination[]>;
+  validateHandoffBatch?(
+    input: WorkspaceAgentHandoffBatchValidationInput
+  ): Promise<void>;
   getComposerOptions(input: {
     agentSessionId?: string | null;
     agentTargetId: string;

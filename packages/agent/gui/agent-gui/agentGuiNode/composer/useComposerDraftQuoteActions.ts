@@ -12,15 +12,32 @@ export function useComposerDraftQuoteActions(
     update: (current: AgentComposerDraft) => AgentComposerDraft
   ) => AgentComposerDraft | null
 ) {
-  const removeDraftQuotes = useCallback(() => {
-    updateScopedDraft(draftScopeKey, (currentDraft) =>
-      updateAgentComposerDraft(currentDraft, {
-        quotes: agentComposerDraftQuotes(currentDraft).filter(
-          (quote) => quote.handoffSharedContext
-        )
-      })
-    );
-  }, [draftScopeKey, updateScopedDraft]);
+  const removeDraftQuotes = useCallback(
+    (batchId?: string) => {
+      updateScopedDraft(draftScopeKey, (currentDraft) =>
+        updateAgentComposerDraft(currentDraft, {
+          quotes: agentComposerDraftQuotes(currentDraft).filter(
+            (quote) =>
+              quote.handoffSharedContext || quote.handoffBatchId !== batchId
+          )
+        })
+      );
+    },
+    [draftScopeKey, updateScopedDraft]
+  );
+
+  const removeDraftQuote = useCallback(
+    (id: string) => {
+      updateScopedDraft(draftScopeKey, (currentDraft) =>
+        updateAgentComposerDraft(currentDraft, {
+          quotes: agentComposerDraftQuotes(currentDraft).filter(
+            (quote) => quote.id !== id
+          )
+        })
+      );
+    },
+    [draftScopeKey, updateScopedDraft]
+  );
 
   const removeSharedContext = useCallback(() => {
     updateScopedDraft(draftScopeKey, (currentDraft) =>
@@ -37,7 +54,12 @@ export function useComposerDraftQuoteActions(
       updateScopedDraft(draftScopeKey, (currentDraft) =>
         updateAgentComposerDraft(currentDraft, {
           quotes: agentComposerDraftQuotes(currentDraft).flatMap((quote) => {
-            if (quote.id !== id || !quote.source || quote.replyReference) {
+            if (
+              quote.id !== id ||
+              !quote.source ||
+              quote.replyReference ||
+              quote.sessionReference
+            ) {
               return [quote];
             }
             return text.trim()
@@ -56,5 +78,10 @@ export function useComposerDraftQuoteActions(
     [draftScopeKey, updateScopedDraft]
   );
 
-  return { removeDraftQuotes, removeSharedContext, trimDraftQuote };
+  return {
+    removeDraftQuote,
+    removeDraftQuotes,
+    removeSharedContext,
+    trimDraftQuote
+  };
 }
