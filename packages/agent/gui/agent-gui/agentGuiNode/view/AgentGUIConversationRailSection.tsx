@@ -61,7 +61,7 @@ interface AgentGUIConversationRailSectionProps {
     conversation: ConversationSection["items"][number]
   ) => void;
   onCancelDeleteConversation: () => void;
-  onConfirmDeleteConversation: () => void;
+  onConfirmDeleteConversation: (confirmedId?: string) => void;
   onProjectDragStart: (
     section: ConversationSection,
     event: React.DragEvent<HTMLElement>

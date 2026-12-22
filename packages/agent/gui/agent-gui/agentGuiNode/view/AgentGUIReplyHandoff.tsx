@@ -1,4 +1,6 @@
 import { useHandoffNavigation } from "./AgentHandoffNavigation";
+import { useAgentGUIRuntime } from "../../../agentActivityRuntime";
+import { useEngineSelector } from "../../../shared/engine/useEngineSelector";
 import type { AgentConversationVM } from "../../../shared/agentConversation/contracts/agentConversationVM";
 import type { AgentGUITextSelectionHandoff } from "./AgentGUITextSelectionActions";
 import type { AgentGUIDetailPaneProps } from "./AgentGUIDetailPane.types";
@@ -279,7 +281,17 @@ export function useDetailHandoff({
   ]);
 
   const { rail, shell, composer } = viewModel;
+  const runtime = useAgentGUIRuntime();
+  const deletedSessionIds = useEngineSelector(
+    runtime.getSessionEngine(shell.workspaceId),
+    (state) => state.sessionLifecycle.deletedSessionIds
+  );
   const navigation = useHandoffNavigation({
+    deletedSessionIds,
+    onConfirmDeleteConversation: actions.confirmDeleteConversation,
+    deleting:
+      viewModel.operations.isDeletingConversation ||
+      viewModel.operations.isDeletingProjectConversations,
     workspaceId: shell.workspaceId,
     active: rail.activeConversationId,
     groupId: rail.activeConversation?.handoffGroupId,

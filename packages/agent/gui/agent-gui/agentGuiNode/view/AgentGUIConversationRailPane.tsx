@@ -111,7 +111,7 @@ export interface AgentGUIConversationRailControllerProps {
     conversation: AgentGUINodeViewModel["rail"]["conversations"][number]
   ) => void;
   onCancelDeleteConversation: () => void;
-  onConfirmDeleteConversation: () => void;
+  onConfirmDeleteConversation: (confirmedId?: string) => void;
 }
 
 export type AgentGUIConversationRailPaneProps =

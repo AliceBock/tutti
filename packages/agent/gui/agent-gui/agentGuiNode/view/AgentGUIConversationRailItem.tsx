@@ -113,7 +113,7 @@ interface AgentGUIConversationRailItemProps {
     conversation: AgentGUINodeViewModel["rail"]["conversations"][number]
   ) => void;
   onCancelDeleteConversation: () => void;
-  onConfirmDeleteConversation: () => void;
+  onConfirmDeleteConversation: (confirmedId?: string) => void;
   presentation?: {
     kind: "activity";
     priorityReason: AgentGUIConversationActivityPriorityReason | null;

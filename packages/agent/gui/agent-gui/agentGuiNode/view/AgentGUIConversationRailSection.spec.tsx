@@ -105,7 +105,10 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
       container.querySelector<HTMLElement>('[data-handoff-group-id="compact"]')!
     );
     expect(card.getAllByText("Project")).toHaveLength(1);
-    expect(card.getAllByRole("button")).toHaveLength(6);
+    expect(card.getAllByRole("button", { name: /Project/ })).toHaveLength(5);
+    expect(
+      card.getByRole("button", { name: "Expand conversations" })
+    ).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(card.getByRole("button", { name: /Project \(1\)/ }));
     expect(onSelectConversation).toHaveBeenLastCalledWith("s1");
     expect(card.getByText("+3")).toHaveAttribute("data-status", "waiting");
@@ -142,6 +145,112 @@ describe("AgentGUIConversationRailSection project pin presentation", () => {
         "agent-gui-conversation-item-s2"
       )
     ).toBeInTheDocument();
+  });
+
+  it("expands all group members inline and deletes one without selecting it or collapsing the group", async () => {
+    const onConfirmDeleteConversation = vi.fn();
+    const onSelectConversation = vi.fn();
+    const items = Array.from({ length: 6 }, (_, index) => ({
+      ...conversation("inline-" + index, "Project", "ready", 100 - index),
+      handoffGroupId: "inline",
+      handoffOrdinal: index + 1
+    }));
+    const input = {
+      items,
+      activeConversationId: "inline-0",
+      onConfirmDeleteConversation,
+      onSelectConversation,
+      pinnedAtUnixMs: 0,
+      onToggleProjectPinned: vi.fn()
+    };
+    const { rerender } = renderProjectSection(input);
+    const toggle = screen.getByRole("button", { name: "Expand conversations" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const row = (id: number) =>
+      screen.queryByTestId("agent-gui-conversation-item-inline-" + id);
+    expect(row(0)).toBeInTheDocument();
+    const last = row(5)!;
+    fireEvent.pointerEnter(last);
+    fireEvent.click(
+      within(last).getByRole("button", { name: "Delete session" })
+    );
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Delete session?" })
+    );
+    expect(dialog.getByText(/Project \(5\)/)).toBeTruthy();
+    expect(onConfirmDeleteConversation).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete session" }));
+    expect(onConfirmDeleteConversation.mock.calls).toEqual([["inline-5"]]);
+    expect(onSelectConversation).not.toHaveBeenCalled();
+    rerender(
+      renderProjectSectionElement({ ...input, items: items.slice(0, 5) })
+    );
+    expect(row(5)).toBeNull();
+    expect(row(4)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse conversations" })
+    );
+    expect(row(4)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Project \(1\)/ })
+    ).toBeInTheDocument();
+  });
+
+  it("confirms only the requested shortcut or overflow session without selecting it", async () => {
+    const onConfirmDeleteConversation = vi.fn();
+    const onSelectConversation = vi.fn();
+    renderProjectSection({
+      items: Array.from({ length: 5 }, (_, index) => ({
+        ...conversation("member-" + index, "Project", "ready", 100 - index),
+        handoffGroupId: "delete-group",
+        handoffOrdinal: index + 1
+      })),
+      activeConversationId: "member-0",
+      onConfirmDeleteConversation,
+      onSelectConversation,
+      pinnedAtUnixMs: 0,
+      onToggleProjectPinned: vi.fn()
+    });
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /Project \(1\)/ })
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Delete session" })
+    );
+    const confirm = async () =>
+      within(await screen.findByRole("dialog", { name: "Delete session?" }));
+    expect((await confirm()).getByText(/Project \(1\)/)).toBeTruthy();
+    fireEvent.click((await confirm()).getByRole("button", { name: "Cancel" }));
+    expect(onConfirmDeleteConversation).not.toHaveBeenCalled();
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /Project \(1\)/ })
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Delete session" })
+    );
+    fireEvent.click(
+      (await confirm()).getByRole("button", { name: "Delete session" })
+    );
+    expect(onConfirmDeleteConversation.mock.calls).toEqual([["member-1"]]);
+    fireEvent.click(screen.getByText("+1"));
+    const row = await screen.findByTestId(
+      "agent-gui-conversation-item-member-4"
+    );
+    fireEvent.pointerEnter(row);
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Delete session" })
+    );
+    const dialog = await confirm();
+    expect(dialog.getByText(/Project \(4\)/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete session" }));
+    expect(onConfirmDeleteConversation.mock.calls).toEqual([
+      ["member-1"],
+      ["member-4"]
+    ]);
+    expect(onSelectConversation).not.toHaveBeenCalled();
   });
 
   it("resumes the last active shortcut even when session storage rejects writes", () => {
@@ -536,6 +645,7 @@ function renderProjectSection(
 }
 
 function renderProjectSectionElement(input: {
+  onConfirmDeleteConversation?: (id?: string) => void;
   onSelectConversation?: (id: string) => void;
   onToggleConversationPinned?: (id: string, pinned: boolean) => void;
   activeConversationId?: string;
@@ -610,7 +720,9 @@ function renderProjectSectionElement(input: {
           visibleItemLimit={input.visibleItemLimit ?? 5}
           workspaceId="workspace-1"
           onCancelDeleteConversation={() => {}}
-          onConfirmDeleteConversation={() => {}}
+          onConfirmDeleteConversation={
+            input.onConfirmDeleteConversation ?? (() => {})
+          }
           onCreateConversation={input.onCreateConversation ?? (() => {})}
           onLoadMoreConversations={() => {}}
           onMarkConversationUnread={() => {}}
@@ -657,6 +769,7 @@ function conversation(
 }
 
 const LABELS = {
+  deleteSession: "Delete session",
   sectionConversations: "Conversations",
   activityStatusWaiting: "Waiting for you",
   activityStatusUnread: "Unread result",

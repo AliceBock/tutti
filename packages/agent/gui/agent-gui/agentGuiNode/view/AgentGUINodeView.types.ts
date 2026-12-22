@@ -755,7 +755,7 @@ export interface AgentGUINodeViewProps extends AgentGUIComposerExternalPromptPro
     confirmDeleteConversations: (agentSessionIds: string[]) => Promise<boolean>;
     requestDeleteConversation: (agentSessionId: string) => void;
     cancelDeleteConversation: () => void;
-    confirmDeleteConversation: () => void;
+    confirmDeleteConversation: (confirmedId?: string) => void;
   };
   conversationRailCollapsed: boolean;
   conversationRailWidthPx: number;

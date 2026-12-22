@@ -6779,8 +6779,8 @@ button.agent-gui-node__conversation-section-toggle:hover
 .agent-gui-node__conversation-handoff-group {
   display: grid;
   box-sizing: border-box;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 22px 26px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: 22px minmax(26px, auto);
   align-items: center;
   gap: 2px;
   min-width: 0;
@@ -6890,8 +6890,14 @@ button.agent-gui-node__conversation-section-toggle:hover
   background: var(--agent-gui-danger);
 }
 
-.agent-gui-node__conversation-handoff-group > .ah-create {
-  grid-area: 1 / 2;
+.ah-group-rows {
+  --conversation-inset-start: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-inline-start: 1px solid var(--line-1);
+}
+
+.agent-gui-node__conversation-handoff-group > :is(.ah-expand, .ah-create) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6906,7 +6912,11 @@ button.agent-gui-node__conversation-section-toggle:hover
 }
 
 .agent-gui-node__conversation-handoff-group
-  > .ah-create:is(:hover, :focus-visible, [data-state="open"]) {
+  > :is(.ah-expand, .ah-create):is(
+    :hover,
+    :focus-visible,
+    [data-state="open"]
+  ) {
   color: var(--text-primary);
   background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
@@ -7698,21 +7708,36 @@ button.agent-gui-node__conversation-section-toggle:hover
   gap: 3px;
   scrollbar-width: thin;
 }
-.ah-tablist button {
+.ah-tab {
   position: relative;
+  display: flex;
+  align-items: center;
   flex: none;
   min-height: 42px;
-  border-radius: 0;
   max-width: 178px;
-  padding-inline: 11px;
 }
-.ah-tablist button[aria-current],
+.ah-tab .ah-tab-select {
+  align-self: stretch;
+  border-radius: 0;
+  padding-inline: 9px 6px;
+}
+.ah-tab .ah-delete {
+  flex: none;
+  padding: 5px;
+  margin-inline-end: 3px;
+  color: var(--text-tertiary);
+}
+.ah-tab .ah-delete svg {
+  width: 14px;
+  height: 14px;
+}
+.ah-tab[data-current="true"],
 .ah-toggle[aria-expanded="true"] {
   background: var(--ah-highlight);
   color: var(--ah-accent);
   font-weight: 600;
 }
-.ah-tablist button[aria-current]::after {
+.ah-tab[data-current="true"]::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -7849,15 +7874,20 @@ button.agent-gui-node__conversation-section-toggle:hover
   padding: 0 16px 8px;
   color: var(--text-secondary);
 }
-.ah-map .ah-rename {
+.ah-map .ah-member-actions {
   position: absolute;
-  inset-inline-end: 6px;
+  inset-inline-end: 4px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-secondary);
+}
+.ah-member-actions button {
   padding: 5px;
 }
-.ah-map .ah-rename svg {
+:is(.ah-tab, .ah-member-actions) .ah-delete:is(:hover, :focus-visible) {
+  color: var(--agent-gui-danger, var(--state-danger));
+}
+.ah-member-actions svg {
   width: 14px;
   height: 14px;
 }
@@ -7894,6 +7924,7 @@ button.agent-gui-node__conversation-section-toggle:hover
 }
 .ah-node > button[data-map-member] {
   position: relative;
+  min-height: 52px;
   width: 100%;
   padding: 7px 36px 7px 10px;
   border: var(--connector);
@@ -8058,9 +8089,12 @@ button.agent-gui-node__conversation-section-toggle:hover
   .ah-tabs {
     padding-inline: 3px;
   }
-  .ah-tablist button {
-    padding-inline: 7px;
+  .ah-tab {
     max-width: 130px;
+  }
+  .ah-tab .ah-tab-select {
+    gap: 4px;
+    padding-inline: 5px 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

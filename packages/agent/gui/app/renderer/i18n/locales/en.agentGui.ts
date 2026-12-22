@@ -423,6 +423,8 @@ export const enAgentGui = {
   handoffConversationTooltip: "Hand off to another agent",
   handoffConversationMenu: "Choose an agent for handoff",
   handoffCreateConversation: "New conversation",
+  handoffExpandConversations: "Expand conversations",
+  handoffCollapseConversations: "Collapse conversations",
   handoffUnnamedSession: "Untitled conversation",
   handoffDestinationsLoading: "Loading conversations…",
   handoffDestinationsFailed:

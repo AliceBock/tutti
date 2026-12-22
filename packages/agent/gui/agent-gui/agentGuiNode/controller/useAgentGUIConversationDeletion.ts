@@ -111,89 +111,95 @@ export function useAgentGUIConversationDeletion(
     setPendingDeleteConversation(null);
   }, [isDeletingConversation]);
 
-  const confirmDeleteConversation = useCallback(() => {
-    const target = pendingDeleteConversation;
-    if (!target || isDeletingConversation) {
-      return;
-    }
-    setIsDeletingConversation(true);
-    setDetailError(null);
-    void agentActivityRuntime
-      .deleteSession({
-        workspaceId,
-        agentSessionId: target.id
-      })
-      .then(() => {
-        if (activeConversationIdRef.current === target.id) {
-          activeConversationIdRef.current = null;
-          flushSync(() => {
-            setIsLoadingMessages(false);
-            setIntent({ tag: "home" });
-            setActiveConversationId(null);
+  const confirmDeleteConversation = useCallback(
+    (confirmedId?: string) => {
+      // Handoff destinations can be outside the current rail page. The dialog
+      // confirms an exact ID independently of the rail's inline confirmation.
+      const id = (confirmedId ?? pendingDeleteConversation?.id)?.trim();
+      if (!id || isDeletingConversation) {
+        return;
+      }
+      setIsDeletingConversation(true);
+      setDetailError(null);
+      void agentActivityRuntime
+        .deleteSession({
+          workspaceId,
+          agentSessionId: id
+        })
+        .then(() => {
+          if (activeConversationIdRef.current === id) {
+            activeConversationIdRef.current = null;
+            flushSync(() => {
+              setIsLoadingMessages(false);
+              setIntent({ tag: "home" });
+              setActiveConversationId(null);
+            });
+            persistActiveConversation(null);
+          }
+          return activation.unactivate(id);
+        })
+        .then(() => {
+          removeConversations([id]);
+          const deletedScopeKey = resolveAgentComposerDraftScopeKey({
+            agentSessionId: id
           });
-          persistActiveConversation(null);
-        }
-        return activation.unactivate(target.id);
-      })
-      .then(() => {
-        removeConversations([target.id]);
-        const deletedScopeKey = resolveAgentComposerDraftScopeKey({
-          agentSessionId: target.id
+          setDraftByScopeKey((current) => {
+            const next = { ...current };
+            delete next[deletedScopeKey];
+            return next;
+          });
+          deleteSubmittedDraftSnapshotsForScopes({
+            snapshots: submittedDraftSnapshotsRef.current,
+            scopeKeys: new Set([deletedScopeKey]),
+            targetAgentSessionIds: new Set([id])
+          });
+          deleteAgentSessionView(sessionViewRef(id));
+          setPendingDeleteConversation(null);
+        })
+        .catch((error) => {
+          const conflict = parseTuttiProtectedDeletionConflict(error);
+          if (conflict) {
+            setProtectedDeleteConflict(conflict);
+            return;
+          }
+          const message = getAgentGUIErrorMessage(error);
+          reportAgentGUIRuntimeError({
+            agentSessionId: id,
+            error,
+            phase: "delete_conversation",
+            provider: conversations.find((item) => item.id === id)?.provider,
+            runtime: agentActivityRuntime,
+            workspaceId
+          });
+          showAgentGUIControllerErrorToast(agentHostApi.toast, message);
+        })
+        .finally(() => {
+          setIsDeletingConversation(false);
         });
-        setDraftByScopeKey((current) => {
-          const next = { ...current };
-          delete next[deletedScopeKey];
-          return next;
-        });
-        deleteSubmittedDraftSnapshotsForScopes({
-          snapshots: submittedDraftSnapshotsRef.current,
-          scopeKeys: new Set([deletedScopeKey]),
-          targetAgentSessionIds: new Set([target.id])
-        });
-        deleteAgentSessionView(sessionViewRef(target.id));
-        setPendingDeleteConversation(null);
-      })
-      .catch((error) => {
-        const conflict = parseTuttiProtectedDeletionConflict(error);
-        if (conflict) {
-          setProtectedDeleteConflict(conflict);
-          return;
-        }
-        const message = getAgentGUIErrorMessage(error);
-        reportAgentGUIRuntimeError({
-          agentSessionId: target.id,
-          error,
-          phase: "delete_conversation",
-          provider: target.provider,
-          runtime: agentActivityRuntime,
-          workspaceId
-        });
-        showAgentGUIControllerErrorToast(agentHostApi.toast, message);
-      })
-      .finally(() => {
-        setIsDeletingConversation(false);
-      });
-  }, [
-    activation,
-    activeConversationIdRef,
-    agentActivityRuntime,
-    agentHostApi.toast,
-    deleteAgentSessionView,
-    isDeletingConversation,
-    pendingDeleteConversation,
-    persistActiveConversation,
-    removeConversations,
-    sessionViewRef,
-    setActiveConversationId,
-    setDetailError,
-    setDraftByScopeKey,
-    setIntent,
-    setIsDeletingConversation,
-    setIsLoadingMessages,
-    setPendingDeleteConversation,
-    submittedDraftSnapshotsRef,
-    workspaceId
-  ]);
+    },
+    [
+      activation,
+      activeConversationIdRef,
+      agentActivityRuntime,
+      agentHostApi.toast,
+      conversations,
+      deleteAgentSessionView,
+      isDeletingConversation,
+      pendingDeleteConversation,
+      persistActiveConversation,
+      removeConversations,
+      sessionViewRef,
+      setActiveConversationId,
+      setDetailError,
+      setDraftByScopeKey,
+      setIntent,
+      setIsDeletingConversation,
+      setIsLoadingMessages,
+      setPendingDeleteConversation,
+      submittedDraftSnapshotsRef,
+      workspaceId
+    ]
+  );
 
   return {
     requestDeleteConversation,

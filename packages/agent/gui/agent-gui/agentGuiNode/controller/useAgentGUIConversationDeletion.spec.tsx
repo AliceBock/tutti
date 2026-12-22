@@ -59,6 +59,28 @@ function createInput(agentActivityRuntime: AgentGUIRuntime) {
 }
 
 describe("useAgentGUIConversationDeletion", () => {
+  it("uses the confirmed handoff ID even outside the loaded page, preserving the active session", async () => {
+    const deleteSession = vi.fn(async () => ({
+      removed: true,
+      removedMessages: 0,
+      cleanupFailed: false
+    }));
+    const { input, unactivate } = createInput({
+      deleteSession
+    } as unknown as AgentGUIRuntime);
+    const { result } = renderHook(() => useAgentGUIConversationDeletion(input));
+    act(() => result.current.confirmDeleteConversation("off-page"));
+    await waitFor(() =>
+      expect(input.removeConversations).toHaveBeenCalledWith(["off-page"])
+    );
+    expect(deleteSession.mock.calls).toEqual([
+      [{ workspaceId: "workspace-1", agentSessionId: "off-page" }]
+    ]);
+    expect(unactivate).toHaveBeenCalledWith("off-page");
+    expect(input.setIntent).not.toHaveBeenCalled();
+    expect(input.setActiveConversationId).not.toHaveBeenCalled();
+  });
+
   it("returns home only after deleting the active session", async () => {
     let committedActiveConversationId: string | null = targetConversation.id;
     let activeConversationIdObservedByDelete: string | null = null;

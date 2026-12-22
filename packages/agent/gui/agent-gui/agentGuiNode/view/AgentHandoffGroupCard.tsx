@@ -1,6 +1,21 @@
 import { useCallback, useRef, useState, type ComponentProps } from "react";
-import { Ellipsis, Network } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@tutti-os/ui-system";
+import {
+  ChevronDown,
+  ChevronRight,
+  Ellipsis,
+  Network,
+  Trash2
+} from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@tutti-os/ui-system";
+import { HandoffDeleteDialog } from "./HandoffDeleteDialog";
 import { translate } from "../../../i18n";
 import {
   resolveAgentTargetPresentation,
@@ -61,7 +76,17 @@ export function AgentHandoffGroupCard({
   const { labels, uiLanguage, workspaceId, isRailInteractionLocked } = row;
   const { names } = useHandoffSessionNames(workspaceId);
   const targets = useAgentTargetPresentations();
-  const [open, setOpen] = useState(false);
+  const [display, setDisplay] = useState<"compact" | "popover" | "inline">(
+    "compact"
+  );
+  const expanded = display === "inline";
+  const expandLabel = translate(
+    expanded
+      ? "agentHost.agentGui.handoffCollapseConversations"
+      : "agentHost.agentGui.handoffExpandConversations"
+  );
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const deleting = deleteId ? items.find((item) => item.id === deleteId) : null;
   const active = items.find((item) => item.id === activeId);
   const currentId = active?.id;
   const unsavedVisit = useRef<string | null>(null);
@@ -70,7 +95,7 @@ export function AgentHandoffGroupCard({
   const register = useCallback(
     (element: HTMLDivElement | null) => {
       if (!currentId) return;
-      registerItemElement(currentId, element);
+      if (!expanded) registerItemElement(currentId, element);
       if (element) {
         try {
           window.sessionStorage.setItem(memoryKey, currentId);
@@ -80,7 +105,7 @@ export function AgentHandoffGroupCard({
         }
       }
     },
-    [currentId, memoryKey, registerItemElement]
+    [currentId, expanded, memoryKey, registerItemElement]
   );
   const first = items[0];
   if (!first) return null;
@@ -100,6 +125,25 @@ export function AgentHandoffGroupCard({
   const title =
     conversationPlainTitle(first, labels, uiLanguage) ||
     labels.untitledConversationTitle;
+  function presentation(item: Row["item"]) {
+    return resolveAgentTargetPresentation({
+      agentTargetId: item.agentTargetId ?? "",
+      agentTargets: targets,
+      workspaceId
+    });
+  }
+  function memberName(item: Row["item"]) {
+    return (
+      names.get(item.id)?.shortName ||
+      (conversationPlainTitle(item, labels, uiLanguage) || title) +
+        handoffSessionTitleSuffix(item.handoffOrdinal)
+    );
+  }
+  function requestDelete(id: string) {
+    if (isRailInteractionLocked() || row.isDeletingConversation) return;
+    if (!expanded) setDisplay("compact");
+    setDeleteId(id);
+  }
   const shortcuts = items.slice(0, shortcutLimit);
   if (active && !shortcuts.includes(active))
     shortcuts[shortcutLimit - 1] = active;
@@ -119,8 +163,24 @@ export function AgentHandoffGroupCard({
     .join(" · ");
   function select(id: string) {
     if (isRailInteractionLocked()) return;
-    setOpen(false);
+    if (!expanded) setDisplay("compact");
     onSelectConversation(id);
+  }
+  function memberRow(item: Row["item"]) {
+    return (
+      <AgentGUIConversationRailItem
+        {...row}
+        key={item.id}
+        item={item}
+        handoffShortName={names.get(item.id)?.shortName}
+        active={item === active}
+        latestInHandoffGroup={item === latest}
+        isPendingDeleteConversation={item.id === pendingDeleteConversationId}
+        onSelectConversation={select}
+        onRequestDeleteConversation={requestDelete}
+        registerItemElement={expanded ? registerItemElement : ignorePopupRow}
+      />
+    );
   }
   function resume() {
     let remembered: string | null;
@@ -156,105 +216,141 @@ export function AgentHandoffGroupCard({
         />
         <span className={styles.conversationTitle}>{title}</span>
       </button>
+      <button
+        className="ah-expand nodrag"
+        type="button"
+        aria-label={expandLabel}
+        title={expandLabel}
+        aria-expanded={expanded}
+        onClick={() => {
+          if (!isRailInteractionLocked())
+            setDisplay(expanded ? "compact" : "inline");
+        }}
+      >
+        {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+      </button>
       <AgentHandoffCreateMenu
         source={source}
         isLocked={isRailInteractionLocked}
       />
-      <div className="ah-group-members">
-        {shortcuts.map((item) => {
-          const target = resolveAgentTargetPresentation({
-            agentTargetId: item.agentTargetId ?? "",
-            agentTargets: targets,
-            workspaceId
-          });
-          const agent = target?.name || item.provider;
-          const status = conversationActivityStatus(item, labels);
-          const prefs = names.get(item.id);
-          const name =
-            prefs?.shortName ||
-            (conversationPlainTitle(item, labels, uiLanguage) || title) +
-              handoffSessionTitleSuffix(item.handoffOrdinal);
-          const stateLabel =
-            status?.label ??
-            (item.status === "completed"
-              ? translate("agentHost.workspaceAgentStatusCompleted")
-              : item.status === "canceled"
-                ? translate("agentHost.workspaceAgentStatusCanceled")
-                : translate("agentHost.workspaceAgentStatusReady"));
-          const hint = [agent, name, prefs?.task, stateLabel]
-            .filter(Boolean)
-            .join(" · ");
-          return (
-            <button
-              type="button"
-              key={item.id}
-              title={hint}
-              aria-label={hint}
-              aria-current={active === item ? "page" : undefined}
-              data-status={status?.kind}
-              onClick={() => select(item.id)}
-            >
-              {conversationProviderIcon(item, target) ??
-                agent.slice(0, 1).toUpperCase()}
-              {item === latest && (
-                <span
-                  role="img"
-                  className={styles.conversationHandoffLatestDot}
-                  aria-label={translate(
-                    "agentHost.agentGui.latestHandoffConversation"
-                  )}
-                />
-              )}
-            </button>
-          );
-        })}
-        <Popover
-          open={open}
-          onOpenChange={(next) => {
-            if (!next || !isRailInteractionLocked()) setOpen(next);
-          }}
-        >
-          <PopoverTrigger asChild>
-            <button
-              className="nodrag"
-              type="button"
-              aria-label={moreLabel}
-              title={moreLabel}
-              data-status={alert?.kind}
-            >
-              {overflow.length ? "+" + overflow.length : <Ellipsis size={15} />}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            className="nodrag w-72 max-h-[min(360px,var(--radix-popover-content-available-height))] overflow-y-auto p-1"
-            aria-label={title}
-            side="right"
-            align="start"
-            collisionPadding={8}
+      {expanded ? (
+        <div className="ah-group-rows">{items.map(memberRow)}</div>
+      ) : (
+        <div className="ah-group-members">
+          {shortcuts.map((item) => {
+            const target = presentation(item);
+            const agent = target?.name || item.provider;
+            const status = conversationActivityStatus(item, labels);
+            const prefs = names.get(item.id);
+            const name = memberName(item);
+            const stateLabel =
+              status?.label ??
+              (item.status === "completed"
+                ? translate("agentHost.workspaceAgentStatusCompleted")
+                : item.status === "canceled"
+                  ? translate("agentHost.workspaceAgentStatusCanceled")
+                  : translate("agentHost.workspaceAgentStatusReady"));
+            const hint = [agent, name, prefs?.task, stateLabel]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <ContextMenu key={item.id}>
+                <ContextMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="nodrag"
+                    onContextMenuCapture={(event) => {
+                      if (isRailInteractionLocked()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    }}
+                    title={hint}
+                    aria-label={hint}
+                    aria-current={active === item ? "page" : undefined}
+                    data-status={status?.kind}
+                    onClick={() => select(item.id)}
+                  >
+                    {conversationProviderIcon(item, target) ??
+                      agent.slice(0, 1).toUpperCase()}
+                    {item === latest && (
+                      <span
+                        role="img"
+                        className={styles.conversationHandoffLatestDot}
+                        aria-label={translate(
+                          "agentHost.agentGui.latestHandoffConversation"
+                        )}
+                      />
+                    )}
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="nodrag [-webkit-app-region:no-drag]">
+                  <ContextMenuItem
+                    disabled={row.isDeletingConversation}
+                    onSelect={() => requestDelete(item.id)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    {labels.deleteSession}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+            );
+          })}
+          <Popover
+            open={display === "popover"}
+            onOpenChange={(next) => {
+              if (!next || !isRailInteractionLocked())
+                setDisplay(next ? "popover" : "compact");
+            }}
           >
-            {open &&
-              [...overflow, ...shortcuts].map((item) => (
-                <AgentGUIConversationRailItem
-                  {...row}
-                  key={item.id}
-                  item={item}
-                  handoffShortName={names.get(item.id)?.shortName}
-                  active={item === active}
-                  latestInHandoffGroup={item === latest}
-                  isPendingDeleteConversation={
-                    item.id === pendingDeleteConversationId
-                  }
-                  onSelectConversation={select}
-                  registerItemElement={ignorePopupRow}
-                />
-              ))}
-          </PopoverContent>
-        </Popover>
-        <GroupTime
-          time={latestTime || resolveAgentGUIConversationSortTimeUnixMs(first)}
-          labels={labels}
+            <PopoverTrigger asChild>
+              <button
+                className="nodrag"
+                type="button"
+                aria-label={moreLabel}
+                title={moreLabel}
+                data-status={alert?.kind}
+              >
+                {overflow.length ? (
+                  "+" + overflow.length
+                ) : (
+                  <Ellipsis size={15} />
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              className="nodrag w-72 max-h-[min(360px,var(--radix-popover-content-available-height))] overflow-y-auto p-1"
+              aria-label={title}
+              side="right"
+              align="start"
+              collisionPadding={8}
+            >
+              {display === "popover" &&
+                [...overflow, ...shortcuts].map(memberRow)}
+            </PopoverContent>
+          </Popover>
+          <GroupTime
+            time={
+              latestTime || resolveAgentGUIConversationSortTimeUnixMs(first)
+            }
+            labels={labels}
+          />
+        </div>
+      )}
+      {deleting && (
+        <HandoffDeleteDialog
+          id={deleting.id}
+          name={[
+            presentation(deleting)?.name || deleting.provider,
+            memberName(deleting)
+          ].join(" · ")}
+          disabled={row.isDeletingConversation || isRailInteractionLocked()}
+          close={() => setDeleteId(null)}
+          confirm={(id) => {
+            if (!isRailInteractionLocked()) row.onConfirmDeleteConversation(id);
+          }}
         />
-      </div>
+      )}
     </div>
   );
 }

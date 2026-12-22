@@ -24,7 +24,7 @@ type Edit = {
 export type MapControls = {
   selected?: Set<string>;
   pick: (id: string, event: MouseEvent) => boolean;
-  rename: (id: string, name: string) => ReactNode;
+  actions: (id: string, name: string, deleteButton: ReactNode) => ReactNode;
 };
 type Point = { x: number; y: number };
 function bounds(from: Point, to: Point) {
@@ -306,19 +306,23 @@ export function HandoffMapControls({
           {children({
             selected: box?.hits ?? selected,
             pick,
-            rename: (id, label) =>
+            actions: (id, label, deleteButton) =>
               selected || edit ? null : (
-                <button
-                  type="button"
-                  className="ah-rename"
-                  title={translate("agentHost.agentGui.handoffRename")}
-                  aria-label={
-                    translate("agentHost.agentGui.handoffRename") + " " + label
-                  }
-                  onClick={() => begin("shortName", [id])}
-                >
-                  <Pencil />
-                </button>
+                <div className="ah-member-actions">
+                  <button
+                    type="button"
+                    title={translate("agentHost.agentGui.handoffRename")}
+                    aria-label={
+                      translate("agentHost.agentGui.handoffRename") +
+                      " " +
+                      label
+                    }
+                    onClick={() => begin("shortName", [id])}
+                  >
+                    <Pencil />
+                  </button>
+                  {deleteButton}
+                </div>
               )
           })}
         </ul>

@@ -516,8 +516,21 @@ the latest message or first member if it is gone. Up to four icons select
 sessions directly, keeping the active session visible. The overflow count
 (or ellipsis for smaller groups) opens the standard conversation rows with
 hidden members first, preserving per-session actions and short names.
-The card is the scroll target for the active session, including after a
-selection from the popover. The upper-right plus shares the tab strip menu.
+The chevron immediately before the new-conversation button expands the group
+in place. The shortcut strip becomes a list of standard rows. Selecting a
+member or deleting a sibling keeps the list expanded while the group remains.
+The active row is the scroll target when expanded, and the card is the
+scroll target when collapsed.
+
+The trash buttons in the Rail rows, on individual tabs and on tree or outline
+nodes open the same single-session confirmation. Right-clicking a member
+icon also offers this action. Tab selection and deletion are separate buttons.
+The dialog identifies the member and confirms its exact session
+ID through the existing deletion controller, even outside the loaded Rail
+page. These actions do not select the member or target the group. The map
+and tabs filter destination snapshots against Engine deletion tombstones
+so a stale response cannot bring back a removed member.
+The upper-right plus shares the tab strip menu.
 A card uses its active member, otherwise its latest-message member, falling back to
 the first member when no messages exist. Opening the menu leaves the current
 selection alone. Choosing a launchable target creates a distinct member in

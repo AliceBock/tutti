@@ -6,7 +6,14 @@ import {
   type CSSProperties,
   type ReactNode
 } from "react";
-import { ChevronLeft, ChevronRight, Network, ArrowRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Network,
+  ArrowRight,
+  Trash2
+} from "lucide-react";
+import { HandoffDeleteDialog } from "./HandoffDeleteDialog";
 import { useHandoffSessionNames } from "./useHandoffSessionNames";
 import { HandoffMapControls, type MapControls } from "./HandoffMapControls";
 import { AgentHandoffCreateMenu } from "./AgentHandoffCreateMenu";
@@ -56,6 +63,9 @@ interface Input {
   targets: readonly AgentGUIAgentTarget[];
   conversations: readonly AgentGUIConversationSummary[];
   select: (id: string) => void;
+  deletedSessionIds?: Readonly<Record<string, true>>;
+  onConfirmDeleteConversation?: (id: string) => void;
+  deleting?: boolean;
   source?: AgentGUIConversationSummary | null;
   fallback?: (action: WorkspaceLinkAction) => void;
   conversation?: AgentConversationVM | null;
@@ -160,7 +170,7 @@ function mapLayout(ordered: ReturnType<typeof sessionTree>) {
   };
 }
 
-function revealCurrentSession(node: HTMLButtonElement | null) {
+function revealCurrentSession(node: HTMLElement | null) {
   node?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
@@ -171,6 +181,9 @@ export function useHandoffNavigation({
   targets,
   conversations,
   select,
+  deletedSessionIds,
+  onConfirmDeleteConversation,
+  deleting,
   source,
   fallback,
   conversation
@@ -183,6 +196,10 @@ export function useHandoffNavigation({
     items: readonly AgentHandoffDestination[];
   }>();
   const [opened, setOpened] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    scope: string;
+    id: string;
+  } | null>(null);
   const [history, setHistory] = useState<History>();
   const [error, setError] = useState<string | null>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -212,6 +229,7 @@ export function useHandoffNavigation({
   const members: Member[] = [];
   if (load && active && groupId && result?.scope === scope) {
     for (const item of result.items) {
+      if (deletedSessionIds?.[item.agentSessionId]) continue;
       const summary =
         conversations.find((s) => s.id === item.agentSessionId) ??
         (source?.id === item.agentSessionId ? source : undefined);
@@ -310,6 +328,24 @@ export function useHandoffNavigation({
     fallback?.(action);
   }
   const ordered = sessionTree(members);
+  const deleteTarget =
+    pendingDelete?.scope === scope ? find(pendingDelete.id) : undefined;
+  const deleteLabel = translate("agentHost.agentGui.deleteSession");
+  function deleteButton(m: Member, name: string) {
+    if (!onConfirmDeleteConversation) return null;
+    return (
+      <button
+        type="button"
+        className="ah-delete"
+        title={deleteLabel}
+        aria-label={deleteLabel + " " + name}
+        disabled={deleting}
+        onClick={() => setPendingDelete({ scope, id: m.agentSessionId })}
+      >
+        <Trash2 />
+      </button>
+    );
+  }
   function branch(index: number, controls: MapControls): ReactNode {
     const { member: m, depth } = ordered[index]!;
     const children: ReactNode[] = [];
@@ -346,7 +382,11 @@ export function useHandoffNavigation({
             </span>
             <i data-status={m.status} />
           </button>
-          {controls.rename(m.agentSessionId, displayName(m))}
+          {controls.actions(
+            m.agentSessionId,
+            displayName(m),
+            deleteButton(m, displayName(m))
+          )}
         </div>
         {children.length ? <ul>{children}</ul> : null}
       </li>
@@ -381,27 +421,34 @@ export function useHandoffNavigation({
             .filter(Boolean)
             .join(" · ");
           return (
-            <button
-              type="button"
+            <div
+              className="ah-tab"
               key={m.agentSessionId}
               ref={active === m.agentSessionId ? revealCurrentSession : null}
-              aria-label={tabLabel}
-              title={m.target ? m.target.label + " · " + tabLabel : tabLabel}
-              aria-current={m.agentSessionId === active ? "page" : undefined}
-              onClick={() => visit({ id: m.agentSessionId })}
+              data-current={m.agentSessionId === active}
             >
-              {badge(m)}
-              <span>
-                <span className="flex">
-                  <span className="truncate">{name}</span>
-                  {m.tabSuffix && (
-                    <span className="ah-tab-suffix">{m.tabSuffix}</span>
-                  )}
+              <button
+                type="button"
+                className="ah-tab-select"
+                aria-label={tabLabel}
+                title={m.target ? m.target.label + " · " + tabLabel : tabLabel}
+                aria-current={m.agentSessionId === active ? "page" : undefined}
+                onClick={() => visit({ id: m.agentSessionId })}
+              >
+                {badge(m)}
+                <span>
+                  <span className="flex">
+                    <span className="truncate">{name}</span>
+                    {m.tabSuffix && (
+                      <span className="ah-tab-suffix">{m.tabSuffix}</span>
+                    )}
+                  </span>
+                  {m.task && <small className="ah-task">{m.task}</small>}
                 </span>
-                {m.task && <small className="ah-task">{m.task}</small>}
-              </span>
-              <i data-status={m.status} />
-            </button>
+                <i data-status={m.status} />
+              </button>
+              {deleteButton(m, tabLabel)}
+            </div>
           );
         })}
       </div>
@@ -417,6 +464,22 @@ export function useHandoffNavigation({
         <Network />
         <span>{title}</span>
       </button>
+      {deleteTarget && onConfirmDeleteConversation && (
+        <HandoffDeleteDialog
+          id={deleteTarget.agentSessionId}
+          name={[
+            deleteTarget.label,
+            deleteTarget.shortName ||
+              (deleteTarget.title !== deleteTarget.label && deleteTarget.title),
+            deleteTarget.task
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          disabled={deleting}
+          close={() => setPendingDelete(null)}
+          confirm={onConfirmDeleteConversation}
+        />
+      )}
     </nav>
   ) : null;
   const panel = isOpen ? (

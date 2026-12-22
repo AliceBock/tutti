@@ -258,6 +258,68 @@ it("opens deep groups as a tree and keeps the selection when switching layouts",
     })
   ).toBeTruthy();
 });
+it.each(["tab", "map"])(
+  "deletes the chosen %s member outside the rail page and drops stale destinations after removal",
+  async (entry) => {
+    const confirm = vi.fn();
+    const navigate = vi.fn();
+    function MapView({ deleted }: { deleted: Record<string, true> }) {
+      const nav = useHandoffNavigation({
+        workspaceId: "delete-test",
+        active: "root",
+        groupId: "group",
+        targets: [],
+        conversations: [],
+        select: navigate,
+        onConfirmDeleteConversation: confirm,
+        deletedSessionIds: deleted
+      });
+      return (
+        <>
+          {nav.tabs}
+          {nav.panel}
+        </>
+      );
+    }
+    const view = (deleted: Record<string, true>) => (
+      <AgentHandoffDestinationLoader.Provider value={load}>
+        <MapView deleted={deleted} />
+      </AgentHandoffDestinationLoader.Provider>
+    );
+    const { rerender } = render(view({}));
+    const tabs = within(await screen.findByRole("navigation"));
+    if (entry === "map") {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Session map" })
+      );
+    }
+    const surface =
+      entry === "map" ? within(screen.getByRole("complementary")) : tabs;
+    fireEvent.click(
+      surface.getByRole("button", { name: "Delete session Build" })
+    );
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Delete session?" })
+    );
+    expect(dialog.getByText(/Build/)).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete session" }));
+    expect(confirm.mock.calls).toEqual([["b"]]);
+    expect(surface.getByRole("button", { name: "Build" })).toBeTruthy();
+    rerender(view({ b: true }));
+    expect(screen.queryByRole("button", { name: "Build" })).toBeNull();
+    expect(
+      tabs.queryByRole("button", { name: "Delete session Build" })
+    ).toBeNull();
+    expect(surface.getByRole("button", { name: "Review" })).toBeTruthy();
+    expect(surface.getByRole("button", { name: "Source" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  }
+);
+
 it("opens group members from the tree and tabs without issuing a handoff", async () => {
   render(
     <AgentHandoffDestinationLoader.Provider value={load}>
@@ -293,6 +355,7 @@ it("reveals an older reply outside the virtual viewport", async () => {
 
 it("keeps the Agent icon while tabs follow rail titles, map renames and clearing", async () => {
   const selectTab = vi.fn();
+  const confirmDelete = vi.fn();
   const destinations = vi.fn(async () => [
     {
       agentSessionId: "a",
@@ -332,7 +395,8 @@ it("keeps the Agent icon while tabs follow rail titles, map renames and clearing
           handoffOrdinal: 2
         }
       ],
-      select: selectTab
+      select: selectTab,
+      onConfirmDeleteConversation: confirmDelete
     });
     return (
       <>
@@ -351,6 +415,14 @@ it("keeps the Agent icon while tabs follow rail titles, map renames and clearing
   const tab = (name: string) => tabs.getByRole("button", { name });
   expect(tab("Project").getAttribute("aria-current")).toBe("page");
   const button = tab("Project (1)");
+  fireEvent.click(tab("Delete session Project (1)"));
+  const deletion = within(
+    await screen.findByRole("dialog", { name: "Delete session?" })
+  );
+  expect(deletion.getByText(/Codex \(1\)/)).toBeInTheDocument();
+  fireEvent.click(deletion.getByRole("button", { name: "Cancel" }));
+  expect(confirmDelete).not.toHaveBeenCalled();
+  expect(selectTab).not.toHaveBeenCalled();
   const icon = button.querySelector("img")!.getAttribute("src");
   expect(icon).toBeTruthy();
   rerender(view("Build"));
