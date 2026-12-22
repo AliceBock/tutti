@@ -152,7 +152,7 @@ function mapLayout(ordered: ReturnType<typeof sessionTree>) {
     if ((ordered[index + 1]?.depth ?? 0) <= node.depth) leaves++;
   }
   return {
-    "data-columns": depth < 4 && leaves <= 3 ? leaves : undefined,
+    columns: leaves,
     // Share a fixed indentation budget across all generations in the outline.
     style: {
       "--ah-step": `min(14px, ${14 / Math.max(1, depth)}cqi)`

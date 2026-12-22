@@ -7778,13 +7778,19 @@ button.agent-gui-node__conversation-section-toggle:hover
   width: min(100%, clamp(480px, 36%, 680px));
   background: var(--agent-gui-surface-raised);
   border-inline-start: 1px solid var(--ah-line);
-  overflow-y: auto;
+  overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scroll-padding-block: 52px 12px;
+  scrollbar-gutter: stable;
+  scroll-padding: 88px 12px 12px;
+}
+.ah-map-tools,
+.ah-recent {
+  position: sticky;
+  inset-inline-start: 0;
+  width: 100cqi;
 }
 .ah-map-tools {
-  position: sticky;
   top: 0;
   z-index: 1;
   background: var(--agent-gui-surface-raised);
@@ -7913,66 +7919,67 @@ button.agent-gui-node__conversation-section-toggle:hover
   width: var(--ah-step);
   border-top: var(--connector);
 }
-/* Keep the family tree when it fits. Wider or deeper groups use the outline. */
-@container handoff-map (min-width: 448px) {
-  .ah-tree[data-columns] {
-    --card-width: min(280px, 80cqi);
-    --branch-width: min(252px, 50cqi - 26px);
+/* Reserve readable branch widths and let the panel scroll across wide trees. */
+.ah-map[data-columns] {
+  width: max-content;
+  min-width: 100%;
+  --card-width: min(280px, 80cqi);
+  --branch-width: clamp(132px, 33.33cqi - 21px, 200px);
 
-    &[data-columns="3"] {
-      --branch-width: min(200px, 33.33cqi - 21px);
-    }
-    li:not(:only-child) {
-      --card-width: var(--branch-width);
-    }
-    ul,
-    li {
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    li {
-      flex-direction: column;
-      align-items: center;
-    }
-    .ah-node {
-      width: var(--card-width);
-      margin-inline: 4px;
-    }
-    .ah-node > button[data-map-member] {
-      padding-block: 10px;
-    }
-    li:not(:only-child) > .ah-node > button[data-map-member] {
-      flex-direction: column;
-      text-align: center;
-      padding-inline: 28px;
-    }
-    ul ul,
-    ul ul > li {
-      padding-top: 12px;
-    }
-    ul ul::before,
-    ul ul > li::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      height: 12px;
-      left: 50%;
-      border-left: var(--connector);
-    }
-    ul ul > li::before {
-      inset: 0 0 auto;
-      width: auto;
-    }
-    ul ul > li:first-child::before {
-      left: 50%;
-    }
-    ul ul > li:last-child::before {
-      right: 50%;
-    }
+  &[data-columns="2"] {
+    --branch-width: clamp(156px, 50cqi - 26px, 252px);
+  }
+  li:not(:only-child) {
+    --card-width: var(--branch-width);
+  }
+  ul,
+  li {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  li {
+    flex-direction: column;
+    align-items: center;
+  }
+  .ah-node {
+    width: var(--card-width);
+    margin-inline: 4px;
+  }
+  .ah-node > button[data-map-member] {
+    padding-block: 10px;
+  }
+  li:not(:only-child) > .ah-node > button[data-map-member] {
+    flex-direction: column;
+    text-align: center;
+    padding-inline: 28px;
+  }
+  ul ul,
+  ul ul > li {
+    padding-top: 12px;
+  }
+  ul ul::before,
+  ul ul > li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    height: 12px;
+    left: 50%;
+    border-left: var(--connector);
+  }
+  ul ul > li::before {
+    inset: 0 0 auto;
+    width: auto;
+  }
+  ul ul > li:first-child::before {
+    left: 50%;
+  }
+  ul ul > li:last-child::before {
+    right: 50%;
   }
 }
 .ah-node > button[data-map-member][aria-current] {

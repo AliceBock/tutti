@@ -9,6 +9,8 @@ export const zhCNAgentGuiSide = {
   selectionAddToConversation: "添加到对话",
   selectionAskInSide: "在侧边聊天中提问",
   handoffMap: "会话关系",
+  handoffShowList: "切换为缩进列表",
+  handoffShowTree: "切换为树状图",
   handoffRename: "改名",
   handoffShortName: "会话短名称",
   handoffTaskName: "任务名",

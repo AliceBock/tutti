@@ -524,9 +524,11 @@ selection alone. Choosing a launchable target creates a distinct member in
 that source's group and project, with no draft or Git sync. The Orchestrator
 profile has no role in navigation or draft text.
 
-The map uses a compact outline on narrow panels and for wide or deep trees.
-The same session buttons and creation links remain available in both layouts.
-Opening the panel reveals the selected session within the panel's scroll area.
+The map opens as a top-down tree at every panel width and group size.
+Wide branches scroll horizontally and deep paths scroll vertically. The
+toolbar switches to a compact outline and back without changing the active
+session or multi-selection. Opening the map or switching layouts reveals
+the active session. Closing the panel resets the layout to the tree.
 
 The create menu renders in a portal. Its content must carry `nodrag` so
 the workspace window's click capture leaves menu selection to the user.

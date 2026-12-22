@@ -223,6 +223,41 @@ it("reports a missing turn without jumping to the latest response", async () => 
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(detach).not.toHaveBeenCalled();
 });
+it("opens deep groups as a tree and keeps the selection when switching layouts", async () => {
+  const deep = [
+    ...members,
+    {
+      ...members[1]!,
+      agentSessionId: "d",
+      sourceSessionId: "c",
+      title: "Test"
+    },
+    { ...members[1]!, agentSessionId: "e", sourceSessionId: "d", title: "Ship" }
+  ];
+  render(
+    <AgentHandoffDestinationLoader.Provider value={async () => deep}>
+      <Harness />
+    </AgentHandoffDestinationLoader.Provider>
+  );
+  const open = await screen.findByRole("button", { name: "Session map" });
+  fireEvent.click(open);
+  const map = within(screen.getByRole("complementary"));
+  const button = (name: string) => map.getByRole("button", { name });
+  fireEvent.click(button("Ship"), { ctrlKey: true });
+  fireEvent.click(button("Show as list"));
+  expect(button("Ship").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Show as tree"));
+  expect(button("Ship").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("status").textContent?.trim()).toBe("c");
+  fireEvent.click(button("Show as list"));
+  fireEvent.click(button("Close session map"));
+  fireEvent.click(open);
+  expect(
+    within(screen.getByRole("complementary")).getByRole("button", {
+      name: "Show as list"
+    })
+  ).toBeTruthy();
+});
 it("opens group members from the tree and tabs without issuing a handoff", async () => {
   render(
     <AgentHandoffDestinationLoader.Provider value={load}>

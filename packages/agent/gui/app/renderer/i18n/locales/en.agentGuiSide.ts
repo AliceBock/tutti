@@ -11,6 +11,8 @@ export const enAgentGuiSide = {
   selectionAddToConversation: "Add to conversation",
   selectionAskInSide: "Ask in Side chat",
   handoffMap: "Session map",
+  handoffShowList: "Show as list",
+  handoffShowTree: "Show as tree",
   handoffRename: "Rename",
   handoffShortName: "Short name",
   handoffTaskName: "Task name",

@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type CSSProperties
 } from "react";
-import { Pencil, X } from "lucide-react";
+import { ListTree, Network, Pencil, X } from "lucide-react";
 import { translate } from "../../../i18n";
 
 type Member = {
@@ -43,12 +43,18 @@ export function HandoffMapControls({
   children
 }: {
   members: Member[];
-  layout: { style: CSSProperties };
+  layout: { columns: number; style: CSSProperties };
   save: (ids: string[], field: Edit["field"], value: string) => boolean;
   close: () => void;
   children: (controls: MapControls) => ReactNode;
 }) {
   const ids = members.map((m) => m.agentSessionId);
+  const [outline, setOutline] = useState(false);
+  const switchLayout = translate(
+    outline
+      ? "agentHost.agentGui.handoffShowTree"
+      : "agentHost.agentGui.handoffShowList"
+  );
   const [selection, setSelection] = useState<Set<string>>();
   const selected = selection && new Set(ids.filter((id) => selection.has(id)));
   const [edit, setEdit] = useState<Edit>();
@@ -140,6 +146,7 @@ export function HandoffMapControls({
   return (
     <div
       className="ah-map"
+      data-columns={outline ? undefined : layout.columns}
       onKeyDown={(e) => {
         if (e.key === "Escape" && (edit || selected)) {
           e.stopPropagation();
@@ -155,6 +162,14 @@ export function HandoffMapControls({
             {selected ? selected.size + "/" : ""}
             {members.length}
           </small>
+          <button
+            type="button"
+            aria-label={switchLayout}
+            title={switchLayout}
+            onClick={() => setOutline(!outline)}
+          >
+            {outline ? <Network /> : <ListTree />}
+          </button>
           {!edit && (
             <button
               type="button"
@@ -244,7 +259,7 @@ export function HandoffMapControls({
       </div>
       <div
         className="ah-tree"
-        {...layout}
+        style={outline ? layout.style : undefined}
         onPointerDown={(e) => {
           if (edit || e.button !== 0 || drag.current) return;
           suppressClick.current = false;
@@ -286,7 +301,8 @@ export function HandoffMapControls({
         onPointerCancel={stop}
         onLostPointerCapture={stop}
       >
-        <ul>
+        {/* Reattach the current session ref to reveal it in the new layout. */}
+        <ul key={outline ? "list" : "tree"}>
           {children({
             selected: box?.hits ?? selected,
             pick,
