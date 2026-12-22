@@ -36,6 +36,13 @@ The module owns:
   capability checks, idempotent open, transient execution, and cleanup;
 - typed conformance scenarios under `conformance`.
 
+An initial-content create may carry a `ChildDelegation`. Host checks the
+parent Turn and requested settings before dispatch. SQLite initializes a
+canonical child and the parent's Task call atomically. A managed child owns
+its provider runtime and shares the root Turn completion barrier. Cancellation
+keeps the canonical root for durable target validation and separates provider
+delivery by runtime owner. Native children remain routed through their parent.
+
 `CreateSession` has three explicit modes: an empty session, one command with
 `InitialContent`, or one typed `InitialGoalControl`. Initial content prepares
 its submit claim before provider delivery and rolls back the provisional

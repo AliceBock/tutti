@@ -61,6 +61,16 @@ func (h *Host) createSession(ctx context.Context, workspaceID string, input Crea
 		}
 		isTypedGoal = true
 	}
+	if child := input.Delegation; child != nil {
+		if isTypedGoal || len(normalized) == 0 || child.ParentSessionID == input.AgentSessionID ||
+			child.ParentSessionID == "" || child.ParentTurnID == "" || input.AgentTargetID == "" ||
+			(child.Role != "execute" && child.Role != "review" && child.Role != "plan") {
+			return createSessionFailureResult(input, ErrInvalidArgument)
+		}
+		if err := h.validateDelegation(ctx, workspaceID, child); err != nil {
+			return createSessionFailureResult(input, err)
+		}
+	}
 	metadata := submissionMetadata(input.Metadata, input.ClientSubmitID)
 	goalMetadata := clonePayload(metadata)
 	goalInput := GoalControlInput{
@@ -180,6 +190,11 @@ func (h *Host) createSession(ctx context.Context, workspaceID string, input Crea
 	}
 	session := startResult.Session
 	runtimeCreated := startResult.Created
+	if child := input.Delegation; child != nil {
+		if !runtimeCreated || session.AgentTargetID != input.AgentTargetID || !child.matches(session.Settings) {
+			return createSessionFailureResult(input, cleanup(fmt.Errorf("%w: child runtime did not honor the requested model or effort", ErrInvalidArgument), runtimeCreated, false))
+		}
+	}
 	h.observeStep(ctx, "session_create", "runtime_started", workspaceID, session.ID, session.Provider, startedAt, nil)
 	startedAt = h.now()
 	canonicalSession, err := h.store.InitializeRuntimeSession(ctx, runtimeSessionInitializationForCreate(session, input))
@@ -270,6 +285,16 @@ func (h *Host) createSession(ctx context.Context, workspaceID string, input Crea
 	turnID := strings.TrimSpace(input.TurnID)
 	if turnID == "" {
 		turnID = uuid.NewString()
+	}
+	if child := input.Delegation; child != nil {
+		if !canonicalSession.IsManagedChild() || canonicalSession.ParentTurnID != child.ParentTurnID ||
+			canonicalSession.ParentAgentSessionID != child.ParentSessionID || session.AgentTargetID != input.AgentTargetID ||
+			!child.matches(session.Settings) {
+			return createSessionFailureResult(input, cleanup(ErrInvalidArgument, runtimeCreated, canonicalCreated))
+		}
+		if err := h.validateDelegation(ctx, workspaceID, child); err != nil {
+			return createSessionFailureResult(input, cleanup(err, runtimeCreated, canonicalCreated))
+		}
 	}
 	execResult, err := h.runtime.Exec(ctx, RuntimeExecInput{
 		WorkspaceID: workspaceID, AgentSessionID: session.ID, TurnID: turnID,

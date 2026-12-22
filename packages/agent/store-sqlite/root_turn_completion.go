@@ -58,16 +58,18 @@ func (s *Store) applyRootProviderTurnTransitionTx(
 		return Turn{}, false, false, err
 	}
 
-	var sessionKind, providerSessionID string
+	var sessionKind, providerSessionID, parentCallID string
 	err = tx.QueryRowContext(ctx, `
-SELECT session_kind, COALESCE(provider_session_id, '')
+SELECT session_kind, COALESCE(provider_session_id, ''), COALESCE(parent_tool_call_id, '')
 FROM workspace_agent_sessions
 WHERE workspace_id = ? AND agent_session_id = ? AND deleted_at_unix_ms = 0
-`, workspaceID, rootAgentSessionID).Scan(&sessionKind, &providerSessionID)
+`, workspaceID, rootAgentSessionID).Scan(&sessionKind, &providerSessionID, &parentCallID)
 	if err != nil {
 		return Turn{}, false, false, fmt.Errorf("read root provider turn session: %w", err)
 	}
-	if sessionKind != SessionKindRoot {
+	// A managed child owns its own provider turn while remaining a canonical child.
+	owner := Session{ID: rootAgentSessionID, Kind: sessionKind, ParentToolCallID: parentCallID}
+	if sessionKind != SessionKindRoot && !owner.IsManagedChild() {
 		return Turn{}, false, false, errors.New("root provider turn must belong to a root session")
 	}
 	providerSessionID = strings.TrimSpace(providerSessionID)

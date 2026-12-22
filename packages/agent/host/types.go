@@ -648,7 +648,15 @@ type ResolveRuntimeSessionRailPlacementInput struct {
 // CreateSessionInput is the provider-neutral create contract. Adapter-only
 // import paths, workspace resolution, identity, and transport state are not
 // part of this type.
+// ChildDelegation identifies an independently launched runtime owned by one
+// active turn. Requested settings are retained across adapter normalization.
+type ChildDelegation struct {
+	ParentSessionID, ParentTurnID, Role string
+	Model, ReasoningEffort              string
+}
+
 type CreateSessionInput struct {
+	Delegation *ChildDelegation
 	// ActivationID correlates the caller's activation request across Engine,
 	// desktop transport, Host lifecycle diagnostics, and terminal failure.
 	ActivationID   string

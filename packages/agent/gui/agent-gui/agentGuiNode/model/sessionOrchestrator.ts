@@ -45,8 +45,11 @@ export function roleChoices(options: Catalog, requestedModel: string) {
 }
 
 // Opaque identifiers are data. Only emit a command fragment for shell-safe atoms.
-function bindingArgs(binding: RoleBinding) {
-  const args = ["--agent-id", binding.agentTargetId];
+function bindingArgs(
+  role: "plan" | "execute" | "review",
+  binding: RoleBinding
+) {
+  const args = ["--child-role", role, "--agent-id", binding.agentTargetId];
   if (binding.model) args.push("--model", binding.model);
   if (binding.reasoningEffort)
     args.push("--reasoning-effort", binding.reasoningEffort);
@@ -55,17 +58,25 @@ function bindingArgs(binding: RoleBinding) {
     : JSON.stringify(args);
 }
 
-function turnInstruction(profile: SessionOrchestrator, localPlanner: boolean) {
+function turnInstruction(profile: SessionOrchestrator, targetId: string) {
   return [
     "Tutti Orchestrator (this turn only). Infer intent from the user's words and context, including negation. Discuss/plan by default. Explicit user model or Agent choices override these assignments for this turn.",
-    localPlanner
+    profile.planner.agentTargetId === targetId
       ? "Plan: you."
       : "Plan: delegate discussion and planning to " +
-        bindingArgs(profile.planner) +
+        bindingArgs("plan", profile.planner) +
         ".",
-    "Execute (implement/change code): " + bindingArgs(profile.executor) + ".",
-    "Review (independent, read only): " + bindingArgs(profile.reviewer) + ".",
-    "For each requested delegated phase, actually use the host Tutti CLI (tutti-dev or tutti) agent start with the exact arguments above, --prompt and --json. Pass only the necessary context, task and constraints. Do not use a native subagent or implement/review in its place. Use agent wait --session-id <id> --json, check the result and report the session and model. If unavailable, report the blocker without substituting. Do not launch unrequested phases."
+    "Execute (implement/change code): " +
+      bindingArgs("execute", profile.executor) +
+      ".",
+    "Review (independent, read only): " +
+      bindingArgs("review", profile.reviewer) +
+      ".",
+    "Delegate only requested phases. Send minimal context. Never open a standalone session or substitute another model. Review is read-only.",
+    "Prefer a native subagent only for the same Agent (" +
+      JSON.stringify(targetId) +
+      ") when it supports the exact model, effort and permissions. Wait for its result.",
+    "Otherwise use tutti-dev (or tutti) agent start with the exact --child-role and arguments above, --prompt and --json. Never omit --child-role or add --show. Use agent wait --session-id <id> --json until settled. Report results and actual model here. If unavailable report the blocker."
   ].join("\n");
 }
 
@@ -97,7 +108,7 @@ export function prepareOrchestratedPrompt(
     : {};
   const instruction: AgentPromptContentBlock = {
     type: "text",
-    text: "\n\n" + turnInstruction(profile, localPlanner)
+    text: "\n\n" + turnInstruction(profile, targetId)
   };
   return {
     content: [...content, instruction],

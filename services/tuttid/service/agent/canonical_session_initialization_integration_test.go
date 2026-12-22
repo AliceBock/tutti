@@ -373,3 +373,98 @@ func TestCreateSessionCanonicalInitializationBarrierWithRealControllerAndSQLite(
 		)
 	}
 }
+
+// Simulate model events and exercise the actual controller,
+// runtime adapter, projection and SQLite store for a cross-provider child.
+type managedReviewAdapter struct {
+	*canonicalInitializationIntegrationAdapter
+	subscribed chan struct{}
+}
+
+// Bridge only the service's stream transport. Release the model result after
+// the real runtime subscription to catch accidental resume of a live child.
+type reviewStreamRuntime struct {
+	*fakeRuntime
+	controller *agentruntime.Controller
+	subscribed chan struct{}
+}
+
+func (r *reviewStreamRuntime) Subscribe(workspaceID, sessionID string) (<-chan RuntimeStreamEvent, func(), bool) {
+	stream, unsubscribe, ok := r.controller.Subscribe(workspaceID, sessionID)
+	if !ok {
+		return nil, nil, false
+	}
+	close(r.subscribed)
+	out := make(chan RuntimeStreamEvent, 32)
+	go func() {
+		defer close(out)
+		for event := range stream {
+			out <- RuntimeStreamEvent{EventType: event.EventType, Data: event.Data}
+		}
+	}()
+	return out, unsubscribe, true
+}
+
+func (r *managedReviewAdapter) Exec(ctx context.Context, session agentruntime.Session, _ []agentruntime.PromptContentBlock, _ string, turn string, _ agentruntime.EventSink, _ agentruntime.CommandSnapshotSink) ([]activityshared.Event, error) {
+	select {
+	case <-r.subscribed:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(10 * time.Second):
+		return nil, context.DeadlineExceeded
+	}
+	event := func(id string) activityshared.EventContext {
+		return activityshared.EventContext{EventID: id, Provider: activityshared.Provider(session.Provider), ProviderSessionID: "provider-session-1", AgentSessionID: session.AgentSessionID, TurnID: turn}
+	}
+	return []activityshared.Event{
+		activityshared.NewTurnStarted(event("started"), turn),
+		activityshared.NewMessageAppended(event("answer"), "assistant", "Review completed", true),
+		activityshared.NewTurnCompleted(event("done"), turn, "completed"),
+	}, nil
+}
+
+func TestManagedReviewControllerResult(t *testing.T) {
+	ctx := t.Context()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "review.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	canonical := storesqlite.New(db, storesqlite.Options{})
+	if err := canonical.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err = canonical.ReportActivityState(ctx, storesqlite.ActivityStateReport{
+		Session: storesqlite.SessionStateReport{WorkspaceID: "ws", AgentSessionID: "parent", Provider: "claude-code", OccurredAtUnixMS: 1},
+		Turn:    &storesqlite.TurnTransition{WorkspaceID: "ws", AgentSessionID: "parent", TurnID: "plan", Phase: storesqlite.TurnPhaseRunning, OccurredAtUnixMS: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reporter := &canonicalInitializationIntegrationReporter{projection: NewActivityProjection(canonical)}
+	adapter := &managedReviewAdapter{&canonicalInitializationIntegrationAdapter{}, make(chan struct{})}
+	controller := agentruntime.NewController([]agentruntime.Adapter{adapter}, reporter)
+	bridge := &hostadapter.RuntimeController{Backend: controller}
+	h := agenthost.New(agenthost.Config{CanonicalStore: &agenthost.SQLiteWorkspaceStore{StoreForWorkspace: func(string) *storesqlite.Store { return canonical }}, Runtime: bridge})
+	cwd, model, effort := t.TempDir(), "gpt-5.5", "high"
+	result, err := h.CreateSession(ctx, "ws", agenthost.CreateSessionInput{
+		AgentSessionID: "reviewer", AgentTargetID: "local:codex", Provider: agentruntime.ProviderCodex, Cwd: &cwd, Model: &model, ReasoningEffort: &effort,
+		ClientSubmitID: "review-submit", InitialContent: []agenthost.PromptContentBlock{{Type: "text", Text: "Review the diff"}},
+		Delegation: &agenthost.ChildDelegation{ParentSessionID: "parent", ParentTurnID: "plan", Role: "review", Model: model, ReasoningEffort: effort}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = bridge.Close(ctx, agenthost.RuntimeCloseInput{WorkspaceID: "ws", AgentSessionID: "reviewer"})
+	}()
+	service := &Service{
+		Runtime:       &reviewStreamRuntime{&fakeRuntime{}, controller, adapter.subscribed},
+		SessionReader: reporter.projection, MessageReader: reporter.projection, TurnStore: canonical,
+		applicationHostProvider: func() *agenthost.Host { return h },
+	}
+	wait, err := service.Wait(ctx, WaitInput{WorkspaceID: "ws", AgentSessionID: "reviewer", Timeout: 5 * time.Second})
+	if err != nil || wait.Reason != WaitReasonCompleted || wait.FinalMessage == nil ||
+		wait.FinalMessage.Text != "Review completed" || wait.TurnID != result.TurnID || wait.Session.Kind != "child" {
+		t.Fatalf("wait did not return the child result: reason=%s message=%#v turn=%s kind=%q err=%v", wait.Reason, wait.FinalMessage, wait.TurnID, wait.Session.Kind, err)
+	}
+}

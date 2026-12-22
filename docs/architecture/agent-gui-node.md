@@ -47,11 +47,13 @@ workspace workflow and role profile.
 At ordinary submission, keep the visible prompt and queue draft separate from
 the runtime-only role instructions. Local planning uses explicit create
 settings or the existing settings-before-send lane. A mismatched model or
-effort in the returned session blocks that send. A foreign planning target,
-execution or review is a natural-language delegation to the current Agent
-via the host's Tutti CLI. The Agent interprets intent and is instructed to
-start the exact target, wait and report the result. This is model-directed
-delegation, not a guaranteed server-side workflow. Native slash actions,
+effort in the returned session blocks that send. The current Agent interprets intent and delegates only requested work.
+For the same target it may use a native subagent if the requested model,
+effort and permissions are supported. Otherwise it calls `agent start` with
+`--child-role plan|execute|review` and the exact target and settings.
+It waits for the child and reports the result in the original conversation.
+The choice of when to delegate remains model-directed. Ordinary starts and
+Handoff keep their independent session semantics. Native slash actions,
 interactive answers and active-turn guidance keep their normal paths.
 
 ## Chat file diff previews
@@ -1009,14 +1011,21 @@ automatically redispatch the user's next message: the fresh root Session and
 its canonical `agent-session` mention make the handoff explicit and preserve
 the user's control over what continues.
 
-Provider-native subagents use child Sessions:
+Provider-native subagents and Host-managed Orchestrator tasks use child Sessions:
 
 - `rootAgentSessionId` / `rootTurnId`: root execution
 - `parentAgentSessionId` / `parentTurnId`: direct parent
 - `parentToolCallId`: delegation card correlation
 - child messages, Turns, and Interactions retain the child owner
 
-A provider adapter must normalize explicit spawn evidence into both the parent
+Host-managed children own an independent runtime. Host commits their Task
+call and canonical child together, using the same immutable call identity
+for the existing child lane. Only roots enter conversation navigation. A
+managed child can receive its own provider completion and interactive input.
+Canceling the parent addresses each managed runtime and the original native
+tree. Canceling one child addresses only that child.
+
+For native delegation a provider adapter must normalize explicit spawn evidence into both the parent
 delegation call and the canonical child Session/Turn. AgentGUI attaches the
 child lane only through the immutable `parentToolCallId`; it must not parse
 provider-native spawn events, invent a missing parent card, or create a

@@ -419,6 +419,8 @@ const (
 // a turn that already exists in the transaction; unlike the standalone
 // message report, this boundary never synthesizes a missing turn.
 type ActivityStateReport struct {
+	// ParentCall is supplied only by Host on managed child initialization.
+	ParentCall       *MessageUpdate `json:"-"`
 	Session          SessionStateReport
 	Turn             *TurnTransition
 	RootProviderTurn *RootProviderTurnTransition

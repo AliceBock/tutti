@@ -1,3 +1,7 @@
+import {
+  attachChildSessionLanesToConversationVM,
+  buildChildSessionLanesByParentToolCallId
+} from "./childSessionLanes";
 import { describe, expect, it } from "vitest";
 import {
   normalizeAgentActivitySession,
@@ -1063,6 +1067,58 @@ describe("projectWorkspaceAgentMessagesToConversationVM", () => {
     const call = toolRows[0]?.calls[0];
     expect(call?.toolName).toBe("Bash");
     expect(call?.name).not.toContain("SMAI3q45");
+  });
+
+  it("keeps the result of a managed delegation on its completed spawn card", () => {
+    const callId = "tutti:delegate:runner";
+    const root = session();
+    const child = session({
+      agentSessionId: "runner",
+      kind: "child",
+      parentAgentSessionId: root.agentSessionId,
+      rootAgentSessionId: root.agentSessionId,
+      parentTurnId: "turn-1",
+      rootTurnId: "turn-1",
+      parentToolCallId: callId
+    });
+    const messages = [
+      message({
+        messageId: callId,
+        kind: "tool_call",
+        status: "completed",
+        payload: {
+          callId,
+          toolName: "Task",
+          input: { task: "execute · local:codex sol high" }
+        }
+      })
+    ];
+    const vm = projectWorkspaceAgentMessagesToConversationVM({
+      activity: activity(),
+      session: root,
+      messages
+    });
+    const lanes = buildChildSessionLanesByParentToolCallId({
+      rootSession: root,
+      rootTimelineItems: projectWorkspaceAgentMessagesToTimelineItems(messages),
+      childSessions: [child],
+      messagesBySessionId: {
+        runner: [
+          message({
+            agentSessionId: "runner",
+            turnId: "work",
+            payload: { text: "Applied the changes" }
+          })
+        ]
+      }
+    });
+    const attached = attachChildSessionLanesToConversationVM(vm, lanes);
+    const group = attached?.rows.find((row) => row.kind === "tool-group");
+    expect(group?.calls[0]?.task?.subAgents?.[0]).toMatchObject({
+      childSessionId: "runner",
+      task: "execute · local:codex sol high",
+      latestActivity: "Applied the changes"
+    });
   });
 
   it("normalizes subagent tool variants into agent tool names", () => {

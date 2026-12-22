@@ -415,7 +415,7 @@ func (h *Host) executeCancelRuntimeOperation(
 	if settled {
 		return h.completeCancelRuntimeOperation(ctx, operation, owner, targets, nil)
 	}
-	result, err := h.runtime.Cancel(ctx, RuntimeCancelInput{
+	result, err := h.cancelRuntimeTree(ctx, RuntimeCancelInput{
 		WorkspaceID: operation.WorkspaceID, RootAgentSessionID: runtimeOperationPayloadText(operation.Payload, "rootAgentSessionId"),
 		Targets: targets, Reason: runtimeOperationPayloadText(operation.Payload, "reason"),
 	})

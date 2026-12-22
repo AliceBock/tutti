@@ -39,6 +39,17 @@ describe("session Orchestrator", () => {
         browserUse: false
       });
       expect(result.displayPrompt).toBe(text);
+      const instruction = result.content[1];
+      if (instruction?.type !== "text") throw new Error("missing instruction");
+      expect(instruction.text).toContain(
+        "--child-role execute --agent-id local:one"
+      );
+      expect(instruction.text).toContain(
+        "--child-role review --agent-id extension:two"
+      );
+      expect(instruction.text).toContain("native subagent");
+      expect(instruction.text).toContain("agent wait");
+      expect(instruction.text).not.toContain("Do not use a native subagent");
       expect(result.content[0]).toEqual(input[0]);
       expect(result.content[1]).toMatchObject({
         text: expect.stringContaining(

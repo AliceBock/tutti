@@ -140,7 +140,7 @@ func (s *SQLiteWorkspaceStore) InitializeRuntimeSession(ctx context.Context, inp
 			Key:         input.RailPlacement.SectionKey,
 		}
 	}
-	result, err := store.ReportActivityState(ctx, storesqlite.ActivityStateReport{
+	report := storesqlite.ActivityStateReport{
 		Session: storesqlite.SessionStateReport{
 			WorkspaceID:                workspaceID,
 			AgentSessionID:             sessionID,
@@ -165,7 +165,20 @@ func (s *SQLiteWorkspaceStore) InitializeRuntimeSession(ctx context.Context, inp
 			StartedAtUnixMS:            session.CreatedAtUnixMS,
 			CreatedAtUnixMS:            session.CreatedAtUnixMS,
 		},
-	})
+	}
+	if child := input.Delegation; child != nil {
+		state := &report.Session
+		state.Kind = storesqlite.SessionKindChild
+		state.RootAgentSessionID, state.ParentAgentSessionID = child.ParentSessionID, child.ParentSessionID
+		state.RootTurnID, state.ParentTurnID = child.ParentTurnID, child.ParentTurnID
+		state.ParentToolCallID = storesqlite.ManagedChildCallID(sessionID)
+		// The call represents successful creation. Its child lane owns progress.
+		report.ParentCall = &storesqlite.MessageUpdate{
+			MessageID: state.ParentToolCallID, TurnID: child.ParentTurnID, Role: "assistant", Kind: "tool_call", Status: "completed", OccurredAtUnixMS: occurredAt,
+			Payload: map[string]any{"callId": state.ParentToolCallID, "toolName": "Task", "input": map[string]any{"task": firstNonEmptyTrimmed(session.Title, child.Role+" · "+session.AgentTargetID)}},
+		}
+	}
+	result, err := store.ReportActivityState(ctx, report)
 	if err != nil {
 		if errors.Is(err, storesqlite.ErrRailSectionConflict) {
 			return storesqlite.Session{}, fmt.Errorf("%w: %v", ErrRailPlacementConflict, err)

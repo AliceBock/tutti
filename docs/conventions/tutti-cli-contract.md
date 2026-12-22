@@ -671,6 +671,15 @@ caller back to `agent list`; it must never create a provider-only session.
 Provider is retained as derived runtime and diagnostic metadata, not launch
 identity.
 
+`agent start --child-role plan|execute|review` requests managed delegation.
+The parent comes from the invoking Agent session in the current workspace.
+An active root Turn is required. A stale parent, nested delegation, incompatible
+`--show`, `--hidden` or `--isolation` option, or an unmatched explicit model
+or effort fails the request. Do not retry as a standalone start. The caller
+waits with `agent wait --session-id <child-id> --json` and returns the result
+to the parent. Review adds a read-only instruction. Provider permissions
+remain governed by the selected target.
+
 `--show` on `agent start` requests AgentGUI activation only; it must not
 change the created session's visibility. User-started sessions should stay on
 the normal visible default; only an explicit `--hidden` launcher input should

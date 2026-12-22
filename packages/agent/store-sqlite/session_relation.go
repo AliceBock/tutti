@@ -10,6 +10,14 @@ import (
 	agentactivityprojection "github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
+// ManagedChildCallID reserves an immutable identity for a delegation whose
+// provider process is distinct from its canonical parent runtime.
+func ManagedChildCallID(sessionID string) string { return "tutti:delegate:" + sessionID }
+
+func (s Session) IsManagedChild() bool {
+	return s.Kind == SessionKindChild && s.ParentToolCallID == ManagedChildCallID(s.ID)
+}
+
 func prepareSessionRelation(
 	input *SessionStateReport,
 	existing agentactivityprojection.SessionSnapshot,

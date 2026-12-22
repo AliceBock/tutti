@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -55,10 +56,24 @@ func (s *Service) Wait(ctx context.Context, input WaitInput) (WaitResult, error)
 		return s.waitResult(ctx, workspaceID, agentSessionID, initialSession, WaitReason(initialStop.Reason), false, effectiveAfter, messageLimit)
 	}
 
-	stream, err := s.Subscribe(ctx, StreamInput{
-		WorkspaceID:    workspaceID,
-		AgentSessionID: agentSessionID,
-	})
+	// Managed children have a live stream but deliberately cannot be
+	// independently resumed. The initial Get identified the canonical child.
+	var stream EventStream
+	if initialSession.Kind == agentactivitybiz.SessionKindChild && initialSession.ParentToolCallID == agentactivitybiz.ManagedChildCallID(agentSessionID) {
+		stream, err = s.subscribeLive(ctx, workspaceID, agentSessionID)
+		if errors.Is(err, ErrSessionNotFound) {
+			// Completion can win the race between reading the child and subscribing.
+			latest, readErr := s.Get(ctx, workspaceID, agentSessionID)
+			if readErr != nil {
+				return WaitResult{}, readErr
+			}
+			if reason, done := waitReasonForSession(latest); done {
+				return s.waitResult(ctx, workspaceID, agentSessionID, latest, reason, false, effectiveAfter, messageLimit)
+			}
+		}
+	} else {
+		stream, err = s.Subscribe(ctx, StreamInput{WorkspaceID: workspaceID, AgentSessionID: agentSessionID})
+	}
 	if err != nil {
 		return WaitResult{}, err
 	}

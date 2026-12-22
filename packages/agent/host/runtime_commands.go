@@ -50,7 +50,10 @@ func (h *Host) CancelTurn(ctx context.Context, input CancelTurnInput) (CancelTur
 	if err != nil {
 		return CancelTurnResult{}, err
 	}
-	operation, err := h.prepareCancelRuntimeOperation(ctx, input, route.RootAgentSessionID, targets)
+	// The operation belongs to the canonical tree even for a child with its
+	// own provider runtime. Split delivery only after durable validation.
+	treeRoot := firstNonEmptyTrimmed(canonical.RootAgentSessionID, route.RootAgentSessionID)
+	operation, err := h.prepareCancelRuntimeOperation(ctx, input, treeRoot, targets)
 	if err != nil {
 		return CancelTurnResult{}, err
 	}
@@ -150,13 +153,13 @@ func (h *Host) resolveRuntimeControlRouteWithPolicy(
 		return runtimeControlRoute{}, ErrSessionNotFound
 	}
 	rootAgentSessionID := strings.TrimSpace(target.RootAgentSessionID)
-	if strings.TrimSpace(target.Kind) != storesqlite.SessionKindChild {
+	if strings.TrimSpace(target.Kind) != storesqlite.SessionKindChild || target.IsManagedChild() {
 		rootAgentSessionID = strings.TrimSpace(target.ID)
 	}
 	if rootAgentSessionID == "" {
 		return runtimeControlRoute{}, ErrSessionNotFound
 	}
-	if requireLive {
+	if requireLive || target.IsManagedChild() {
 		if !h.runtimeSessionLive(workspaceID, rootAgentSessionID) {
 			return runtimeControlRoute{}, ErrRuntimeSessionDisconnected
 		}

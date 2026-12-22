@@ -28,6 +28,7 @@ var sessionActionColumns = []cliservice.TableColumn{
 }
 
 type startInput struct {
+	ChildRole       string   `cli:"child-role" enum:"plan,execute,review" description:"Delegate to a child of the invoking Agent's active turn. Cannot be combined with --show or --hidden."`
 	AgentID         string   `cli:"agent-id" advertise-required:"true" hint:"Use agent list --json to discover available agents."`
 	Cwd             string   `cli:"cwd"`
 	DisplayPrompt   string   `cli:"display-prompt"`
@@ -102,6 +103,7 @@ func (p Provider) newStartCommand() cliservice.Command {
 				return nil, err
 			}
 			return p.runStart(ctx, invoke, target, startFields{
+				ChildRole:       input.ChildRole,
 				Cwd:             input.Cwd,
 				DisplayPrompt:   input.DisplayPrompt,
 				Hidden:          input.Hidden,
@@ -120,6 +122,7 @@ func (p Provider) newStartCommand() cliservice.Command {
 }
 
 type startFields struct {
+	ChildRole       string
 	Cwd             string
 	DisplayPrompt   string
 	Hidden          bool
@@ -151,7 +154,32 @@ func (p Provider) runStart(ctx context.Context, invoke framework.InvokeContext, 
 	if err != nil {
 		return nil, err
 	}
+	var delegation *agenthost.ChildDelegation
+	if input.ChildRole != "" {
+		caller := strings.TrimSpace(invoke.Request.Context.AgentSessionID)
+		if caller == "" || input.Show || input.Hidden || input.Isolation != "" {
+			return nil, fmt.Errorf("%w: --child-role requires an invoking agent and no separate visibility or isolation flags", cliservice.ErrInvalidInput)
+		}
+		parent, err := p.sessions.Get(ctx, invoke.WorkspaceID, caller)
+		if err != nil {
+			return nil, err
+		}
+		if parent.ID != caller || parent.ActiveTurnID == "" || parent.Kind == agentactivitybiz.SessionKindChild {
+			return nil, fmt.Errorf("%w: delegation requires an active root turn", cliservice.ErrInvalidInput)
+		}
+		delegation = &agenthost.ChildDelegation{
+			ParentSessionID: caller, ParentTurnID: parent.ActiveTurnID, Role: input.ChildRole,
+			Model: strings.TrimSpace(input.Model), ReasoningEffort: strings.TrimSpace(input.ReasoningEffort),
+		}
+		if input.ChildRole == "review" {
+			initialContent = append(initialContent, agentservice.TextPromptContent("Independent read-only review. Do not modify files. Return findings to the parent.")...)
+		}
+		if input.Title == "" {
+			input.Title = strings.TrimSpace(input.ChildRole + " · " + agentTargetID + " " + input.Model + " " + input.ReasoningEffort)
+		}
+	}
 	created, err := p.sessions.CreateWithResult(ctx, invoke.WorkspaceID, agentservice.CreateSessionInput{
+		Delegation:             delegation,
 		Provider:               provider,
 		AgentTargetID:          agentTargetID,
 		Cwd:                    optionalStringPointer(launchContext.cwd),

@@ -1452,6 +1452,36 @@ func TestStartCommandShowDoesNotHideSession(t *testing.T) {
 	}
 }
 
+func TestManagedChildRequiresActiveCallerAndRejectsStandaloneLaunch(t *testing.T) {
+	sessions := &fakeAgentSessions{}
+	command := newTestCodexStartCommand(newTestProvider(fakeWorkspaceCatalog{startup: workspacebiz.Summary{ID: "workspace-1"}}, sessions))
+	request := cliservice.InvokeRequest{Input: map[string]any{"agent-id": agenttargetbiz.IDLocalCodex, "child-role": "review", "prompt": "inspect", "model": "gpt-5", "reasoning-effort": "high"}}
+	assertRejected := func() {
+		t.Helper()
+		if _, err := command.Handler(t.Context(), request); err == nil || sessions.createInput.Provider != "" {
+			t.Fatalf("unexpected standalone launch: %v", err)
+		}
+	}
+	assertRejected()
+	request.Context.AgentSessionID = "planner"
+	assertRejected()
+	sessions.getSession = agentservice.Session{ID: "planner", ActiveTurnID: "plan-turn"}
+	request.Input["show"] = "true"
+	assertRejected()
+	delete(request.Input, "show")
+	if _, err := command.Handler(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+	content := sessions.createInput.InitialContent
+	if len(content) < 2 || !strings.Contains(content[len(content)-1].Text, "read-only") {
+		t.Fatal("child did not receive review constraints")
+	}
+	child := sessions.createInput.Delegation
+	if child == nil || child.ParentSessionID != "planner" || child.ParentTurnID != "plan-turn" || child.Role != "review" || child.Model != "gpt-5" || child.ReasoningEffort != "high" {
+		t.Fatalf("delegation=%#v", child)
+	}
+}
+
 func TestStartCommandHiddenCreatesHiddenSession(t *testing.T) {
 	sessions := &fakeAgentSessions{}
 	command := newTestCodexStartCommand(newTestProvider(

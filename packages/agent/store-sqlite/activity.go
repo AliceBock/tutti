@@ -146,6 +146,12 @@ func (s *Store) reportActivityStateOnce(
 		}
 		rootTurnTerminalTransition = result.RootTurnAccepted &&
 			result.RootTurn.Phase == TurnPhaseSettled
+		if rootTurnTerminalTransition && session.IsManagedChild() && result.RootTurn.AgentSessionID == session.ID {
+			// The provider has settled the delegated turn. Reconcile the real root
+			// through the same barrier as a native child, keeping both mutations.
+			result.Turn, result.TurnAccepted, turnTerminalTransition = result.RootTurn, true, true
+			result.RootTurn, result.RootTurnAccepted, result.RootProviderTurnAccepted, rootTurnTerminalTransition = Turn{}, false, false, false
+		}
 	}
 	if turnTerminalTransition {
 		rootTurn, rootAccepted, err := s.reconcileRootTurnAfterChildTerminalTx(ctx, tx, result.Turn, now)
@@ -201,6 +207,19 @@ func (s *Store) reportActivityStateOnce(
 		}
 	}
 	mutations := activityStateMutations(result, turnTerminalTransition, rootTurnTerminalTransition)
+	if call := input.ParentCall; call != nil {
+		if !accepted || !session.IsManagedChild() || call.TurnID != session.ParentTurnID || call.MessageID != session.ParentToolCallID {
+			return ActivityStateReportResult{}, errors.New("invalid parent delegation")
+		}
+		msg, ok, _, err := s.upsertAgentMessageTx(ctx, tx, workspaceID, session.ParentAgentSessionID, *call, now, false, true)
+		if err != nil {
+			return ActivityStateReportResult{}, err
+		}
+		if !ok {
+			return ActivityStateReportResult{}, errors.New("parent delegation was rejected")
+		}
+		mutations = append(mutations, transactionMutation(workspaceID, msg.AgentSessionID, MutationEntityMessage, msg.MessageID, "upsert", int64(msg.Version)))
+	}
 	goalMutations, err := sessionGoalMutationsTx(ctx, tx, input.Session, goalBefore)
 	if err != nil {
 		return ActivityStateReportResult{}, err

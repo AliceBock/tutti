@@ -319,6 +319,7 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 		composerScopeSettings.ReasoningEffort = rememberedReasoning
 	}
 	hostInput := agenthost.CreateSessionInput{
+		Delegation:     input.Delegation,
 		AgentSessionID: input.AgentSessionID, AgentTargetID: input.AgentTargetID, Provider: input.Provider,
 		InitialContent: normalizedContent, InitialGoalControl: input.InitialGoalControl, InitialDisplayPrompt: input.InitialDisplayPrompt,
 		Metadata: input.Metadata, ClientSubmitID: input.ClientSubmitID,

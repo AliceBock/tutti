@@ -701,6 +701,7 @@ type RuntimeStreamEvent struct {
 }
 
 type CreateSessionInput struct {
+	Delegation     *agenthost.ChildDelegation
 	AgentSessionID string
 	AgentTargetID  string
 	// WorkspaceAgentRevision and HarnessAgentTargetID identify the immutable

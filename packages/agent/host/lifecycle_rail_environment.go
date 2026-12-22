@@ -7,6 +7,7 @@ func runtimeSessionInitializationForCreate(
 	input CreateSessionInput,
 ) RuntimeSessionInitialization {
 	return RuntimeSessionInitialization{
+		Delegation:                 input.Delegation,
 		Session:                    session,
 		RailPlacement:              input.RailPlacement,
 		RailPlacementAuthoritative: input.RailPlacementAuthoritative,

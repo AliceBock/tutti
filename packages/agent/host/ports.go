@@ -33,6 +33,7 @@ type RuntimeSessionRailPlacementResolver interface {
 }
 
 type RuntimeSessionInitialization struct {
+	Delegation                 *ChildDelegation
 	Session                    ProviderRuntimeSession
 	RailPlacement              *RailPlacement
 	RailPlacementAuthoritative bool

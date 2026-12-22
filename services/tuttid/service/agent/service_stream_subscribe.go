@@ -14,6 +14,10 @@ func (s *Service) Subscribe(ctx context.Context, input StreamInput) (EventStream
 	if _, err := s.ensureRuntimeSession(ctx, workspaceID, agentSessionID); err != nil {
 		return EventStream{}, err
 	}
+	return s.subscribeLive(ctx, workspaceID, agentSessionID)
+}
+
+func (s *Service) subscribeLive(ctx context.Context, workspaceID, agentSessionID string) (EventStream, error) {
 	events, unsubscribe, ok := s.controller().Subscribe(workspaceID, agentSessionID)
 	if !ok {
 		return EventStream{}, ErrSessionNotFound
