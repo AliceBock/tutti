@@ -8,11 +8,30 @@ export const zhCN = {
     loading: "正在加载 Bot…",
     retryList: "加载 Bot 失败，重试",
     runtimeChoose: "选择 Agent",
-    runtimeSetupRequired: "启用可用的 Codex 运行时后即可创建 Bot。",
+    runtimeSetupRequired:
+      "请在 Agent 设置启用 Codex 或 Claude Code，再创建 Bot",
     openAgentSettings: "打开 Agent 设置",
     deleteRule: "删除规则",
-    runtimeRestricted:
-      "请选择可用的 Bot 运行时。Hermes ACP 需要已验证的仅记忆沙箱。仍可为受支持的运行时启用隔离的 Hermes 记忆。",
+    runtimeReasons: {
+      setup: "需要配置",
+      isolation: "缺少 Bot 隔离能力",
+      hermes: "仅支持记忆",
+      "workspace-agent": "工作区 Agent 不可用"
+    },
+    runtimeHelp: {
+      setup: "请在 Agent 设置中安装或启用此运行时，也可以选择其他运行时",
+      isolation:
+        "这个运行时可用于普通 Agent 会话，Bot 调用请选择 Codex 或 Claude Code",
+      hermes:
+        "Hermes ACP 无法强制执行 Bot 工具权限上限。可为受支持的运行时启用隔离的 Hermes 记忆",
+      "workspace-agent":
+        "请到该 Agent 所在的工作区打开 Bot，检查 Agent 配置或选择其他运行时"
+    },
+    runtimeImportChoose:
+      "未找到可用的 Orca 运行时（{{name}}），请明确选择运行时后继续",
+    runtimeUnknown: "未指定",
+    runtimeClaude:
+      "Claude Code 仅处理提供的文本。请配置 Anthropic 兼容的模型计划，或为 Tutti 提供 Claude 凭据",
     skills: "导入的 Orca Skill",
     skillScope: "审阅后逐项启用文本指令。Skill 无法增加工具或授予权限。",
     skillPreview: "阅读指令",
@@ -59,7 +78,7 @@ export const zhCN = {
     send: "发送",
     experience: "经验",
     searchExperience: "检索经验",
-    sourceUnavailable: "{{name}} 来源不可用",
+    sourceUnavailable: "{{name}}（{{reason}}）",
     evidence: "验证证据",
     support: "支持证据",
     against: "反对证据",

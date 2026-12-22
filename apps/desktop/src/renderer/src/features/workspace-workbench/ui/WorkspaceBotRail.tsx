@@ -209,11 +209,11 @@ function WorkspaceBotRail({
             const opener = openerRef.current;
             (opener?.isConnected ? opener : disclosureRef.current)?.focus();
           }}
-          onConfigureRuntime={() => {
+          onConfigureRuntime={(provider) => {
             setEntry(null);
             settings.openPanel(
               { id: workspaceId },
-              { pane: "agents", provider: "codex" }
+              { pane: "agents", provider }
             );
           }}
         />

@@ -59,6 +59,11 @@ func (a *ClaudeCodeSDKAdapter) startClaudeSDKSession(ctx context.Context, sessio
 	launchSession := session
 	launchSession.CWD = spec.CWD
 	launchSession.Env = append([]string(nil), spec.Env...)
+	restricted, err := claudeFixedToolAuthority(launchSession)
+	if err != nil {
+		cleanupPreparedLaunch(cleanup)
+		return nil, err
+	}
 	conn, err := a.transport.Start(ctx, spec)
 	if err != nil {
 		cleanupPreparedLaunch(cleanup)
@@ -111,6 +116,9 @@ func (a *ClaudeCodeSDKAdapter) startClaudeSDKSession(ctx context.Context, sessio
 		"settings":          claudeSDKSessionSettingsPayload(session),
 		"resumeCursor":      claudeSDKResumeCursorFromSession(session),
 		"mcpServers":        claudeSDKMCPServers(session.MCPServers),
+	}
+	if restricted {
+		startPayload["fixedReadOnly"] = true
 	}
 	for key, value := range claudeCodeSDKStartOptions(session) {
 		startPayload[key] = value

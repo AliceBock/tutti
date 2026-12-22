@@ -1,4 +1,31 @@
 paths:
+  /v1/workspaces/{workspaceId}/bot-targets:
+    get:
+      operationId: listBotTargets
+      tags: [bot]
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bot runtime choices and their permission ceilings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BotTarget"
+        "404":
+          description: Workspace not found
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
   /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context:
     parameters:
       - name: workspaceId
@@ -518,6 +545,9 @@ components:
           type: string
         expectedRevision:
           type: integer
+        workspaceId:
+          type: string
+          description: Required when saving a named workspace Agent as the Bot runtime.
         name:
           type: string
         avatar:
@@ -558,6 +588,29 @@ components:
           type: object
           additionalProperties:
             type: string
+    BotTarget:
+      type: object
+      required: [id, name, provider, workspaceWrite]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        workspaceWrite:
+          type: boolean
+        requiresExplicitCredentials:
+          type: boolean
+          description: The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
+        importIds:
+          type: array
+          description: Orca runtime identifiers accepted for this built-in or extension target.
+          items:
+            type: string
+        unavailableReason:
+          type: string
+          enum: [setup, isolation, hermes, workspace-agent]
     BotList:
       type: object
       properties:

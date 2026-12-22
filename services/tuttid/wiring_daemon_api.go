@@ -776,7 +776,7 @@ func buildDaemonAPI(
 		bots = botservice.New(ctx, botStore, botservice.DaemonAgent{
 			Sessions: agentSessionService, Projection: agentActivityProjection,
 			Sharing:    agentservice.HandoffSharing{Store: handoffSharingStore},
-			Workspaces: workspaceService, Targets: agentTargets,
+			Workspaces: workspaceService, Targets: agentTargets, WorkspaceAgents: workspaceAgents,
 			StateDir: tuttitypes.DefaultStateDir(),
 		})
 		bots.MemoryStateDir = tuttitypes.DefaultStateDir()

@@ -4,11 +4,24 @@ Bot 定义属于当前 Tutti 本地用户。Agent 会话侧栏在搜索和新建
 
 ## 首次配置
 
-1. 按 [贡献指南](../../CONTRIBUTING.zh-CN.md) 安装依赖并运行 Tutti。在 Agent 设置启用 Codex，使用自己的 Codex 登录或 Model Plan。如果没有可用运行时，在 Bot 表单点 **打开 Agent 设置**，进入 Codex 的配置页。Bot 可以选择受支持的本机 Codex 目标，也可以选择当前工作区里使用该运行时的命名 Agent 及其 Model Plan。工作区 Agent 的工具、Skill 和核心指令由 Bot 的授权和定义替代。该工作区 Agent 在其他工作区不可用。
+1. 按 [贡献指南](../../CONTRIBUTING.zh-CN.md) 安装依赖并运行 Tutti。在 **Agent 设置**启用 Codex 或 Claude Code。Codex 使用自己的登录或 Model Plan。Claude Code Bot 使用 Anthropic 兼容的 Model Plan，也可从启动 Tutti 的环境读取显式 API 凭据。普通 Claude Code 会话中的登录、个人配置和 CC Switch 档案不会导入 Bot。Bot 可以直接选本机运行时，也可以选当前工作区里使用该运行时的命名 Agent 及其 Model Plan。命名 Agent 只提供运行时和模型路由，Bot 使用自己的核心指令、Skill 文本和权限上限。命名 Agent 只在所属工作区可调用。
 2. 在 Agent 会话侧栏的 **Bot** 分区点 **+** 新建，或通过 **管理 Bot** 打开目录。点击 Bot 行直接进入该 Bot 的独立对话和详情。可以新建空白定义、从审查员和研究员模板创建，也可以导入选中的 Orca Bot 目录。目录应含 `bot.json`，建议含 `SOUL.md`。导入只复制选中的文本，原目录和工作区 Agent 设置保持原样。
-3. 保存名称、职责、权限上限、可选模型和推理强度。留空时采用所选 Agent 的模型设置。Bot 面板留空来源会话 ID，即可发送独立消息和查看历史。
+3. 明确选择 Agent 来源，保存名称、职责、权限上限、可选模型和推理强度。模型留空时采用所选 Agent 的模型设置。更换来源时，表单清空上一来源的模型和推理强度。Bot 面板留空来源会话 ID，即可发送独立消息和查看历史。
 
-Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.md` 可导入。导入默认只读。所选 `MEMORY.md` 和 `memory/` 文本在独立对话范围内可检索为候选资料。导入后可展开预览 `skills/<名称>/SKILL.md`，逐项勾选后保存。已启用的文本指令总量上限为 12 KB，按当前 Bot 权限运行。取消勾选后，下一次调用使用新的运行会话。附带脚本、外部工具、授权和计划默认禁用。导入指定的运行时不可用时，须显式选择替代 Agent。Tutti 自带的模板没有个人记忆或连接。[Orca 导入说明](https://orca.dev/docs/bots/import)
+Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.md` 可导入。支持 Orca 的 `claude`、`claude-code` 和 `codex` 标识。缺少来源或来源不可用时，须显式选择 Agent，替换时重新指定模型和推理强度。导入默认只读。所选 `MEMORY.md` 和 `memory/` 文本在独立对话范围内可检索为候选资料。导入后可展开预览 `skills/<名称>/SKILL.md`，逐项勾选后保存。已启用的文本指令总量上限为 12 KB。撤回 Skill 后，下一次调用使用新的运行会话。附带脚本、外部工具、授权和计划默认禁用。Tutti 自带的模板没有个人记忆或连接。Orca 的导入发现和配置计划是另一套流程，Tutti 读用户选中的已有 Bot 目录。 [Orca 创建说明](https://orca.dev/docs/bots) · [Orca 导入说明](https://orca.dev/docs/bots/import)
+
+## Agent 来源
+
+Bot 表单、保存和调用使用 daemon 的运行时能力判定。工作区目录会显示无法用作 Bot 的来源及原因。关闭或移除来源后，已有 Bot 定义仍可查看，继续调用需要恢复来源或编辑选择其他来源。
+
+| 来源                                                   | Bot 可用能力                                                                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Codex                                                  | 独立对话、来源会话 `@`、受沙箱约束的明确授权写入                                                                          |
+| Claude Code                                            | 独立对话、来源会话 `@`。接收 Tutti 提供的指令、授权引用和范围内记忆。模型计划使用 Anthropic 协议。Claude 原生工具全部关闭 |
+| Tutti Agent                                            | 普通 Agent 会话。虽然使用共享 app-server，运行准备仍可读取普通 Tutti Agent 的配置及 Skill，缺少 Bot 专用隔离              |
+| DeepSeek Harness、Google Antigravity、Qoder、Kimi Code | 普通 Agent 会话。ACP 连接和会话目录本身不提供可强制验证的 Bot 无工具启动契约                                              |
+| Hermes Agent                                           | 通过 Hermes ACP 供普通会话使用。Bot 可选用范围隔离的 Hermes 记忆适配器，执行来源须另选 Codex 或 Claude Code               |
+| Cursor、OpenCode、Nexight、OpenClaw 及其他自定义来源   | 可按其各自配置用于普通会话。目前没有经过验证的 Bot 工具和用户状态隔离契约                                                 |
 
 ## 在工作会话中调用
 
@@ -20,7 +33,7 @@ Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.
 
 调用接受后，来源会话会显示 Bot 名称和 **运行中**，可直接点 **取消 Bot 调用**。调用结算后，同一条消息会显示署名回复、错误或已取消状态。默认到此结束。需要当前 Agent 接续时，在 Bot 请求中另起一行写 `/continue 执行明确指定的后续操作`。Bot 成功并且来源范围仍有效时，Tutti 使用同一调用的稳定标识向当前 Agent 提交一次。失败、取消、超时和守护进程中断不会盲目重发。接续提交及失败状态可在 Bot 面板查看。
 
-Bot 默认运行于独立空工作目录，使用只读模式和隔离的 Codex 会话配置。Bot 本身不继承 Tutti CLI 命令、连接器 MCP、用户 Codex MCP、插件或个人 Skill。要执行项目写入，Bot 设置、来源会话的 Codex 权限和实际项目目录须同时满足要求，用户也需另起一行写 `/allow-write`。权限上限变更后，后续调用使用新的运行会话。项目写入受 Codex 运行时沙箱约束，关闭命令网络、提权审批和附加可写目录。Bot 需要交互确认时会取消该轮并报告失败。
+Bot 默认运行于独立空工作目录。Bot 本身不继承 Tutti CLI 命令、连接器 MCP、用户 MCP、插件或个人 Skill。Claude Code Bot 在专用配置目录中，以 SDK 最小启动模式运行。它关闭本机工具、MCP、用户和项目设置、原生自动记忆及斜杠命令，并使用明确绑定的模型凭据。会话状态只用于本 Bot 对应讨论范围的接续。执行项目写入要求 Bot 使用 Codex，并同时满足 Bot 设置、来源会话的 Codex 权限和实际项目目录。用户也需另起一行写 `/allow-write`。权限上限变更后，后续调用使用新的运行会话。项目写入受 Codex 运行时沙箱约束，关闭命令网络、提权审批和附加可写目录。Bot 需要交互确认时会取消该轮并报告失败。 [Claude Agent SDK 隔离选项](https://code.claude.com/docs/en/agent-sdk/claude-code-features)
 
 ## 经验和可选资料
 
@@ -50,7 +63,7 @@ go build -buildvcs=false -o apps/cli/build/dev/tutti.exe ./apps/cli/cmd/tutti
 pnpm --filter @tutti-os/desktop build
 ```
 
-第一次使用可以在同一个 PowerShell 中指定新的数据目录。开发 CLI shim 会生成在这份数据目录的 `bin` 中。安装 Codex 后，让当前 PowerShell 能在 `PATH` 中找到其启动程序。
+第一次使用可以在同一个 PowerShell 中指定新的数据目录。开发 CLI shim 会生成在这份数据目录的 `bin` 中。按 Agent 设置提示安装将要使用的运行时。
 
 ```powershell
 $env:TUTTI_ENV = "development"
@@ -60,4 +73,4 @@ $env:Path = (Join-Path $env:TUTTI_STATE_DIR "bin") + ";" + $env:Path
 pnpm --filter @tutti-os/desktop preview
 ```
 
-进入 **Agent 设置 → Agents → Codex**，配置自己的登录或 Model Plan，然后在 Agent 会话侧栏创建 Bot，打开其面板并发送一条独立消息。也可在原会话用纯文本 `@Bot名称 问题` 调用，观察源会话中的运行状态和署名回复。按相同的数据目录设置再次启动可继续使用已有历史。
+进入 **Agent 设置 → Agents**，启用要用的运行时并配置模型凭据，然后在 Agent 会话侧栏创建 Bot，打开其面板并发送一条独立消息。也可在原会话用纯文本 `@Bot名称 问题` 调用，观察源会话中的运行状态和署名回复。按相同的数据目录设置再次启动可继续使用已有历史。

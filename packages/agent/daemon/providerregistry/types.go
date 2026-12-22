@@ -192,7 +192,17 @@ const (
 // Deprecated: use canonical.ProviderIdentity.
 type IdentityDescriptor = canonical.ProviderIdentity
 
+// BotRuntimePolicy attests to provider preparation and an enforced fixed tool ceiling.
+// An empty ReadOnlyMode means the runtime cannot be used by Bots.
+type BotRuntimePolicy struct {
+	ReadOnlyMode                string
+	WorkspaceWriteMode          string
+	RequiresUUIDSubmitID        bool
+	RequiresExplicitCredentials bool
+}
+
 type RuntimeDescriptor struct {
+	Bot                 BotRuntimePolicy
 	Kind                RuntimeKind
 	Name                string
 	Command             []string

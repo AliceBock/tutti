@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
@@ -32,7 +33,7 @@ type Store interface {
 
 type Agent interface {
 	Scope(context.Context, string, string) (bot.Scope, string, error)
-	ValidateTarget(context.Context, string) error
+	ListTargets(context.Context, string) ([]TargetChoice, error)
 	ResolveTarget(context.Context, string, string) (Target, error)
 	Reference(context.Context, bot.Scope, bot.Reference) (string, error)
 	Execute(context.Context, Execution) (string, error)
@@ -95,15 +96,23 @@ func (s *Service) List(ctx context.Context) ([]bot.Definition, error) {
 	return result, nil
 }
 
-func (s *Service) Save(ctx context.Context, definition bot.Definition, expected int, template string, files map[string]string) (bot.Definition, error) {
+func (s *Service) ListTargets(ctx context.Context, workspaceID string) ([]TargetChoice, error) {
+	return s.Agent.ListTargets(ctx, workspaceID)
+}
+
+func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.Definition, expected int, template string, files map[string]string) (bot.Definition, error) {
 	definition.Name = strings.TrimSpace(definition.Name)
 	definition.AgentTargetID = strings.TrimSpace(definition.AgentTargetID)
 	imported, err := prepareDefinition(&definition, template, files)
 	if err != nil {
 		return bot.Definition{}, err
 	}
-	if err := s.Agent.ValidateTarget(ctx, definition.AgentTargetID); err != nil {
+	target, err := s.Agent.ResolveTarget(ctx, workspaceID, definition.AgentTargetID)
+	if err != nil {
 		return bot.Definition{}, err
+	}
+	if definition.Permission == "workspace-write" && !providerregistry.SupportsBotWorkspaceWrite(target.Provider) {
+		return bot.Definition{}, fmt.Errorf("%w: the selected Agent cannot run a Bot with project writes", bot.ErrInvalid)
 	}
 	if definition.ID == "" {
 		definition.ID = uuid.NewString()
@@ -218,6 +227,9 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 	target, err := s.Agent.ResolveTarget(ctx, workspaceID, state.Definition.AgentTargetID)
 	if err != nil {
 		return bot.Call{}, err
+	}
+	if input.AllowWrite && !providerregistry.SupportsBotWorkspaceWrite(target.Provider) {
+		return bot.Call{}, fmt.Errorf("%w: the selected Agent cannot run a Bot with project writes", bot.ErrInvalid)
 	}
 	// A scope, definition revision, working directory and authority tuple never
 	// resumes a provider conversation created under a different tuple.

@@ -57,6 +57,19 @@ func Find(value string) (ProviderDescriptor, bool) {
 	return cloneDescriptor(migratedDescriptors[index]), true
 }
 
+func BotPolicy(provider string) BotRuntimePolicy {
+	index, ok := providerDescriptorIndex[normalize(provider)]
+	if !ok {
+		return BotRuntimePolicy{}
+	}
+	return migratedDescriptors[index].Runtime.Bot
+}
+
+// SupportsBotWorkspaceWrite requires a sandbox constrained to the project.
+func SupportsBotWorkspaceWrite(provider string) bool {
+	return BotPolicy(provider).WorkspaceWriteMode != ""
+}
+
 // ResolveProviderID normalizes a migrated provider identity without exposing
 // or cloning its descriptor. Use this in hot paths that only need identity.
 func ResolveProviderID(value string) (string, bool) {

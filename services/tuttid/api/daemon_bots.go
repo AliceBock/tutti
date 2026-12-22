@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	generated "github.com/tutti-os/tutti/services/tuttid/api/generated"
 	"github.com/tutti-os/tutti/services/tuttid/apierrors"
@@ -16,6 +17,7 @@ func registerBotRoutes(mux *http.ServeMux, wrapper *generated.ServerInterfaceWra
 	mux.HandleFunc("GET /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context", wrapper.GetBotHandoffMaterials)
 	mux.HandleFunc("PUT /v1/workspaces/{workspaceId}/agent-sessions/{sessionId}/bot-context", boundBotRequest(wrapper.PutBotHandoffMaterials))
 	mux.HandleFunc("GET /v1/bots", wrapper.ListBots)
+	mux.HandleFunc("GET /v1/workspaces/{workspaceId}/bot-targets", wrapper.ListBotTargets)
 	mux.HandleFunc("POST /v1/bots", boundBotRequest(wrapper.SaveBot))
 	mux.HandleFunc("DELETE /v1/bots/{botId}", wrapper.DeleteBot)
 	mux.HandleFunc("GET /v1/workspaces/{workspaceId}/bots/{botId}/calls", wrapper.ListBotCalls)
@@ -130,6 +132,31 @@ func (api DaemonAPI) ListBots(ctx context.Context, _ generated.ListBotsRequestOb
 
 func (failure botFailure) VisitSaveBotResponse(w http.ResponseWriter) error { return failure.write(w) }
 
+func (failure botFailure) VisitListBotTargetsResponse(w http.ResponseWriter) error {
+	return failure.write(w)
+}
+
+func (api DaemonAPI) ListBotTargets(ctx context.Context, request generated.ListBotTargetsRequestObject) (generated.ListBotTargetsResponseObject, error) {
+	if api.Bots == nil {
+		return botFailure{bot.ErrUnavailable}, nil
+	}
+	items, err := api.Bots.ListTargets(ctx, request.WorkspaceId)
+	if err != nil {
+		return botFailure{err}, nil
+	}
+	targets := make([]generated.BotTarget, 0, len(items))
+	for _, item := range items {
+		target := generated.BotTarget{Id: item.ID, Name: item.Name, Provider: item.Provider, WorkspaceWrite: item.WorkspaceWrite,
+			UnavailableReason:           botOptional(generated.BotTargetUnavailableReason(item.UnavailableReason)),
+			RequiresExplicitCredentials: botOptional(item.RequiresExplicitCredentials)}
+		if len(item.ImportIDs) != 0 {
+			target.ImportIds = &item.ImportIDs
+		}
+		targets = append(targets, target)
+	}
+	return generated.ListBotTargets200JSONResponse{Items: targets}, nil
+}
+
 func (api DaemonAPI) SaveBot(ctx context.Context, request generated.SaveBotRequestObject) (generated.SaveBotResponseObject, error) {
 	if api.Bots == nil {
 		return botFailure{bot.ErrUnavailable}, nil
@@ -146,7 +173,7 @@ func (api DaemonAPI) SaveBot(ctx context.Context, request generated.SaveBotReque
 		PersonalAgentFile: botValue(body.PersonalAgentFile), HermesMemory: botValue(body.HermesMemory),
 		PersonalAgentConfig: botValue(body.PersonalAgentConfig), ApprovedSkills: botValue(body.ApprovedSkills),
 	}
-	saved, err := api.Bots.Save(ctx, definition, botValue(body.ExpectedRevision), string(botValue(body.Template)), botValue(body.OrcaFiles))
+	saved, err := api.Bots.Save(ctx, strings.TrimSpace(botValue(body.WorkspaceId)), definition, botValue(body.ExpectedRevision), string(botValue(body.Template)), botValue(body.OrcaFiles))
 	if err != nil {
 		return botFailure{err}, nil
 	}

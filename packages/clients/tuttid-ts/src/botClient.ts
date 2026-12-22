@@ -6,8 +6,7 @@ import {
   listBotCalls,
   listBotExperience,
   listBots,
-  listAgentTargets,
-  listWorkspaceAgents,
+  listBotTargets,
   getBotHandoffMaterials,
   putBotHandoffMaterials,
   type BotHandoffMaterialsInput,
@@ -27,41 +26,12 @@ export type BotClient = ReturnType<typeof createBotClient>;
 
 export function createBotClient(client: Client) {
   return {
-    async targets(workspaceID: string) {
-      const [local, workspace] = await Promise.all([
-        listAgentTargets({ client }),
-        listWorkspaceAgents({ client, path: { workspaceID } })
-      ]);
-      const { targets } = unwrapData(local, "list Bot targets");
-      const { agents } = unwrapData(workspace, "list workspace Agent targets");
-      const supported = new Set(
-        targets
-          .filter(
-            ({ provider, launchRef, enabled, availability }) =>
-              enabled &&
-              launchRef.type === "builtin_local" &&
-              provider === "codex" &&
-              availability?.status !== "not_installed" &&
-              availability?.status !== "unsupported"
-          )
-          .map(({ id }) => id)
+    async targets(workspaceId: string) {
+      const { items } = unwrapData(
+        await listBotTargets({ client, path: { workspaceId } }),
+        "list Bot targets"
       );
-      return [
-        ...targets.map(({ id, name, provider }) => ({
-          id,
-          name,
-          provider,
-          selectable: supported.has(id)
-        })),
-        ...agents
-          .filter(({ harness }) => supported.has(harness.agentTargetId))
-          .map(({ id, name, harness }) => ({
-            id,
-            name,
-            provider: harness.provider ?? "",
-            selectable: true
-          }))
-      ];
+      return items;
     },
     async handoffMaterials(
       workspaceId: string,

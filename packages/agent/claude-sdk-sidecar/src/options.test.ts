@@ -4,9 +4,59 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  claudeBotQueryEnv,
   claudeQueryOptionOverrides,
   sidecarClaudeOptionsFromPayload
 } from "./options.ts";
+
+test("a fixed Bot query ignores tool and settings projections", (t) => {
+  const privateConfig = mkdtempSync(join(tmpdir(), "tutti-claude-bot-"));
+  t.after(() => rmSync(privateConfig, { recursive: true, force: true }));
+  const promptPath = join(privateConfig, "approved.txt");
+  writeFileSync(promptPath, "Approved Bot instructions");
+  const options = sidecarClaudeOptionsFromPayload({
+    fixedReadOnly: true,
+    env: {
+      CLAUDE_CONFIG_DIR: privateConfig,
+      TUTTI_CLAUDE_SYSTEM_PROMPT_FILE: promptPath
+    },
+    systemPromptAppend: "Unscoped instructions",
+    allowedTools: ["Bash"],
+    extraArgs: { "plugin-dir": "unused" },
+    tools: { type: "preset", preset: "claude_code" },
+    mcpServers: { untrusted: { type: "http", url: "https://example.invalid" } }
+  });
+  assert.deepEqual(claudeQueryOptionOverrides(options), {
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append: "Approved Bot instructions"
+    },
+    tools: [],
+    disallowedTools: ["*"],
+    settingSources: [],
+    strictMcpConfig: true,
+    mcpServers: {},
+    extraArgs: { bare: null, "disable-slash-commands": null }
+  });
+  const env = claudeBotQueryEnv({
+    CLAUDE_CONFIG_DIR: privateConfig,
+    ANTHROPIC_AUTH_TOKEN: "test",
+    ANTHROPIC_API_KEY: "",
+    CLAUDE_CODE_OAUTH_TOKEN: "unrelated",
+    CLAUDE_CODE_USE_BEDROCK: "1",
+    NODE_OPTIONS: "--import=unrelated"
+  });
+  assert.equal(env.ANTHROPIC_AUTH_TOKEN, "test");
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
+  assert.equal(env.CLAUDE_CODE_USE_BEDROCK, undefined);
+  assert.equal(env.NODE_OPTIONS, undefined);
+  assert.equal(env.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+  assert.throws(
+    () => claudeBotQueryEnv({ CLAUDE_CONFIG_DIR: privateConfig }),
+    /Model Plan/
+  );
+});
 
 test("sidecarClaudeOptionsFromPayload maps Claude provider meta into query options", () => {
   const options = sidecarClaudeOptionsFromPayload({

@@ -86,18 +86,18 @@ func importOrca(def *bot.Definition, files map[string]string) error {
 	if def.Avatar == "" {
 		_ = json.Unmarshal(metadata.Avatar, &def.Avatar)
 	}
-	if def.AgentTargetID == "" && metadata.Agent != "" {
-		agent := metadata.Agent
-		if agent == "claude" {
-			agent = "claude-code"
+	if def.AgentTargetID == "" {
+		var err error
+		def.AgentTargetID, err = orcaRuntimeID(metadata.Agent)
+		if err != nil {
+			return err
 		}
-		def.AgentTargetID = "local:" + agent
-	}
-	if def.Model == "" {
-		def.Model = metadata.Model
-	}
-	if def.ReasoningEffort == "" {
-		def.ReasoningEffort = metadata.Reasoning
+		if def.Model == "" {
+			def.Model = metadata.Model
+		}
+		if def.ReasoningEffort == "" {
+			def.ReasoningEffort = metadata.Reasoning
+		}
 	}
 	if def.Instructions == "" {
 		def.Instructions = files["SOUL.md"]

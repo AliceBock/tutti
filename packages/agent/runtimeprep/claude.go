@@ -46,18 +46,19 @@ func (ClaudeCodePreparer) Provider() string {
 }
 
 func (p ClaudeCodePreparer) Prepare(_ context.Context, input ProviderPrepareInput) (ProviderPrepareResult, error) {
+	restricted := input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll
 	systemPromptPath := filepath.Join(input.RuntimeRoot, "claude-system-prompt.md")
 	if err := os.MkdirAll(filepath.Dir(systemPromptPath), 0o700); err != nil {
 		return ProviderPrepareResult{}, fmt.Errorf("create claude system prompt directory: %w", err)
 	}
-	policy, err := tuttiCLIPolicy(input.PrepareInput)
-	if err != nil {
-		return ProviderPrepareResult{}, err
+	systemPrompt := strings.TrimSpace(input.AgentInstructions)
+	if !restricted {
+		policy, err := tuttiCLIPolicy(input.PrepareInput)
+		if err != nil {
+			return ProviderPrepareResult{}, err
+		}
+		systemPrompt = joinPromptSections(policy, agentConversationDetailModeSystemPromptAppend(input.ConversationDetailMode))
 	}
-	systemPrompt := joinPromptSections(
-		policy,
-		agentConversationDetailModeSystemPromptAppend(input.ConversationDetailMode),
-	)
 	if err := os.WriteFile(systemPromptPath, []byte(systemPrompt), 0o600); err != nil {
 		return ProviderPrepareResult{}, fmt.Errorf("write claude system prompt: %w", err)
 	}
@@ -67,7 +68,13 @@ func (p ClaudeCodePreparer) Prepare(_ context.Context, input ProviderPrepareInpu
 	env := []string{
 		claudeSystemPromptFileEnv + "=" + systemPromptPath,
 	}
-	if !input.SkipSkills {
+	if restricted {
+		configDir := filepath.Join(input.RuntimeRoot, "claude-config")
+		if err := os.MkdirAll(configDir, 0o700); err != nil {
+			return ProviderPrepareResult{}, fmt.Errorf("create private Claude configuration: %w", err)
+		}
+		env = append(env, "CLAUDE_CONFIG_DIR="+configDir)
+	} else if !input.SkipSkills {
 		pluginDir := filepath.Join(input.RuntimeRoot, "claude-plugin", "tutti-cli")
 		if err := installClaudeTuttiPlugin(pluginDir, input.PrepareInput); err != nil {
 			return ProviderPrepareResult{}, err

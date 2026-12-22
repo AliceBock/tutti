@@ -454,6 +454,9 @@ import type {
   ListBotsData,
   ListBotsErrors,
   ListBotsResponses,
+  ListBotTargetsData,
+  ListBotTargetsErrors,
+  ListBotTargetsResponses,
   ListBotTriggersData,
   ListBotTriggersErrors,
   ListBotTriggersResponses,
@@ -6317,6 +6320,19 @@ export const revokeMobileRemotePairing = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v1/mobile-remote-access/pairings/{pairingID}",
+    ...options
+  });
+
+export const listBotTargets = <ThrowOnError extends boolean = false>(
+  options: Options<ListBotTargetsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<
+    ListBotTargetsResponses,
+    ListBotTargetsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v1/workspaces/{workspaceId}/bot-targets",
     ...options
   });
 

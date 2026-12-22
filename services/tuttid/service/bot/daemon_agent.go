@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 	"github.com/tutti-os/tutti/packages/agent/runtimeprep"
 	agentstore "github.com/tutti-os/tutti/packages/agent/store-sqlite"
@@ -33,22 +34,21 @@ type DaemonAgent struct {
 	Targets interface {
 		List(context.Context) ([]agenttarget.Target, error)
 	}
-}
-
-func (a DaemonAgent) ValidateTarget(ctx context.Context, targetID string) error {
-	if strings.HasPrefix(targetID, workspaceagent.IDPrefix) {
-		return nil
+	WorkspaceAgents interface {
+		List(context.Context, string) ([]workspaceagent.View, error)
+		Resolve(context.Context, string, string) (workspaceagent.Resolved, error)
 	}
-	_, err := a.ResolveTarget(ctx, "", targetID)
-	return err
 }
 
 func (a DaemonAgent) ResolveTarget(ctx context.Context, ws, targetID string) (Target, error) {
 	if strings.HasPrefix(targetID, workspaceagent.IDPrefix) {
-		if a.Sessions.WorkspaceAgentResolver == nil {
+		if ws == "" {
+			return Target{}, fmt.Errorf("%w: select the named Agent from its workspace", bot.ErrInvalid)
+		}
+		if a.WorkspaceAgents == nil {
 			return Target{}, bot.ErrUnavailable
 		}
-		resolved, err := a.Sessions.WorkspaceAgentResolver.Resolve(ctx, ws, targetID)
+		resolved, err := a.WorkspaceAgents.Resolve(ctx, ws, targetID)
 		if err != nil {
 			return Target{}, fmt.Errorf("%w: the selected workspace Agent is unavailable in this workspace", bot.ErrInvalid)
 		}
@@ -70,21 +70,34 @@ func (a DaemonAgent) ResolveTarget(ctx context.Context, ws, targetID string) (Ta
 }
 
 func validateBotHarness(target agenttarget.Target, revision int64) (Target, error) {
-	ref, err := agenttarget.RuntimeProviderTargetRef(target)
-	if err != nil {
-		return Target{}, fmt.Errorf("%w: the selected Agent has no valid harness", bot.ErrInvalid)
-	}
-	provider, _ := ref["provider"].(string)
-	switch {
-	case provider == "acp:hermes":
-		return Target{}, hermesRuntimeError()
-	case !target.Enabled:
-		return Target{}, fmt.Errorf("%w: enable the selected Agent in Agent Settings", bot.ErrInvalid)
-	case ref["kind"] == agenttarget.LaunchRefTypeBuiltinLocal && providerregistry.SupportsFixedBotToolAuthority(provider):
+	provider, reason := botHarnessAvailability(target)
+	switch reason {
+	case "":
 		return Target{Provider: provider, HarnessID: target.ID, Revision: revision}, nil
+	case "hermes":
+		return Target{}, hermesRuntimeError()
+	case "setup":
+		return Target{}, fmt.Errorf("%w: enable, install and configure the selected Agent in Agent Settings", bot.ErrInvalid)
 	default:
 		return Target{}, fmt.Errorf("%w: the selected harness has no verified Bot isolation policy", bot.ErrInvalid)
 	}
+}
+
+func botHarnessAvailability(target agenttarget.Target) (provider, reason string) {
+	ref, err := agenttarget.RuntimeProviderTargetRef(target)
+	if err != nil {
+		return target.Provider, "isolation"
+	}
+	provider, _ = ref["provider"].(string)
+	switch {
+	case provider == "acp:hermes":
+		return provider, "hermes"
+	case ref["kind"] != agenttarget.LaunchRefTypeBuiltinLocal || providerregistry.BotPolicy(provider).ReadOnlyMode == "":
+		return provider, "isolation"
+	case !target.Enabled || target.AvailabilityStatus == "not_installed" || target.AvailabilityStatus == "unsupported":
+		return provider, "setup"
+	}
+	return provider, ""
 }
 
 func hermesRuntimeError() error {
@@ -123,7 +136,7 @@ func (a DaemonAgent) Scope(ctx context.Context, workspaceID, sourceID string) (b
 
 	var writeDirectory string
 	// Require a source workspace sandbox and verified project containment.
-	if providerregistry.SupportsFixedBotToolAuthority(session.Provider) && session.Settings != nil &&
+	if providerregistry.SupportsBotWorkspaceWrite(session.Provider) && session.Settings != nil &&
 		(session.Settings.PermissionModeID == "auto" || session.Settings.PermissionModeID == "full-access") &&
 		session.RailSectionKind == "project" && session.RailProjectPath != "" && session.Cwd != "" {
 		root, rootErr := filepath.EvalSymlinks(session.RailProjectPath)
@@ -171,22 +184,33 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 	if target != exec.Target {
 		return "", fmt.Errorf("%w: the selected Agent changed before execution", bot.ErrConflict)
 	}
-	mode := "read-only"
+	authority := "read-only"
+	policy := providerregistry.BotPolicy(target.Provider)
+	mode := policy.ReadOnlyMode
 	if exec.Permission == "workspace-write" {
 		currentScope, cwd, err := a.Scope(ctx, ws, call.SourceSessionID)
 		if err != nil || currentScope != call.Scope || cwd == "" || cwd != exec.WorkingDirectory {
 			return "", fmt.Errorf("%w: project write authority changed before execution", bot.ErrConflict)
 		}
-		mode = "auto"
+		authority = "auto"
+		mode = policy.WorkspaceWriteMode
+	}
+	if mode == "" {
+		return "", fmt.Errorf("%w: the selected Agent cannot enforce the requested Bot permission", bot.ErrInvalid)
 	}
 	content := []agent.PromptContentBlock{{Type: "text", Text: exec.Prompt}}
 	submitID := "bot:" + call.ID
+	if policy.RequiresUUIDSubmitID {
+		// Claude persists its root user message under a UUID. Keep the submit
+		// identity stable even when an API caller supplied an opaque call ID.
+		submitID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(submitID)).String()
+	}
 	current, err := a.Sessions.Get(ctx, ws, id)
 	var turnID string
 	switch {
 	case errors.Is(err, agent.ErrSessionNotFound):
 		workingDirectory := exec.WorkingDirectory
-		if mode == "read-only" {
+		if authority == "read-only" {
 			workingDirectory = filepath.Join(a.StateDir, "bots", "work", id)
 			if err := os.MkdirAll(workingDirectory, 0o700); err != nil {
 				return "", fmt.Errorf("prepare private Bot working directory: %w", err)
@@ -204,7 +228,7 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 			PermissionModeID: &mode, StrictPermissionMode: true,
 			AutomationRuleOverride:      &automationrule.SessionOverride{Disabled: true},
 			CommandCapabilityProjection: &runtimeprep.CommandCapabilityProjection{DenyAll: true},
-			RuntimeContext:              map[string]any{canonical.FixedToolAuthorityRuntimeContextKey: mode},
+			RuntimeContext:              map[string]any{canonical.FixedToolAuthorityRuntimeContextKey: authority},
 			InitialContent:              content, ClientSubmitID: submitID,
 		})
 		if err != nil {
@@ -214,7 +238,7 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 	case err != nil:
 		return "", err
 	default:
-		if current.AgentTargetID != exec.Definition.AgentTargetID ||
+		if current.AgentTargetID != exec.Definition.AgentTargetID || current.Provider != target.Provider ||
 			current.Settings == nil || current.Settings.PermissionModeID != mode {
 			return "", fmt.Errorf("%w: the Bot runtime's permission or target was changed", bot.ErrConflict)
 		}

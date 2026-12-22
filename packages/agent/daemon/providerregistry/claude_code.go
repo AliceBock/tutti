@@ -11,6 +11,7 @@ func claudeCodeDescriptor() ProviderDescriptor {
 	return ProviderDescriptor{
 		Identity: canonicalProviderIdentity(ClaudeCodeProviderID),
 		Runtime: RuntimeDescriptor{
+			Bot:               BotRuntimePolicy{ReadOnlyMode: "dontAsk", RequiresUUIDSubmitID: true, RequiresExplicitCredentials: true},
 			Kind:              RuntimeKindClaudeSDK,
 			Name:              "claude-agent-sdk",
 			NativeSessionFork: true,

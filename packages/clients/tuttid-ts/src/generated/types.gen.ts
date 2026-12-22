@@ -5631,6 +5631,10 @@ export type BotDefinition = {
 export type BotSaveInput = {
   id?: string;
   expectedRevision?: number;
+  /**
+   * Required when saving a named workspace Agent as the Bot runtime.
+   */
+  workspaceId?: string;
   name?: string;
   avatar?: string;
   role?: string;
@@ -5648,6 +5652,22 @@ export type BotSaveInput = {
   orcaFiles?: {
     [key: string]: string;
   };
+};
+
+export type BotTarget = {
+  id: string;
+  name: string;
+  provider: string;
+  workspaceWrite: boolean;
+  /**
+   * The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
+   */
+  requiresExplicitCredentials?: boolean;
+  /**
+   * Orca runtime identifiers accepted for this built-in or extension target.
+   */
+  importIds?: Array<string>;
+  unavailableReason?: "setup" | "isolation" | "hermes" | "workspace-agent";
 };
 
 export type BotList = {
@@ -19304,6 +19324,41 @@ export type RevokeMobileRemotePairingResponses = {
 
 export type RevokeMobileRemotePairingResponse =
   RevokeMobileRemotePairingResponses[keyof RevokeMobileRemotePairingResponses];
+
+export type ListBotTargetsData = {
+  body?: never;
+  path: {
+    workspaceId: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspaceId}/bot-targets";
+};
+
+export type ListBotTargetsErrors = {
+  /**
+   * Workspace not found
+   */
+  404: unknown;
+  /**
+   * Required daemon service dependency is unavailable
+   */
+  503: ApiErrorResponse;
+};
+
+export type ListBotTargetsError =
+  ListBotTargetsErrors[keyof ListBotTargetsErrors];
+
+export type ListBotTargetsResponses = {
+  /**
+   * Bot runtime choices and their permission ceilings
+   */
+  200: {
+    items: Array<BotTarget>;
+  };
+};
+
+export type ListBotTargetsResponse =
+  ListBotTargetsResponses[keyof ListBotTargetsResponses];
 
 export type GetBotHandoffMaterialsData = {
   body?: never;

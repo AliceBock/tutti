@@ -6,11 +6,31 @@ export const en = {
     loading: "Loading Bots…",
     retryList: "Couldn’t load Bots. Retry",
     runtimeChoose: "Choose an Agent",
-    runtimeSetupRequired: "Enable an available Codex runtime to create a Bot.",
+    runtimeSetupRequired:
+      "Enable Codex or Claude Code in Agent settings to create a Bot.",
     openAgentSettings: "Open Agent settings",
     deleteRule: "Delete rule",
-    runtimeRestricted:
-      "Choose an available Bot runtime. Hermes ACP needs a verified memory-only sandbox. You can still use scoped Hermes memory with a supported runtime.",
+    runtimeReasons: {
+      setup: "setup required",
+      isolation: "Bot isolation unavailable",
+      hermes: "memory only",
+      "workspace-agent": "workspace Agent unavailable"
+    },
+    runtimeHelp: {
+      setup:
+        "Enable or install this runtime in Agent settings, or choose another runtime.",
+      isolation:
+        "This runtime is available for ordinary Agent sessions. Select Codex or Claude Code for Bot calls.",
+      hermes:
+        "Hermes ACP cannot enforce the Bot tool ceiling. You can enable scoped Hermes memory with a supported runtime.",
+      "workspace-agent":
+        "Open this Bot in the workspace that owns the Agent, repair its configuration, or choose another runtime."
+    },
+    runtimeImportChoose:
+      "The Orca runtime ({{name}}) did not match an available choice. Select a runtime to continue.",
+    runtimeUnknown: "unspecified",
+    runtimeClaude:
+      "Claude Code uses only the supplied text. Configure an Anthropic-compatible Model Plan or provide a Claude credential to Tutti.",
     skills: "Imported Orca Skills",
     skillScope:
       "Review and enable individual text instructions. A Skill cannot add tools or permissions.",
@@ -61,7 +81,7 @@ export const en = {
     send: "Send",
     experience: "Experience",
     searchExperience: "Search experience",
-    sourceUnavailable: "{{name}} is unavailable",
+    sourceUnavailable: "{{name}} — {{reason}}",
     evidence: "Verification evidence",
     support: "Supporting evidence",
     against: "Contrary evidence",

@@ -18,7 +18,7 @@ import { BotExperienceAndTriggers } from "./BotExperienceAndTriggers";
 
 const newDefinition: BotSaveInput = {
   name: "",
-  agentTargetId: "local:codex",
+  agentTargetId: "",
   permission: "read-only",
   allowReferences: true
 };
@@ -38,7 +38,7 @@ export function WorkspaceBotPanel({
   initialBot?: BotDefinition;
   onCatalogChanged: (botId: string, saved?: BotDefinition) => void;
   onCloseAutoFocus: (event: Event) => void;
-  onConfigureRuntime: () => void;
+  onConfigureRuntime: (provider?: string) => void;
   workspaceId: string;
   activeSessionId?: string | null;
 }) {
@@ -49,6 +49,7 @@ export function WorkspaceBotPanel({
   const [targetsLoaded, setTargetsLoaded] = useState(false);
   const [selected, setSelected] = useState(initialBot);
   const [draft, setDraft] = useState(() => definitionDraft(initialBot));
+  const [importedAgent, setImportedAgent] = useState("");
   const [editing, setEditing] = useState(!initialBot);
   const [prompt, setPrompt] = useState("");
   const [source, setSource] = useState("");
@@ -65,6 +66,24 @@ export function WorkspaceBotPanel({
         .map(([id, text]) => ({ id, title: id.split("/")[1], text }))
     : (selected?.importedSkills ?? []);
   const currentTarget = targets.find(({ id }) => id === draft.agentTargetId);
+  const runtimeReason =
+    currentTarget?.unavailableReason ??
+    (draft.agentTargetId && !currentTarget ? "workspace-agent" : undefined);
+  const hasRuntime = targets.some(
+    ({ unavailableReason }) => !unavailableReason
+  );
+  const runtimeReasons = {
+    setup: t("bots.runtimeReasons.setup"),
+    isolation: t("bots.runtimeReasons.isolation"),
+    hermes: t("bots.runtimeReasons.hermes"),
+    "workspace-agent": t("bots.runtimeReasons.workspace-agent")
+  };
+  const runtimeHelp = {
+    setup: t("bots.runtimeHelp.setup"),
+    isolation: t("bots.runtimeHelp.isolation"),
+    hermes: t("bots.runtimeHelp.hermes"),
+    "workspace-agent": t("bots.runtimeHelp.workspace-agent")
+  };
   const choices =
     currentTarget || !draft.agentTargetId
       ? targets
@@ -74,7 +93,8 @@ export function WorkspaceBotPanel({
             id: draft.agentTargetId,
             name: draft.agentTargetId,
             provider: "",
-            selectable: false
+            workspaceWrite: false,
+            unavailableReason: "workspace-agent" as const
           }
         ];
 
@@ -120,6 +140,7 @@ export function WorkspaceBotPanel({
   function select(bot?: BotDefinition) {
     setSelected(bot);
     setDraft(definitionDraft(bot));
+    setImportedAgent("");
     setCalls([]);
     setSource("");
     setEditing(!bot);
@@ -162,6 +183,7 @@ export function WorkspaceBotPanel({
       } = draft;
       const saved = await client.save({
         id,
+        workspaceId,
         expectedRevision,
         name,
         avatar,
@@ -277,19 +299,31 @@ export function WorkspaceBotPanel({
                           ) {
                             throw new Error("orca_bot_metadata_invalid");
                           }
-                          const importedTarget =
+                          const importedAgent =
                             typeof descriptor.agent === "string"
-                              ? descriptor.agent === "claude"
-                                ? "local:claude-code"
-                                : "local:" + descriptor.agent
-                              : "local:codex";
+                              ? descriptor.agent.trim()
+                              : "";
+                          const importedTargets = targets.filter(
+                            ({ importIds }) =>
+                              importIds?.includes(importedAgent.toLowerCase())
+                          );
+                          const importedTarget =
+                            importedTargets.length === 1
+                              ? importedTargets[0]
+                              : undefined;
+                          setImportedAgent(importedAgent);
                           setDraft((current) => ({
                             ...current,
                             orcaFiles,
-                            agentTargetId: importedTarget,
+                            agentTargetId: importedTarget?.id ?? "",
+                            permission: "read-only",
                             model:
                               typeof descriptor.model === "string"
                                 ? descriptor.model
+                                : "",
+                            reasoningEffort:
+                              typeof descriptor.reasoningEffort === "string"
+                                ? descriptor.reasoningEffort
                                 : "",
                             approvedSkills: [],
                             template: undefined
@@ -334,43 +368,63 @@ export function WorkspaceBotPanel({
                 <select
                   className="mt-1 block w-full rounded-md border bg-background px-2 py-1"
                   value={draft.agentTargetId}
-                  onChange={(event) =>
-                    setDraft({ ...draft, agentTargetId: event.target.value })
-                  }
+                  onChange={(event) => {
+                    const agentTargetId = event.target.value;
+                    const target = targets.find(
+                      ({ id }) => id === agentTargetId
+                    );
+                    setDraft({
+                      ...draft,
+                      agentTargetId,
+                      permission: target?.workspaceWrite
+                        ? draft.permission
+                        : "read-only",
+                      model: "",
+                      reasoningEffort: ""
+                    });
+                  }}
                 >
                   <option value="" disabled>
                     {t("bots.runtimeChoose")}
                   </option>
-                  {choices.map(({ id, name, selectable }) => (
-                    <option key={id} value={id} disabled={!selectable}>
-                      {selectable
-                        ? name
-                        : t("bots.sourceUnavailable", { name })}
+                  {choices.map(({ id, name, unavailableReason }) => (
+                    <option key={id} value={id} disabled={!!unavailableReason}>
+                      {unavailableReason
+                        ? t("bots.sourceUnavailable", {
+                            name,
+                            reason: runtimeReasons[unavailableReason]
+                          })
+                        : name}
                     </option>
                   ))}
                 </select>
               </label>
               {targetsLoaded &&
-              !targets.some(({ selectable }) => selectable) ? (
+              (!hasRuntime ||
+                runtimeReason ||
+                (draft.orcaFiles && !currentTarget) ||
+                currentTarget?.requiresExplicitCredentials) ? (
                 <div className="space-y-2">
                   <p role="status" className="text-sm text-muted-foreground">
-                    {t("bots.runtimeSetupRequired")}
+                    {runtimeReason
+                      ? runtimeHelp[runtimeReason]
+                      : !hasRuntime
+                        ? t("bots.runtimeSetupRequired")
+                        : !currentTarget
+                          ? t("bots.runtimeImportChoose", {
+                              name: importedAgent || t("bots.runtimeUnknown")
+                            })
+                          : t("bots.runtimeClaude")}
                   </p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={onConfigureRuntime}
+                    onClick={() => onConfigureRuntime(currentTarget?.provider)}
                   >
                     {t("bots.openAgentSettings")}
                   </Button>
                 </div>
-              ) : draft.agentTargetId &&
-                !currentTarget?.selectable &&
-                targetsLoaded ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t("bots.runtimeRestricted")}
-                </p>
               ) : null}
               {skills.length > 0 ? (
                 <fieldset className="space-y-2 rounded-md border p-2">
@@ -432,6 +486,11 @@ export function WorkspaceBotPanel({
                   />
                 </label>
               </div>
+              {targetsLoaded && runtimeReason ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {runtimeHelp[runtimeReason]}
+                </p>
+              ) : null}
               <label className="block text-sm">
                 {t("bots.instructions")}
                 <Textarea
@@ -455,7 +514,12 @@ export function WorkspaceBotPanel({
                   }
                 >
                   <option value="read-only">{t("bots.readOnly")}</option>
-                  <option value="workspace-write">
+                  <option
+                    value="workspace-write"
+                    disabled={
+                      !currentTarget?.workspaceWrite || !!draft.orcaFiles
+                    }
+                  >
                     {t("bots.workspaceWrite")}
                   </option>
                 </select>
@@ -509,7 +573,9 @@ export function WorkspaceBotPanel({
               </label>
               <Button
                 type="submit"
-                disabled={busy || !currentTarget?.selectable}
+                disabled={
+                  busy || !currentTarget || !!currentTarget.unavailableReason
+                }
               >
                 {t("bots.save")}
               </Button>
@@ -529,6 +595,9 @@ export function WorkspaceBotPanel({
                 <h3 className="mr-auto text-base font-medium">
                   {selected.name}
                 </h3>
+                <span className="text-sm text-muted-foreground">
+                  {currentTarget?.name ?? selected.agentTargetId}
+                </span>
                 <Button
                   size="sm"
                   variant="outline"
@@ -645,7 +714,14 @@ export function WorkspaceBotPanel({
                     maxLength={16000}
                     onChange={(event) => setPrompt(event.target.value)}
                   />
-                  <Button type="submit" disabled={busy || !prompt.trim()}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      busy ||
+                      !prompt.trim() ||
+                      !!(targetsLoaded && runtimeReason)
+                    }
+                  >
                     {t("bots.send")}
                   </Button>
                 </form>

@@ -15,7 +15,7 @@ import (
 func TestBotTriggersStayDisabledAcrossRestartAndDeletion(t *testing.T) {
 	ctx := context.Background()
 	service, agent, path := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Automation", AgentTargetID: "local:codex"}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Automation", AgentTargetID: "local:codex"}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestPersonalAgentRepeatedQueriesDoNotVerifyAndDisconnectKeepsLocalExperienc
 	if err := os.WriteFile(export, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", PersonalAgentFile: export}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", PersonalAgentFile: export}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

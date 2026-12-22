@@ -11,6 +11,7 @@ import {
 } from "./normalizer.ts";
 import {
   claudeQueryOptionOverrides,
+  claudeBotQueryEnv,
   type SidecarClaudeOptions
 } from "./options.ts";
 import {
@@ -357,7 +358,9 @@ export class SessionRuntime {
           cwd: providerCwd.trim() || this.cwd || process.cwd(),
           env: {
             ...process.env,
-            ...claudeSettingsEnv(this.cwd || process.cwd()),
+            ...(claudeOptions.fixedReadOnly
+              ? {}
+              : claudeSettingsEnv(this.cwd || process.cwd())),
             ...this.env
           }
         })
@@ -872,6 +875,14 @@ export class SessionRuntime {
   }
 
   async applySettings(payload: Record<string, unknown>): Promise<void> {
+    if (
+      this.claudeOptions.fixedReadOnly &&
+      ((Object.hasOwn(payload, "permissionMode") &&
+        payload.permissionMode !== "dontAsk") ||
+        payload.planMode === true)
+    ) {
+      throw new Error("Claude Code Bot has a fixed tool-free permission mode");
+    }
     try {
       await this.runConfigurationTask(async () => {
         // Live applyFlagSettings on a quiet post-turn Claude query can hang
@@ -1011,11 +1022,22 @@ export class SessionRuntime {
       throw new Error("Claude SDK query generation was retired");
     }
     const selected = this.configuration.settings.model;
-    const routing = claudeModelRouting(selected, {
-      ...process.env,
-      ...claudeSettingsEnv(this.cwd || process.cwd()),
-      ...this.env
-    });
+    const fixedReadOnly = this.claudeOptions.fixedReadOnly === true;
+    if (fixedReadOnly && isCCSwitchModel(selected)) {
+      throw new Error(
+        "Configure a Bot Model Plan for this model. Claude Code Bot sessions do not load CC Switch credentials"
+      );
+    }
+    const routing = claudeModelRouting(
+      selected,
+      fixedReadOnly
+        ? claudeBotQueryEnv({ ...process.env, ...this.env })
+        : {
+            ...process.env,
+            ...claudeSettingsEnv(this.cwd || process.cwd()),
+            ...this.env
+          }
+    );
     const queryEnv = routing.env;
     const model = modelOptionValue(routing.model);
     const overrides = claudeQueryOptionOverrides(this.claudeOptions);
@@ -1029,11 +1051,20 @@ export class SessionRuntime {
     );
     this.activities.resetBackgroundTaskLevel();
     this.queryGeneration = generation;
-    const permissionMode = effectivePermissionMode(this.configuration.settings);
-    const allowBypassPermissions = canBypassPermissions();
-    const querySettings = querySettingsFromSessionSettings(
-      this.configuration.settings
-    );
+    const permissionMode = fixedReadOnly
+      ? "dontAsk"
+      : effectivePermissionMode(this.configuration.settings);
+    const allowBypassPermissions = !fixedReadOnly && canBypassPermissions();
+    const querySettings = {
+      ...querySettingsFromSessionSettings(this.configuration.settings),
+      ...(fixedReadOnly
+        ? {
+            autoMemoryEnabled: false,
+            disableAllHooks: true,
+            disableClaudeAiConnectors: true
+          }
+        : {})
+    };
     // Pending effort/speed from apply_settings after idle-retire must land in
     // create-time settings above. Absorb them here so the post-ensureQuery
     // applyPendingFlags path does not call applyFlagSettings on this quiet
@@ -1053,12 +1084,17 @@ export class SessionRuntime {
       includePartialMessages: true,
       includeHookEvents: true,
       canUseTool: (toolName, toolInput, callbackOptions) =>
-        this.handleToolPermission(
-          generation,
-          String(toolName),
-          recordValue(toolInput) ?? {},
-          callbackOptions as ToolPermissionOptions
-        ),
+        fixedReadOnly
+          ? Promise.resolve({
+              behavior: "deny",
+              message: "Bot tools are disabled"
+            })
+          : this.handleToolPermission(
+              generation,
+              String(toolName),
+              recordValue(toolInput) ?? {},
+              callbackOptions as ToolPermissionOptions
+            ),
       ...(this.resumeQueries
         ? { resume: this.providerSessionId }
         : { sessionId: this.providerSessionId }),
@@ -1069,18 +1105,20 @@ export class SessionRuntime {
         ? { settings: querySettings }
         : {}),
       ...overrides,
-      hooks: queryGenerationHooks({
-        generation,
-        isActive: () => this.isQueryGenerationActive(generation),
-        onSessionStart: async (input) => {
-          await this.router.observeSessionStartHook(input);
-          return { continue: true };
-        },
-        onPostToolUse: (input, toolUseID) =>
-          this.activities.handlePostToolUseHook(input, toolUseID),
-        onTaskLifecycle: (input) =>
-          this.activities.handleTaskLifecycleHook(input)
-      })
+      hooks: fixedReadOnly
+        ? {}
+        : queryGenerationHooks({
+            generation,
+            isActive: () => this.isQueryGenerationActive(generation),
+            onSessionStart: async (input) => {
+              await this.router.observeSessionStartHook(input);
+              return { continue: true };
+            },
+            onPostToolUse: (input, toolUseID) =>
+              this.activities.handlePostToolUseHook(input, toolUseID),
+            onTaskLifecycle: (input) =>
+              this.activities.handleTaskLifecycleHook(input)
+          })
     } as ClaudeQueryOptions;
     this.diagnostics.logAuthRefresh("query_create.begin", {
       initialize: startOptions.initialize === true,

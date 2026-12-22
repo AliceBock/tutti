@@ -33,9 +33,9 @@ func (a testAgent) Scope(_ context.Context, workspaceID, source string) (bot.Sco
 	return scope, "", nil
 }
 
-func (a testAgent) ValidateTarget(context.Context, string) error { return nil }
-func (a testAgent) ResolveTarget(context.Context, string, string) (Target, error) {
-	return Target{}, nil
+func (a testAgent) ListTargets(context.Context, string) ([]TargetChoice, error) { return nil, nil }
+func (a testAgent) ResolveTarget(_ context.Context, _ string, id string) (Target, error) {
+	return Target{Provider: strings.TrimPrefix(id, "local:"), HarnessID: id}, nil
 }
 
 func (a testAgent) Reference(ctx context.Context, scope bot.Scope, ref bot.Reference) (string, error) {
@@ -106,11 +106,11 @@ func receive[T any](t *testing.T, values <-chan T) T {
 func TestBotCallsReuseOnlyTheirScopeAndPermissionRevision(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{AllowReferences: true}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{AllowReferences: true}, 0, "", nil)
 	if err == nil || def.ID != "" {
 		t.Fatal("empty definition unexpectedly accepted")
 	}
-	def, err = service.Save(ctx, bot.Definition{AllowReferences: true}, 0, "", map[string]string{
+	def, err = service.Save(ctx, "ws", bot.Definition{AllowReferences: true}, 0, "", map[string]string{
 		"bot.json": `{"name":"Architecture","agent":"codex","model":"review-model","reasoningEffort":"high"}`,
 		"SOUL.md":  "Review evidence.", "MEMORY.md": "Private imported memory.",
 	})
@@ -158,7 +158,7 @@ func TestBotCallsReuseOnlyTheirScopeAndPermissionRevision(t *testing.T) {
 	}
 
 	def.AllowReferences = false
-	def, err = service.Save(ctx, def, def.Revision, "", nil)
+	def, err = service.Save(ctx, "ws", def, def.Revision, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,10 +175,37 @@ func TestBotCallsReuseOnlyTheirScopeAndPermissionRevision(t *testing.T) {
 	}
 }
 
+func TestBotClaudeImportPreservesRuntimeAndCannotGrantWrite(t *testing.T) {
+	service, _, _ := newBotTest(t)
+	ctx := t.Context()
+	importFiles := map[string]string{
+		"bot.json": `{"name":"Architecture","agent":"claude","model":"sonnet","reasoningEffort":"low"}`,
+		"SOUL.md":  "Review the architecture.",
+	}
+	def, err := service.Save(ctx, "ws", bot.Definition{}, 0, "", importFiles)
+	if err != nil || def.AgentTargetID != "local:claude-code" || def.Model != "sonnet" ||
+		def.ReasoningEffort != "low" || def.Permission != "read-only" {
+		t.Fatalf("Claude Orca import = %+v, %v", def, err)
+	}
+	def.Permission = "workspace-write"
+	if _, err := service.Save(ctx, "ws", def, def.Revision, "", nil); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("Claude write ceiling edit = %v, want invalid", err)
+	}
+	list, err := service.List(ctx)
+	if err != nil || len(list) != 1 || list[0].Revision != 1 || list[0].Permission != "read-only" {
+		t.Fatalf("rejected edit changed the stored definition: %+v, %v", list, err)
+	}
+	substitute, err := service.Save(ctx, "ws",
+		bot.Definition{Name: "Replacement", AgentTargetID: "local:codex"}, 0, "", importFiles)
+	if err != nil || substitute.Model != "" || substitute.ReasoningEffort != "" || substitute.Instructions != def.Instructions {
+		t.Fatalf("Orca replacement did not keep only portable settings: %+v, %v", substitute, err)
+	}
+}
+
 func TestBotContinuationOccursOnceAfterASuccessfulCall(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +249,7 @@ func TestBotContinuationOccursOnceAfterASuccessfulCall(t *testing.T) {
 func TestBotExperiencePersistsWithoutAnExternalServiceAndHermesUsesExactScope(t *testing.T) {
 	ctx := context.Background()
 	service, agent, path := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", Instructions: "Original", HermesMemory: true}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", Instructions: "Original", HermesMemory: true}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +319,7 @@ func TestBotExperiencePersistsWithoutAnExternalServiceAndHermesUsesExactScope(t 
 func TestBotChineseExperienceRecalledInSearchAndPrompt(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", HermesMemory: true}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex", HermesMemory: true}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +375,7 @@ func (s *countingBotStore) MutateBotState(ctx context.Context, id string, mutate
 func TestBotRecoverOnlySettlesInterruptedCalls(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +415,7 @@ func TestBotRecoverOnlySettlesInterruptedCalls(t *testing.T) {
 func TestBotRunningReportAndSourceCancellation(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +449,7 @@ func (failingBotReportAgent) Report(context.Context, bot.CallRecord) error {
 func TestBotRecoverRetriesUnacknowledgedTerminalReport(t *testing.T) {
 	ctx := context.Background()
 	service, agent, _ := newBotTest(t)
-	def, err := service.Save(ctx, bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
+	def, err := service.Save(ctx, "ws", bot.Definition{Name: "Reviewer", AgentTargetID: "local:codex"}, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

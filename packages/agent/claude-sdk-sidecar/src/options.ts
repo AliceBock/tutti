@@ -12,7 +12,66 @@ const claudeAdditionalDirectoriesEnv =
 
 export type ClaudeToolsOption = NonNullable<ClaudeQueryOptions["tools"]>;
 
+// Keep platform startup, proxy/TLS, and explicit model credentials. Do not
+// inherit SDK routing, personal settings, or subprocess preload overrides.
+const claudeBotEnvKeys = new Set([
+  "PATH",
+  "SYSTEMROOT",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+  "HOME",
+  "USERPROFILE",
+  "LOCALAPPDATA",
+  "APPDATA",
+  "TMP",
+  "TEMP",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "NO_PROXY",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "NODE_EXTRA_CA_CERTS",
+  "CLAUDE_CONFIG_DIR",
+  "CLAUDE_CODE_EXECUTABLE",
+  "CLAUDE_CODE_GIT_BASH_PATH",
+  "TUTTI_CLAUDE_CODE_FALLBACK_EXECUTABLE",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL"
+]);
+
+export function claudeBotQueryEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const isolated: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    const name = process.platform === "win32" ? key.toUpperCase() : key;
+    if (
+      claudeBotEnvKeys.has(name) ||
+      ["http_proxy", "https_proxy", "all_proxy", "no_proxy"].includes(name)
+    ) {
+      isolated[name] = value;
+    }
+  }
+  if (!isolated.ANTHROPIC_API_KEY && !isolated.ANTHROPIC_AUTH_TOKEN) {
+    throw new Error(
+      "Configure an Anthropic-compatible Model Plan for this Claude Code Bot or supply an Anthropic API credential to Tutti"
+    );
+  }
+  return {
+    ...isolated,
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    DISABLE_AUTOUPDATER: "1"
+  };
+}
+
 export type SidecarClaudeOptions = {
+  fixedReadOnly?: boolean;
   systemPromptAppend: string;
   planModeInstructions: string;
   allowedTools: string[];
@@ -28,6 +87,27 @@ export function sidecarClaudeOptionsFromPayload(
   payload: Record<string, unknown>
 ): SidecarClaudeOptions {
   const env = stringRecordValue(payload.env);
+  if (payload.fixedReadOnly === true) {
+    if (!env.CLAUDE_CONFIG_DIR || !isAbsolute(env.CLAUDE_CONFIG_DIR)) {
+      throw new Error(
+        "Claude Code Bot requires a private configuration directory"
+      );
+    }
+    return {
+      fixedReadOnly: true,
+      systemPromptAppend: claudeSystemPromptAppend(
+        env[claudeSystemPromptFileEnv]
+      ),
+      planModeInstructions: "",
+      allowedTools: [],
+      disallowedTools: ["*"],
+      additionalDirectories: [],
+      plugins: [],
+      extraArgs: { bare: null, "disable-slash-commands": null },
+      tools: [],
+      mcpServers: {}
+    };
+  }
   const explicitSystemPrompt = stringValue(payload.systemPromptAppend);
   const explicitPlugins = pluginListValue(payload.plugins);
   const extraArgs = stringRecordValue(payload.extraArgs);
@@ -102,6 +182,8 @@ export function claudeQueryOptionOverrides(
   | "plugins"
   | "extraArgs"
   | "mcpServers"
+  | "settingSources"
+  | "strictMcpConfig"
 > {
   return {
     systemPrompt: {
@@ -112,6 +194,9 @@ export function claudeQueryOptionOverrides(
         : {})
     },
     tools: options.tools,
+    ...(options.fixedReadOnly
+      ? { settingSources: [], strictMcpConfig: true, mcpServers: {} }
+      : {}),
     ...(options.allowedTools.length > 0
       ? { allowedTools: options.allowedTools }
       : {}),

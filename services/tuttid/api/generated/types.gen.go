@@ -1642,6 +1642,30 @@ func (e BotSaveInputTemplate) Valid() bool {
 	}
 }
 
+// Defines values for BotTargetUnavailableReason.
+const (
+	BotTargetUnavailableReasonHermes         BotTargetUnavailableReason = "hermes"
+	BotTargetUnavailableReasonIsolation      BotTargetUnavailableReason = "isolation"
+	BotTargetUnavailableReasonSetup          BotTargetUnavailableReason = "setup"
+	BotTargetUnavailableReasonWorkspaceAgent BotTargetUnavailableReason = "workspace-agent"
+)
+
+// Valid indicates whether the value is a known member of the BotTargetUnavailableReason enum.
+func (e BotTargetUnavailableReason) Valid() bool {
+	switch e {
+	case BotTargetUnavailableReasonHermes:
+		return true
+	case BotTargetUnavailableReasonIsolation:
+		return true
+	case BotTargetUnavailableReasonSetup:
+		return true
+	case BotTargetUnavailableReasonWorkspaceAgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotTriggerKind.
 const (
 	BotTriggerKindInterval      BotTriggerKind = "interval"
@@ -7102,6 +7126,9 @@ type BotSaveInput struct {
 	ReasoningEffort     *string                 `json:"reasoningEffort,omitempty"`
 	Role                *string                 `json:"role,omitempty"`
 	Template            *BotSaveInputTemplate   `json:"template,omitempty"`
+
+	// WorkspaceId Required when saving a named workspace Agent as the Bot runtime.
+	WorkspaceId *string `json:"workspaceId,omitempty"`
 }
 
 // BotSaveInputPermission defines model for BotSaveInput.Permission.
@@ -7109,6 +7136,24 @@ type BotSaveInputPermission string
 
 // BotSaveInputTemplate defines model for BotSaveInput.Template.
 type BotSaveInputTemplate string
+
+// BotTarget defines model for BotTarget.
+type BotTarget struct {
+	Id string `json:"id"`
+
+	// ImportIds Orca runtime identifiers accepted for this built-in or extension target.
+	ImportIds *[]string `json:"importIds,omitempty"`
+	Name      string    `json:"name"`
+	Provider  string    `json:"provider"`
+
+	// RequiresExplicitCredentials The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
+	RequiresExplicitCredentials *bool                       `json:"requiresExplicitCredentials,omitempty"`
+	UnavailableReason           *BotTargetUnavailableReason `json:"unavailableReason,omitempty"`
+	WorkspaceWrite              bool                        `json:"workspaceWrite"`
+}
+
+// BotTargetUnavailableReason defines model for BotTarget.UnavailableReason.
+type BotTargetUnavailableReason string
 
 // BotTrigger defines model for BotTrigger.
 type BotTrigger struct {
