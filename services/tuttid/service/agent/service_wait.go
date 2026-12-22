@@ -17,6 +17,9 @@ const finalAssistantMessageFallbackPages = 3
 const waitEnrichmentTimeout = 2 * time.Second
 
 func (s *Service) Wait(ctx context.Context, input WaitInput) (WaitResult, error) {
+	if err := requireBotSessionAdmission(ctx, input.WorkspaceID, input.AgentSessionID); err != nil {
+		return WaitResult{}, err
+	}
 	workspaceID := strings.TrimSpace(input.WorkspaceID)
 	agentSessionID := strings.TrimSpace(input.AgentSessionID)
 	if workspaceID == "" || agentSessionID == "" {

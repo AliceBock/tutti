@@ -136,6 +136,9 @@ func (s *Service) clampPersistedSessionReasoningEffortForResume(
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, workspaceID string, agentSessionID string, settings ComposerSettingsPatch) (Session, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return Session{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	agentSessionID = strings.TrimSpace(agentSessionID)
 	if workspaceID == "" || agentSessionID == "" {

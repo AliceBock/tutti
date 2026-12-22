@@ -39,6 +39,9 @@ func (s *Service) ResolveSideConversation(
 	workspaceID string,
 	sourceAgentSessionID string,
 ) (agenthost.SideConversationCapabilities, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, sourceAgentSessionID); err != nil {
+		return agenthost.SideConversationCapabilities{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	sourceAgentSessionID = strings.TrimSpace(sourceAgentSessionID)
 	if workspaceID == "" || sourceAgentSessionID == "" {
@@ -57,6 +60,12 @@ func (s *Service) OpenSideConversation(
 	sourceAgentSessionID string,
 	input OpenSideConversationInput,
 ) (SideConversation, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, sourceAgentSessionID); err != nil {
+		return SideConversation{}, err
+	}
+	if err := requireBotSessionAdmission(ctx, workspaceID, input.SideAgentSessionID); err != nil {
+		return SideConversation{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	sourceAgentSessionID = strings.TrimSpace(sourceAgentSessionID)
 	input.SideAgentSessionID = strings.TrimSpace(input.SideAgentSessionID)

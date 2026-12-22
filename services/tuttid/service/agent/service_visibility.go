@@ -6,6 +6,9 @@ import (
 )
 
 func (s *Service) UpdateVisible(ctx context.Context, workspaceID string, agentSessionID string, visible bool) (Session, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return Session{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	agentSessionID = strings.TrimSpace(agentSessionID)
 	if workspaceID == "" || agentSessionID == "" {

@@ -3,7 +3,9 @@ import type {
   BotCall,
   BotClient,
   BotDefinition,
-  BotSaveInput
+  BotPermission,
+  BotSaveInput,
+  BotTarget
 } from "@tutti-os/client-tuttid-ts";
 import {
   Button,
@@ -15,6 +17,7 @@ import {
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
 import { BotExperienceAndTriggers } from "./BotExperienceAndTriggers";
+import { botErrorMessageKey } from "./botErrorMessage";
 
 const newDefinition: BotSaveInput = {
   name: "",
@@ -52,10 +55,13 @@ export function WorkspaceBotPanel({
   const [importedAgent, setImportedAgent] = useState("");
   const [editing, setEditing] = useState(!initialBot);
   const [prompt, setPrompt] = useState("");
+  const [allowFullAccess, setAllowFullAccess] = useState(false);
   const [source, setSource] = useState("");
   const [calls, setCalls] = useState<BotCall[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ReturnType<
+    typeof botErrorMessageKey
+  > | null>(null);
   const botId = selected?.id;
   const skills = draft.orcaFiles
     ? Object.entries(draft.orcaFiles)
@@ -66,6 +72,19 @@ export function WorkspaceBotPanel({
         .map(([id, text]) => ({ id, title: id.split("/")[1], text }))
     : (selected?.importedSkills ?? []);
   const currentTarget = targets.find(({ id }) => id === draft.agentTargetId);
+  const permissions = targetPermissions(currentTarget).filter(
+    (permission) => !draft.orcaFiles || permission !== "workspace-write"
+  );
+  const canCallFullAccess =
+    selected?.permission === "full-access" &&
+    permissions.includes("full-access");
+  const needsCallFullAccess =
+    canCallFullAccess && !permissions.includes("read-only");
+  const permissionLabel = {
+    "read-only": t("bots.readOnly"),
+    "workspace-write": t("bots.workspaceWrite"),
+    "full-access": t("bots.fullAccess")
+  };
   const runtimeReason =
     currentTarget?.unavailableReason ??
     (draft.agentTargetId && !currentTarget ? "workspace-agent" : undefined);
@@ -75,12 +94,14 @@ export function WorkspaceBotPanel({
   const runtimeReasons = {
     setup: t("bots.runtimeReasons.setup"),
     isolation: t("bots.runtimeReasons.isolation"),
+    "native-memory": t("bots.runtimeReasons.native-memory"),
     hermes: t("bots.runtimeReasons.hermes"),
     "workspace-agent": t("bots.runtimeReasons.workspace-agent")
   };
   const runtimeHelp = {
     setup: t("bots.runtimeHelp.setup"),
     isolation: t("bots.runtimeHelp.isolation"),
+    "native-memory": t("bots.runtimeHelp.native-memory"),
     hermes: t("bots.runtimeHelp.hermes"),
     "workspace-agent": t("bots.runtimeHelp.workspace-agent")
   };
@@ -94,6 +115,7 @@ export function WorkspaceBotPanel({
             name: draft.agentTargetId,
             provider: "",
             workspaceWrite: false,
+            permissions: [],
             unavailableReason: "workspace-agent" as const
           }
         ];
@@ -107,8 +129,8 @@ export function WorkspaceBotPanel({
           setTargetsLoaded(true);
         }
       },
-      () => {
-        if (!disposed) setError(true);
+      (error: unknown) => {
+        if (!disposed) setError(botErrorMessageKey(error));
       }
     );
     return () => {
@@ -124,8 +146,8 @@ export function WorkspaceBotPanel({
         ({ items }) => {
           if (!disposed) setCalls(items);
         },
-        () => {
-          if (!disposed) setError(true);
+        (error: unknown) => {
+          if (!disposed) setError(botErrorMessageKey(error));
         }
       );
     };
@@ -143,17 +165,18 @@ export function WorkspaceBotPanel({
     setImportedAgent("");
     setCalls([]);
     setSource("");
+    setAllowFullAccess(false);
     setEditing(!bot);
-    setError(false);
+    setError(null);
   }
 
   async function action(task: () => Promise<void>) {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await task();
-    } catch {
-      setError(true);
+    } catch (error) {
+      setError(botErrorMessageKey(error));
     } finally {
       setBusy(false);
     }
@@ -192,6 +215,7 @@ export function WorkspaceBotPanel({
         model,
         reasoningEffort,
         permission,
+        confirmFullAccess: permission === "full-access",
         allowReferences,
         instructions,
         template,
@@ -212,10 +236,14 @@ export function WorkspaceBotPanel({
     void action(async () => {
       const accepted = await client.call(workspaceId, botId, {
         id: crypto.randomUUID(),
-        prompt: prompt.trim()
+        prompt: prompt.trim(),
+        ...(canCallFullAccess && allowFullAccess
+          ? { permission: "full-access" }
+          : {})
       });
       setCalls((items) => [...items, accepted]);
       setPrompt("");
+      setAllowFullAccess(false);
     });
   }
 
@@ -251,7 +279,7 @@ export function WorkspaceBotPanel({
         <div className="min-h-0 space-y-4 overflow-y-auto pr-2">
           {error ? (
             <p role="alert" className="text-sm text-destructive">
-              {t("bots.error")}
+              {t(error)}
             </p>
           ) : null}
           {editing ? (
@@ -316,7 +344,7 @@ export function WorkspaceBotPanel({
                             ...current,
                             orcaFiles,
                             agentTargetId: importedTarget?.id ?? "",
-                            permission: "read-only",
+                            permission: defaultPermission(importedTarget),
                             model:
                               typeof descriptor.model === "string"
                                 ? descriptor.model
@@ -376,9 +404,7 @@ export function WorkspaceBotPanel({
                     setDraft({
                       ...draft,
                       agentTargetId,
-                      permission: target?.workspaceWrite
-                        ? draft.permission
-                        : "read-only",
+                      permission: defaultPermission(target),
                       model: "",
                       reasoningEffort: ""
                     });
@@ -504,7 +530,8 @@ export function WorkspaceBotPanel({
                 {t("bots.permission")}
                 <select
                   className="mt-1 block w-full rounded-md border bg-background px-2 py-1"
-                  value={draft.permission}
+                  value={draft.permission ?? ""}
+                  required
                   onChange={(event) =>
                     setDraft({
                       ...draft,
@@ -513,16 +540,20 @@ export function WorkspaceBotPanel({
                     })
                   }
                 >
-                  <option value="read-only">{t("bots.readOnly")}</option>
-                  <option
-                    value="workspace-write"
-                    disabled={
-                      !currentTarget?.workspaceWrite || !!draft.orcaFiles
-                    }
-                  >
-                    {t("bots.workspaceWrite")}
+                  <option value="" disabled>
+                    {t("bots.choosePermission")}
                   </option>
+                  {permissions.map((permission) => (
+                    <option key={permission} value={permission}>
+                      {permissionLabel[permission]}
+                    </option>
+                  ))}
                 </select>
+                {draft.permission === "full-access" ? (
+                  <span className="text-muted-foreground">
+                    {t("bots.fullAccessScope")}
+                  </span>
+                ) : null}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -657,6 +688,12 @@ export function WorkspaceBotPanel({
                     </div>
                     <div className="mt-1 whitespace-pre-wrap text-sm">
                       <strong>{call.botName}</strong>
+                      {call.permission ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {permissionLabel[call.permission]}
+                        </span>
+                      ) : null}
                       {" · "}
                       {
                         {
@@ -714,11 +751,36 @@ export function WorkspaceBotPanel({
                     maxLength={16000}
                     onChange={(event) => setPrompt(event.target.value)}
                   />
+                  {canCallFullAccess ? (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={allowFullAccess}
+                        onChange={(event) =>
+                          setAllowFullAccess(event.target.checked)
+                        }
+                      />
+                      {t("bots.allowFullAccessCall")}
+                    </label>
+                  ) : null}
+                  {!needsCallFullAccess ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("bots.callPermission", {
+                        permission:
+                          permissionLabel[
+                            allowFullAccess && canCallFullAccess
+                              ? "full-access"
+                              : "read-only"
+                          ]
+                      })}
+                    </p>
+                  ) : null}
                   <Button
                     type="submit"
                     disabled={
                       busy ||
                       !prompt.trim() ||
+                      (needsCallFullAccess && !allowFullAccess) ||
                       !!(targetsLoaded && runtimeReason)
                     }
                   >
@@ -732,6 +794,7 @@ export function WorkspaceBotPanel({
                 botId={selected.id}
                 workspaceId={workspaceId}
                 source={source}
+                canGrantFullAccess={canCallFullAccess}
               />
             </>
           ) : null}
@@ -743,6 +806,21 @@ export function WorkspaceBotPanel({
 
 function definitionDraft(bot?: BotDefinition): BotSaveInput {
   return bot ? { ...bot, expectedRevision: bot.revision } : newDefinition;
+}
+
+function targetPermissions(target?: BotTarget): BotPermission[] {
+  if (!target || target.unavailableReason) return [];
+  // A desktop update can connect to an older daemon during restart.
+  return (
+    target.permissions ??
+    (target.workspaceWrite ? ["read-only", "workspace-write"] : ["read-only"])
+  );
+}
+
+function defaultPermission(target?: BotTarget): BotPermission | undefined {
+  return targetPermissions(target).includes("read-only")
+    ? "read-only"
+    : undefined;
 }
 
 async function readOrcaFiles(files: File[]): Promise<Record<string, string>> {

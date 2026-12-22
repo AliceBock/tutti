@@ -14,6 +14,7 @@ implemented now.
 - [ADR 0008: Turn lifecycle snapshot authority](./0008-turn-lifecycle-snapshot-authority.md)
 - [ADR 0009: Cross-product Workbench host kernel](./0009-cross-product-workbench-host-kernel.md)
 - [ADR 0010: Agent Session Replay boundary](./0010-agent-session-replay-boundary.md)
+- [ADR 0011: Bot discussion memory and file access](./0011-bot-discussion-memory.md)
 - [Codex App-Server Refactor Glossary](./glossary.md)
 
 New ADRs should state `Proposed`, `Accepted`, `Superseded`, or `Rejected` near

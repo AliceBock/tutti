@@ -192,13 +192,50 @@ const (
 // Deprecated: use canonical.ProviderIdentity.
 type IdentityDescriptor = canonical.ProviderIdentity
 
-// BotRuntimePolicy attests to provider preparation and an enforced fixed tool ceiling.
-// An empty ReadOnlyMode means the runtime cannot be used by Bots.
+const (
+	BotReadOnly       = "read-only"
+	BotWorkspaceWrite = "workspace-write"
+	BotFullAccess     = "full-access"
+
+	BotMemoryDisabled = "disabled"
+)
+
+// BotRuntimePolicy records execution modes separately from native memory.
+// A mode without a verified memory strategy is insufficient to run a Bot.
 type BotRuntimePolicy struct {
+	MemoryIsolation             string
 	ReadOnlyMode                string
 	WorkspaceWriteMode          string
+	FullAccessMode              string
+	UnavailableReason           string
 	RequiresUUIDSubmitID        bool
 	RequiresExplicitCredentials bool
+}
+
+func (p BotRuntimePolicy) Mode(permission string) string {
+	if p.MemoryIsolation == "" {
+		return ""
+	}
+	switch permission {
+	case BotReadOnly:
+		return p.ReadOnlyMode
+	case BotWorkspaceWrite:
+		return p.WorkspaceWriteMode
+	case BotFullAccess:
+		return p.FullAccessMode
+	default:
+		return ""
+	}
+}
+
+func (p BotRuntimePolicy) Permissions() []string {
+	var permissions []string
+	for _, permission := range []string{BotReadOnly, BotWorkspaceWrite, BotFullAccess} {
+		if p.Mode(permission) != "" {
+			permissions = append(permissions, permission)
+		}
+	}
+	return permissions
 }
 
 type RuntimeDescriptor struct {

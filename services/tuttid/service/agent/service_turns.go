@@ -66,6 +66,9 @@ type TurnPage struct {
 // GetTurn returns canonical Turn truth through Host without starting or
 // resuming a provider runtime.
 func (s *Service) GetTurn(ctx context.Context, workspaceID string, agentSessionID string, turnID string) (agentactivitybiz.Turn, bool, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return agentactivitybiz.Turn{}, false, err
+	}
 	if err := ctx.Err(); err != nil {
 		return agentactivitybiz.Turn{}, false, err
 	}
@@ -84,6 +87,9 @@ func (s *Service) GetTurn(ctx context.Context, workspaceID string, agentSessionI
 // session. The adapter owns this CLI/query projection; lifecycle decisions
 // remain in Host.
 func (s *Service) ListTurns(ctx context.Context, workspaceID string, agentSessionID string, input ListTurnsInput) (TurnPage, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return TurnPage{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return TurnPage{}, err
 	}
@@ -120,6 +126,9 @@ func (s *Service) ListTurns(ctx context.Context, workspaceID string, agentSessio
 // never an error. An exact cancel whose provider delivery is unconfirmed is
 // accepted as cancel_requested; canonical terminal evidence determines its outcome.
 func (s *Service) CancelTurn(ctx context.Context, workspaceID string, agentSessionID string, turnID string) (CancelTurnResult, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return CancelTurnResult{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	agentSessionID = strings.TrimSpace(agentSessionID)
 	turnID = strings.TrimSpace(turnID)

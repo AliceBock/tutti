@@ -1,5 +1,8 @@
 export const zhCNAgentGuiComposer = {
   botRunning: "运行中",
+  botFullAccess: "完整权限",
+  botProjectWrite: "项目写入",
+  botReadOnly: "只读",
   botCanceled: "已取消",
   botCancel: "取消 Bot 调用",
   botCancelFailed: "取消 Bot 调用失败",

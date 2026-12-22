@@ -35,7 +35,10 @@ async function dispatchMention(
   const references: BotReference[] = [];
   const continuationLine = /^\/continue[ \t]+(.+)$/mu.exec(request);
   const allowWrite = /^\/allow-write[ \t]*$/mu.test(request);
+  const fullAccess = /^\/allow-full-access[ \t]*\r?\n/u;
+  const permission = fullAccess.test(request) ? "full-access" : undefined;
   const prompt = request
+    .replace(fullAccess, "")
     .replace(/^\/continue[ \t]+.+$/mu, "")
     .replace(/^\/allow-write[ \t]*$/mu, "")
     .replace(
@@ -59,6 +62,7 @@ async function dispatchMention(
     sourceSessionId: input.agentSessionId,
     references,
     allowWrite,
+    ...(permission ? { permission } : {}),
     continuation: continuationLine?.[1]?.trim()
   });
   return true;

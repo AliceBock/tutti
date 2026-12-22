@@ -2,22 +2,30 @@ package agentruntime
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
-func claudeFixedToolAuthority(session Session) (bool, error) {
+func claudeFixedToolAuthority(session Session) (string, error) {
 	value, fixed := session.RuntimeContext[canonical.FixedToolAuthorityRuntimeContextKey]
 	if !fixed {
-		return false, nil
+		return "", nil
 	}
-	env := envListToMap(session.Env)
-	if value != "read-only" || session.PermissionModeID != "dontAsk" ||
-		env["CLAUDE_CONFIG_DIR"] == "" || len(session.MCPServers) != 0 {
-		return false, errors.New("Claude Code Bot requires private configuration and a fixed tool-free session")
+	expected := ""
+	switch value {
+	case "read-only":
+		expected = "dontAsk"
+	case "full-access":
+		expected = "bypassPermissions"
 	}
-	return true, nil
+	privateDir, _ := lastEnvironmentValue(session.Env, "CLAUDE_CONFIG_DIR")
+	if expected == "" || session.PermissionModeID != expected ||
+		!filepath.IsAbs(privateDir) || len(session.MCPServers) != 0 {
+		return "", errors.New("Claude Code Bot requires private configuration and the exact authorized permission")
+	}
+	return expected, nil
 }
 
 const claudePlanModeInstructions = "You are in plan mode. Inspect files and gather context as needed, but do not edit files, run mutation commands, or make external changes. Produce a concrete implementation plan first. If the user gives feedback, refine the plan. Only after the user approves leaving plan mode may you implement changes."

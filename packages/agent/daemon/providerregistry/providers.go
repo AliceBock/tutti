@@ -85,7 +85,9 @@ func tuttiAgentDescriptor() ProviderDescriptor {
 	return ProviderDescriptor{
 		Identity: canonicalProviderIdentity(TuttiAgentProviderID),
 		Runtime: RuntimeDescriptor{
-			Kind:                RuntimeKindCodexAppServer,
+			Kind: RuntimeKindCodexAppServer,
+			Bot: BotRuntimePolicy{MemoryIsolation: BotMemoryDisabled,
+				ReadOnlyMode: "read-only", WorkspaceWriteMode: "auto", FullAccessMode: "full-access"},
 			Name:                "tutti-agent-app-server",
 			Command:             []string{"tutti-agent", "app-server"},
 			ClientInfoName:      "tutti_agent",

@@ -25,6 +25,9 @@ func (s *Service) GetGoalState(ctx context.Context, workspaceID, agentSessionID 
 }
 
 func (s *Service) ReconcileGoal(ctx context.Context, workspaceID, agentSessionID string) (GoalStateSessionResult, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return GoalStateSessionResult{}, err
+	}
 	result, err := s.ApplicationHost().ReconcileGoal(ctx, agenthost.SessionRef{
 		WorkspaceID: strings.TrimSpace(workspaceID), AgentSessionID: strings.TrimSpace(agentSessionID),
 	})

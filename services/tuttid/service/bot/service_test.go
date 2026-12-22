@@ -14,27 +14,32 @@ import (
 )
 
 type testAgent struct {
-	executed  chan Execution
-	reports   chan bot.CallRecord
-	progress  chan bot.CallRecord
-	continued chan bot.CallRecord
+	executed          chan Execution
+	reports           chan bot.CallRecord
+	progress          chan bot.CallRecord
+	continued         chan bot.CallRecord
+	authority         func() bool
+	targetUnavailable func() bool
 }
 
-func (a testAgent) Scope(_ context.Context, workspaceID, source string) (bot.Scope, string, error) {
+func (a testAgent) Scope(_ context.Context, workspaceID, source string) (bot.Scope, SourceAuthority, error) {
 	scope := bot.Scope{WorkspaceID: workspaceID, Kind: "session", ID: source}
 	switch source {
 	case "":
 		scope.Kind = "independent"
-	case "a", "b":
+	case "a", "a-full", "b":
 		scope.Kind, scope.ID = "handoff", "group-ab"
 	case "c":
 		scope.Kind, scope.ID = "handoff", "group-c"
 	}
-	return scope, "", nil
+	return scope, SourceAuthority{FullAccess: source == "a-full" && (a.authority == nil || a.authority())}, nil
 }
 
 func (a testAgent) ListTargets(context.Context, string) ([]TargetChoice, error) { return nil, nil }
 func (a testAgent) ResolveTarget(_ context.Context, _ string, id string) (Target, error) {
+	if a.targetUnavailable != nil && a.targetUnavailable() {
+		return Target{}, bot.ErrInvalid
+	}
 	return Target{Provider: strings.TrimPrefix(id, "local:"), HarnessID: id}, nil
 }
 
@@ -199,6 +204,63 @@ func TestBotClaudeImportPreservesRuntimeAndCannotGrantWrite(t *testing.T) {
 		bot.Definition{Name: "Replacement", AgentTargetID: "local:codex"}, 0, "", importFiles)
 	if err != nil || substitute.Model != "" || substitute.ReasoningEffort != "" || substitute.Instructions != def.Instructions {
 		t.Fatalf("Orca replacement did not keep only portable settings: %+v, %v", substitute, err)
+	}
+}
+
+func TestBotTuttiAgentRequiresExplicitFullAccessAtDefinitionAndCall(t *testing.T) {
+	service, agent, _ := newBotTest(t)
+	ctx := t.Context()
+	def, err := service.Save(ctx, "ws", bot.Definition{
+		Name: "File reviewer", AgentTargetID: "local:tutti-agent", Permission: "full-access",
+	}, 0, "", nil)
+	if err != nil {
+		t.Fatalf("save explicitly authorized Tutti Agent Bot: %v", err)
+	}
+	imported, err := service.Save(ctx, "ws", bot.Definition{}, 0, "", map[string]string{
+		"bot.json": `{"name":"Imported review","agent":"tutti-agent","permission":"full-access"}`,
+	})
+	if err != nil || imported.Permission != "read-only" {
+		t.Fatalf("legacy import obtained full access: %+v, %v", imported, err)
+	}
+	input := bot.CallInput{ID: "legacy", Prompt: "Only read this test file"}
+	call, err := service.Start(ctx, "ws", def.ID, input)
+	if err != nil || call.ID != input.ID {
+		t.Fatalf("old client could not start the supported read-only call: %+v, %v", call, err)
+	}
+	if execution := receive(t, agent.executed); execution.Permission != "read-only" {
+		t.Fatalf("old call inherited %q permission from the definition", execution.Permission)
+	}
+}
+
+func TestBotClaudeFullAccessRequiresLiveSourceAndSeparatesReadOnlyHistory(t *testing.T) {
+	service, agent, _ := newBotTest(t)
+	ctx := t.Context()
+	def, err := service.Save(ctx, "ws", bot.Definition{
+		Name: "Scoped Claude", AgentTargetID: "local:claude-code", Permission: "full-access",
+	}, 0, "", nil)
+	if err != nil {
+		t.Fatalf("save explicitly authorized Claude Bot: %v", err)
+	}
+	full := bot.CallInput{ID: "full", SourceSessionID: "a-full", Prompt: "Read this explicitly named fixture", Permission: "full-access"}
+	restricted := full
+	restricted.SourceSessionID = "a"
+	if _, err := service.Start(ctx, "ws", def.ID, restricted); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("source scope without full access accepted: %v", err)
+	}
+	if _, err := service.Start(ctx, "ws", def.ID, full); err != nil {
+		t.Fatal(err)
+	}
+	fullRun := receive(t, agent.executed)
+	if settled := receive(t, agent.reports); settled.Status != "completed" {
+		t.Fatalf("full access call did not settle: %+v", settled)
+	}
+	if _, err := service.Start(ctx, "ws", def.ID, bot.CallInput{ID: "read", SourceSessionID: "a", Prompt: "Check again"}); err != nil {
+		t.Fatal(err)
+	}
+	readRun := receive(t, agent.executed)
+	if fullRun.Permission != "full-access" || readRun.Permission != "read-only" ||
+		fullRun.Call.TargetSessionID == readRun.Call.TargetSessionID {
+		t.Fatalf("permissions/history not separated: full %+v, read %+v", fullRun.Call, readRun.Call)
 	}
 }
 

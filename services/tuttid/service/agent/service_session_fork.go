@@ -62,6 +62,12 @@ func (s *Service) Fork(
 	workspaceID, sourceAgentSessionID string,
 	input ForkSessionInput,
 ) (SessionForkOperation, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, sourceAgentSessionID); err != nil {
+		return SessionForkOperation{}, err
+	}
+	if err := requireBotSessionAdmission(ctx, workspaceID, input.TargetAgentSessionID); err != nil {
+		return SessionForkOperation{}, err
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	sourceAgentSessionID = strings.TrimSpace(sourceAgentSessionID)
 	input.TargetAgentSessionID = strings.TrimSpace(input.TargetAgentSessionID)

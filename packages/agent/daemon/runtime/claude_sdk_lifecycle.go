@@ -59,10 +59,18 @@ func (a *ClaudeCodeSDKAdapter) startClaudeSDKSession(ctx context.Context, sessio
 	launchSession := session
 	launchSession.CWD = spec.CWD
 	launchSession.Env = append([]string(nil), spec.Env...)
-	restricted, err := claudeFixedToolAuthority(launchSession)
+	fixedMode, err := claudeFixedToolAuthority(launchSession)
 	if err != nil {
 		cleanupPreparedLaunch(cleanup)
 		return nil, err
+	}
+	if fixedMode != "" {
+		expected, _ := lastEnvironmentValue(session.Env, "CLAUDE_CONFIG_DIR")
+		actual, _ := lastEnvironmentValue(spec.Env, "CLAUDE_CONFIG_DIR")
+		if !sameAbsolutePath(actual, expected) {
+			cleanupPreparedLaunch(cleanup)
+			return nil, errors.New("Claude Code Bot launch changed its private configuration directory")
+		}
 	}
 	conn, err := a.transport.Start(ctx, spec)
 	if err != nil {
@@ -117,8 +125,11 @@ func (a *ClaudeCodeSDKAdapter) startClaudeSDKSession(ctx context.Context, sessio
 		"resumeCursor":      claudeSDKResumeCursorFromSession(session),
 		"mcpServers":        claudeSDKMCPServers(session.MCPServers),
 	}
-	if restricted {
+	switch fixedMode {
+	case "dontAsk":
 		startPayload["fixedReadOnly"] = true
+	case "bypassPermissions":
+		startPayload["fixedFullAccess"] = true
 	}
 	for key, value := range claudeCodeSDKStartOptions(session) {
 		startPayload[key] = value
@@ -146,6 +157,12 @@ func (a *ClaudeCodeSDKAdapter) startClaudeSDKSession(ctx context.Context, sessio
 				err = errors.Join(ErrProviderStartTimeout, err)
 			}
 			return nil, err
+		}
+		if event.Type == "session_started" && fixedMode == "bypassPermissions" &&
+			asString(event.Payload["fixedPermissionMode"]) != fixedMode {
+			a.removeSession(session.AgentSessionID, adapterSession)
+			a.closeOrRetainClaudeSDKSession(session.AgentSessionID, adapterSession)
+			return nil, errors.New("Claude Code sidecar did not attest to isolated Full Access")
 		}
 		eventCtx := context.Background()
 		if event.inputUnit != nil {

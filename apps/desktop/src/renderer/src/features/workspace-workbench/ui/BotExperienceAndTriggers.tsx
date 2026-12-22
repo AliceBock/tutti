@@ -7,17 +7,20 @@ import type {
 import { Button, Input } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
 import { reduceBotExperienceSearch } from "./botExperienceSearchModel";
+import { botErrorMessageKey } from "./botErrorMessage";
 
 export function BotExperienceAndTriggers({
   client,
   botId,
   workspaceId,
-  source
+  source,
+  canGrantFullAccess
 }: {
   client: BotClient;
   botId: string;
   workspaceId: string;
   source: string;
+  canGrantFullAccess: boolean;
 }) {
   const { t } = useTranslation();
   const [{ query, result }, updateSearch] = useReducer(
@@ -35,7 +38,9 @@ export function BotExperienceAndTriggers({
     enabled: false,
     everyMinutes: 60
   });
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ReturnType<
+    typeof botErrorMessageKey
+  > | null>(null);
   const [experienceError, setExperienceError] = useState(false);
   const [experienceRevision, setExperienceRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -46,7 +51,9 @@ export function BotExperienceAndTriggers({
   }, [botId, client, workspaceId]);
 
   useEffect(() => {
-    void loadTriggers().catch(() => setError(true));
+    void loadTriggers().catch((error: unknown) =>
+      setError(botErrorMessageKey(error))
+    );
   }, [loadTriggers]);
 
   useEffect(() => {
@@ -82,12 +89,12 @@ export function BotExperienceAndTriggers({
     refresh: () => void | Promise<void> = loadTriggers
   ) {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await task();
       await refresh();
-    } catch {
-      setError(true);
+    } catch (error) {
+      setError(botErrorMessageKey(error));
     } finally {
       setBusy(false);
     }
@@ -97,7 +104,7 @@ export function BotExperienceAndTriggers({
     <div className="space-y-4 border-t pt-3">
       {error || experienceError ? (
         <p role="alert" className="text-sm text-destructive">
-          {t("bots.error")}
+          {t(error ?? "bots.error")}
         </p>
       ) : null}
       <details>
@@ -210,13 +217,25 @@ export function BotExperienceAndTriggers({
           {t("bots.triggers")}
         </summary>
         <ul className="space-y-2 py-2">
-          {triggers.map(({ nextAt: _nextAt, ...item }) => (
+          {triggers.map(({ nextAt: _nextAt, suspensionReason, ...item }) => (
             <li
               key={item.id}
               className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm"
             >
-              <span>{item.prompt}</span>
+              <div>
+                <p>{item.prompt}</p>
+                {suspensionReason ? (
+                  <p className="text-muted-foreground" role="status">
+                    {suspensionReason === "bot-changed"
+                      ? t("bots.triggerSuspended.bot-changed")
+                      : t("bots.triggerSuspended.configuration-invalid")}
+                  </p>
+                ) : null}
+              </div>
               <div className="flex flex-wrap justify-end gap-2">
+                {item.allowFullAccess ? (
+                  <span>{t("bots.fullAccess")}</span>
+                ) : null}
                 <Button
                   size="sm"
                   variant="outline"
@@ -225,13 +244,32 @@ export function BotExperienceAndTriggers({
                     void update(() =>
                       client.saveTrigger(workspaceId, botId, {
                         ...item,
-                        enabled: !item.enabled
+                        enabled: !item.enabled,
+                        allowFullAccess: !item.enabled && item.allowFullAccess
                       })
                     )
                   }
                 >
                   {item.enabled ? t("bots.disable") : t("bots.enable")}
                 </Button>
+                {suspensionReason && canGrantFullAccess ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void update(() =>
+                        client.saveTrigger(workspaceId, botId, {
+                          ...item,
+                          enabled: true,
+                          allowFullAccess: true
+                        })
+                      )
+                    }
+                  >
+                    {t("bots.enableWithFullAccess")}
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -255,9 +293,10 @@ export function BotExperienceAndTriggers({
             void update(async () => {
               await client.saveTrigger(workspaceId, botId, {
                 ...rule,
+                allowFullAccess: canGrantFullAccess && rule.allowFullAccess,
                 sourceSessionId: source || undefined
               });
-              setRule({ ...rule, prompt: "" });
+              setRule({ ...rule, prompt: "", allowFullAccess: false });
             });
           }}
         >
@@ -303,6 +342,18 @@ export function BotExperienceAndTriggers({
               setRule({ ...rule, prompt: event.target.value })
             }
           />
+          {canGrantFullAccess ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={rule.allowFullAccess ?? false}
+                onChange={(event) =>
+                  setRule({ ...rule, allowFullAccess: event.target.checked })
+                }
+              />
+              {t("bots.allowFullAccessRule")}
+            </label>
+          ) : null}
           <Button type="submit" variant="outline" disabled={busy}>
             {t("bots.addDisabledRule")}
           </Button>

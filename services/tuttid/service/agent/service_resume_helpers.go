@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
+	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
 func (s *Service) ensureRuntimeSession(
@@ -79,6 +80,15 @@ func (s *Service) resolveProviderTargetRefForResume(ctx context.Context, persist
 }
 
 func (s *Service) prepareRuntimeForResume(ctx context.Context, session PersistedSession) (preparedRuntime, error) {
+	if err := requireBotSessionAdmission(ctx, session.WorkspaceID, session.ID); err != nil {
+		return preparedRuntime{}, err
+	}
+	botSession := bot.IsRuntimeSessionID(session.ID)
+	if botSession {
+		if err := requireBotRuntimePolicy(session.Provider, session.Settings.PermissionModeID, session.InternalRuntimeContext); err != nil {
+			return preparedRuntime{}, err
+		}
+	}
 	input := createSessionInputFromPersisted(session)
 	snapshot, exists, err := sessionRuntimeSnapshotFromContext(
 		session.InternalRuntimeContext,

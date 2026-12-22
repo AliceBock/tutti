@@ -3,14 +3,106 @@ package bot
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 	workspacedata "github.com/tutti-os/tutti/services/tuttid/data/workspace"
 )
+
+func TestBotAutomationRejectsUnavailableTargetAndSuspendsRevokedAuthority(t *testing.T) {
+	service, agent, _ := newBotTest(t)
+	ctx := t.Context()
+	var restricted atomic.Bool
+	var unavailable atomic.Bool
+	agent.authority = func() bool { return !restricted.Load() }
+	agent.targetUnavailable = unavailable.Load
+	service.Agent = agent
+	def, err := service.Save(ctx, "ws", bot.Definition{
+		Name: "Files", AgentTargetID: "local:codex", Permission: "full-access",
+	}, 0, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := bot.Trigger{Enabled: true, Kind: "interval", EveryMinutes: 1, Prompt: "Read selected files", SourceSessionID: "a-full", AllowFullAccess: true}
+	unavailable.Store(true)
+	if _, err := service.SaveTrigger(ctx, "ws", def.ID, rule); !errors.Is(err, bot.ErrInvalid) {
+		t.Errorf("enabled rule accepted with unavailable runtime: %v", err)
+	}
+	unavailable.Store(false)
+	saved, err := service.SaveTrigger(ctx, "ws", def.ID, rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.dispatchTriggers(ctx, *saved.NextAt, "", "", "")
+	if run := receive(t, agent.executed); run.Permission != "full-access" {
+		t.Fatalf("explicit rule grant used %q", run.Permission)
+	}
+	if report := receive(t, agent.reports); report.Status != "completed" {
+		t.Fatalf("authorized rule completed as %q", report.Status)
+	}
+	restricted.Store(true)
+	service.dispatchTriggers(ctx, time.Now().Add(2*time.Minute), "", "", "")
+	rules, err := service.ListTriggers(ctx, "ws", def.ID)
+	if err != nil || len(rules) != 1 || rules[0].Enabled || rules[0].NextAt != nil ||
+		rules[0].AllowFullAccess || rules[0].SuspensionReason != "configuration-invalid" {
+		t.Fatalf("revoked rule was not suspended: %+v, %v", rules, err)
+	}
+	if _, err := service.SaveTrigger(ctx, "ws", def.ID, saved); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("revoked grant could be re-enabled: %v", err)
+	}
+	restricted.Store(false)
+	service.dispatchTriggers(ctx, time.Now().Add(3*time.Minute), "", "", "")
+	if len(agent.executed) != 0 {
+		t.Fatal("suspended rule resumed without user authorization")
+	}
+}
+
+func TestBotAutomationDowngradeRevokesRuleGrantAcrossDispatch(t *testing.T) {
+	service, agent, _ := newBotTest(t)
+	ctx := t.Context()
+	def, err := service.Save(ctx, "ws", bot.Definition{
+		Name: "Files", AgentTargetID: "local:codex", Permission: "full-access",
+	}, 0, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule, err := service.SaveTrigger(ctx, "ws", def.ID, bot.Trigger{
+		Kind: "turn-completed", Enabled: true, AllowFullAccess: true,
+		Prompt: "Read selected files", SourceSessionID: "a-full",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	def.Permission = "read-only"
+	if _, err := service.Save(ctx, "ws", def, def.Revision, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := service.ListTriggers(ctx, "ws", def.ID)
+	if err != nil || len(rules) != 1 || rules[0].Enabled || rules[0].AllowFullAccess ||
+		rules[0].SuspensionReason != "bot-changed" {
+		t.Fatalf("changed Bot left a live rule grant: %+v, %v", rules, err)
+	}
+	service.dispatchTriggers(ctx, time.Now(), "ws", rule.SourceSessionID, "turn-1")
+	if len(agent.executed) != 0 {
+		t.Fatal("disabled rule executed after the definition was downgraded")
+	}
+	if _, err := service.SaveTrigger(ctx, "ws", def.ID, rule); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("previous grant could be enabled: %v", err)
+	}
+	rule.AllowFullAccess = false
+	if _, err := service.SaveTrigger(ctx, "ws", def.ID, rule); err != nil {
+		t.Fatal(err)
+	}
+	service.dispatchTriggers(ctx, time.Now(), "ws", rule.SourceSessionID, "turn-2")
+	if call := receive(t, agent.executed); call.Permission != "read-only" {
+		t.Fatalf("explicitly restored rule used %q", call.Permission)
+	}
+}
 
 func TestBotTriggersStayDisabledAcrossRestartAndDeletion(t *testing.T) {
 	ctx := context.Background()

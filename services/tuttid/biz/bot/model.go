@@ -4,15 +4,34 @@ package bot
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
 var (
-	ErrInvalid     = errors.New("invalid Bot operation")
-	ErrMissing     = errors.New("Bot or requested record was not found")
-	ErrConflict    = errors.New("Bot or requested record changed")
-	ErrUnavailable = errors.New("Bot service is unavailable")
+	ErrInvalid                = errors.New("invalid Bot operation")
+	ErrMissing                = errors.New("Bot or requested record was not found")
+	ErrConflict               = errors.New("Bot or requested record changed")
+	ErrUnavailable            = errors.New("Bot service is unavailable")
+	ErrFullAccessConfirmation = Reject("bot_full_access_confirmation_required", "select Full Access explicitly in a client that supports it")
 )
+
+// Rejection exposes a stable product reason. Detail is for daemon diagnostics.
+type Rejection struct {
+	Reason string
+	Detail string
+}
+
+func (r Rejection) Error() string { return ErrInvalid.Error() + ": " + r.Detail }
+func (r Rejection) Unwrap() error { return ErrInvalid }
+
+func Reject(reason, detail string) error {
+	return Rejection{Reason: reason, Detail: detail}
+}
+
+func IsRuntimeSessionID(id string) bool {
+	return strings.HasPrefix(strings.TrimSpace(id), "bot-")
+}
 
 type Definition struct {
 	ID                  string          `json:"id"`
@@ -57,6 +76,7 @@ type CallInput struct {
 	References      []Reference `json:"references,omitempty"`
 	Continuation    string      `json:"continuation,omitempty"`
 	AllowWrite      bool        `json:"allowWrite,omitempty"`
+	Permission      string      `json:"permission,omitempty"`
 	Correction      bool        `json:"correction,omitempty"`
 }
 
@@ -66,6 +86,7 @@ type Call struct {
 	BotName            string    `json:"botName"`
 	SourceSessionID    string    `json:"sourceSessionId,omitempty"`
 	Prompt             string    `json:"prompt"`
+	Permission         string    `json:"permission,omitempty"`
 	Status             string    `json:"status"`
 	Result             string    `json:"result,omitempty"`
 	Error              string    `json:"error,omitempty"`
@@ -78,8 +99,11 @@ type CallRecord struct {
 	Input             CallInput
 	Scope             Scope
 	Revision          int
+	ContextEpoch      int
 	TargetSessionID   string
 	TargetTurnID      string
+	WorkingDirectory  string
+	RuntimeKey        string
 	MaterialEpoch     string
 	MaterialCursor    int
 	ProjectionPending bool
@@ -100,18 +124,21 @@ type ExperienceRecord struct {
 }
 
 type Trigger struct {
-	ID              string     `json:"id"`
-	Kind            string     `json:"kind"`
-	Enabled         bool       `json:"enabled"`
-	EveryMinutes    int        `json:"everyMinutes,omitempty"`
-	SourceSessionID string     `json:"sourceSessionId,omitempty"`
-	Prompt          string     `json:"prompt"`
-	NextAt          *time.Time `json:"nextAt,omitempty"`
+	ID               string     `json:"id"`
+	Kind             string     `json:"kind"`
+	Enabled          bool       `json:"enabled"`
+	AllowFullAccess  bool       `json:"allowFullAccess,omitempty"`
+	SuspensionReason string     `json:"suspensionReason,omitempty"`
+	EveryMinutes     int        `json:"everyMinutes,omitempty"`
+	SourceSessionID  string     `json:"sourceSessionId,omitempty"`
+	Prompt           string     `json:"prompt"`
+	NextAt           *time.Time `json:"nextAt,omitempty"`
 }
 
 type TriggerRecord struct {
 	Trigger
-	WorkspaceID string
+	WorkspaceID        string
+	AuthorizedRevision int
 }
 
 type State struct {

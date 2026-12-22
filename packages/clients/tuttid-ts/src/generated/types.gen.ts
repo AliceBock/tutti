@@ -5609,6 +5609,8 @@ export type BotImportedSkill = {
   text: string;
 };
 
+export type BotPermission = "read-only" | "workspace-write" | "full-access";
+
 export type BotDefinition = {
   importedSkills?: Array<BotImportedSkill>;
   id: string;
@@ -5620,7 +5622,7 @@ export type BotDefinition = {
   model?: string;
   reasoningEffort?: string;
   instructions?: string;
-  permission: "read-only" | "workspace-write";
+  permission: BotPermission;
   allowReferences: boolean;
   personalAgentFile?: string;
   personalAgentConfig?: string;
@@ -5642,7 +5644,11 @@ export type BotSaveInput = {
   model?: string;
   reasoningEffort?: string;
   instructions?: string;
-  permission?: "read-only" | "workspace-write";
+  permission?: BotPermission;
+  /**
+   * Explicit confirmation of the selected Full Access ceiling in Tutti. Orca files cannot supply it.
+   */
+  confirmFullAccess?: boolean;
   allowReferences?: boolean;
   personalAgentFile?: string;
   personalAgentConfig?: string;
@@ -5659,6 +5665,7 @@ export type BotTarget = {
   name: string;
   provider: string;
   workspaceWrite: boolean;
+  permissions: Array<BotPermission>;
   /**
    * The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
    */
@@ -5667,7 +5674,12 @@ export type BotTarget = {
    * Orca runtime identifiers accepted for this built-in or extension target.
    */
   importIds?: Array<string>;
-  unavailableReason?: "setup" | "isolation" | "hermes" | "workspace-agent";
+  unavailableReason?:
+    | "setup"
+    | "isolation"
+    | "native-memory"
+    | "hermes"
+    | "workspace-agent";
 };
 
 export type BotList = {
@@ -5689,7 +5701,11 @@ export type BotCallInput = {
   sourceSessionId?: string;
   references?: Array<BotReference>;
   continuation?: string;
+  /**
+   * Legacy explicit project-write request. Never grants Full Access.
+   */
   allowWrite?: boolean;
+  permission?: BotPermission;
   correction?: boolean;
 };
 
@@ -5699,6 +5715,7 @@ export type BotCall = {
   botName: string;
   sourceSessionId?: string;
   prompt: string;
+  permission?: BotPermission;
   status: "running" | "completed" | "failed" | "canceled";
   result?: string;
   error?: string;
@@ -5736,6 +5753,10 @@ export type BotTriggerInput = {
   id?: string;
   kind: "interval" | "turn-completed";
   enabled: boolean;
+  /**
+   * Separately authorize Full Access for this rule and the current Bot revision.
+   */
+  allowFullAccess?: boolean;
   everyMinutes?: number;
   sourceSessionId?: string;
   prompt: string;
@@ -5745,6 +5766,8 @@ export type BotTrigger = {
   id: string;
   kind: "interval" | "turn-completed";
   enabled: boolean;
+  allowFullAccess?: boolean;
+  suspensionReason?: "bot-changed" | "configuration-invalid";
   everyMinutes?: number;
   sourceSessionId?: string;
   prompt: string;

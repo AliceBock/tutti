@@ -15,6 +15,9 @@ func (s *Service) SubmitPlanDecision(
 	requestID string,
 	input SubmitPlanDecisionInput,
 ) (agentactivitybiz.RuntimeOperation, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return agentactivitybiz.RuntimeOperation{}, err
+	}
 	return s.ApplicationHost().SubmitPlanDecision(
 		ctx,
 		agenthost.SessionRef{WorkspaceID: workspaceID, AgentSessionID: agentSessionID},

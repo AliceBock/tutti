@@ -498,6 +498,7 @@ export type {
   BotImportedSkill,
   BotList,
   BotMutationResult,
+  BotPermission,
   BotReference,
   BotSaveInput,
   BotTarget,

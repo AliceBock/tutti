@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
@@ -29,6 +30,8 @@ func (s *Service) ListTriggers(ctx context.Context, workspaceID, botID string) (
 
 func (s *Service) SaveTrigger(ctx context.Context, workspaceID, botID string, trigger bot.Trigger) (bot.Trigger, error) {
 	trigger.Prompt = strings.TrimSpace(trigger.Prompt)
+	trigger.NextAt = nil
+	trigger.SuspensionReason = ""
 	if trigger.Prompt == "" || len(trigger.Prompt) > maxPromptBytes {
 		return bot.Trigger{}, bot.ErrInvalid
 	}
@@ -48,26 +51,56 @@ func (s *Service) SaveTrigger(ctx context.Context, workspaceID, botID string, tr
 	default:
 		return bot.Trigger{}, bot.ErrInvalid
 	}
-	if _, _, err := s.Agent.Scope(ctx, workspaceID, trigger.SourceSessionID); err != nil {
+	snapshot, err := s.Store.ReadBotState(ctx, botID)
+	if err != nil {
 		return bot.Trigger{}, err
 	}
-	err := s.Store.MutateBotState(ctx, botID, func(state *bot.State) error {
+	if trigger.Enabled || trigger.AllowFullAccess {
+		_, source, err := s.Agent.Scope(ctx, workspaceID, trigger.SourceSessionID)
+		if err != nil {
+			return bot.Trigger{}, err
+		}
+		target, err := s.Agent.ResolveTarget(ctx, workspaceID, snapshot.Definition.AgentTargetID)
+		if err != nil {
+			return bot.Trigger{}, err
+		}
+		if _, _, err := resolveCallPermission(triggerInput(trigger), snapshot.Definition.Permission, source, providerregistry.BotPolicy(target.Provider)); err != nil {
+			return bot.Trigger{}, err
+		}
+	}
+	err = s.Store.MutateBotState(ctx, botID, func(state *bot.State) error {
 		if state.Definition.ID == "" {
 			return bot.ErrMissing
 		}
+		if state.Definition.Revision != snapshot.Definition.Revision {
+			return bot.ErrConflict
+		}
+		record := bot.TriggerRecord{Trigger: trigger, WorkspaceID: workspaceID}
+		if trigger.AllowFullAccess {
+			record.AuthorizedRevision = state.Definition.Revision
+		}
 		if trigger.ID == "" {
 			trigger.ID = uuid.NewString()
-			state.Triggers = append(state.Triggers, bot.TriggerRecord{Trigger: trigger, WorkspaceID: workspaceID})
+			record.Trigger = trigger
+			state.Triggers = append(state.Triggers, record)
 			return nil
 		}
 		index := findTrigger(state, workspaceID, trigger.ID)
 		if index < 0 {
 			return bot.ErrMissing
 		}
-		state.Triggers[index].Trigger = trigger
+		state.Triggers[index] = record
 		return nil
 	})
 	return trigger, err
+}
+
+func triggerInput(trigger bot.Trigger) bot.CallInput {
+	input := bot.CallInput{Prompt: trigger.Prompt, SourceSessionID: trigger.SourceSessionID}
+	if trigger.AllowFullAccess {
+		input.Permission = providerregistry.BotFullAccess
+	}
+	return input
 }
 
 func (s *Service) DeleteTrigger(ctx context.Context, workspaceID, botID, triggerID string) error {
@@ -126,14 +159,32 @@ func (s *Service) dispatchTriggers(ctx context.Context, now time.Time, workspace
 			default:
 				continue
 			}
-			_, err := s.start(ctx, rule.WorkspaceID, state.Definition.ID, bot.CallInput{
-				ID: "trigger:" + rule.ID + ":" + occurrence, Prompt: rule.Prompt, SourceSessionID: rule.SourceSessionID,
-			}, &rule)
-			if err != nil && !errors.Is(err, bot.ErrMissing) && !errors.Is(err, bot.ErrConflict) {
+			input := triggerInput(rule.Trigger)
+			input.ID = "trigger:" + rule.ID + ":" + occurrence
+			_, err := s.start(ctx, rule.WorkspaceID, state.Definition.ID, input, &rule)
+			if errors.Is(err, bot.ErrInvalid) || errors.Is(err, bot.ErrMissing) {
+				err = s.Store.MutateBotState(ctx, state.Definition.ID, func(current *bot.State) error {
+					index := findTrigger(current, rule.WorkspaceID, rule.ID)
+					if index >= 0 && current.Definition.Revision == state.Definition.Revision &&
+						sameTrigger(current.Triggers[index], rule) {
+						suspendTrigger(&current.Triggers[index], "configuration-invalid")
+					}
+					return nil
+				})
+			}
+			if err != nil && !errors.Is(err, bot.ErrConflict) && !errors.Is(err, bot.ErrMissing) {
 				slog.Warn("dispatching Bot trigger", "rule", rule.ID, "error", err)
 			}
 		}
 	}
+}
+
+func suspendTrigger(record *bot.TriggerRecord, reason string) {
+	record.Enabled = false
+	record.NextAt = nil
+	record.AllowFullAccess = false
+	record.AuthorizedRevision = 0
+	record.SuspensionReason = reason
 }
 
 func claimTrigger(state *bot.State, trigger *bot.TriggerRecord) error {

@@ -60,14 +60,21 @@ func Find(value string) (ProviderDescriptor, bool) {
 func BotPolicy(provider string) BotRuntimePolicy {
 	index, ok := providerDescriptorIndex[normalize(provider)]
 	if !ok {
-		return BotRuntimePolicy{}
+		switch normalize(provider) {
+		case "acp:hermes", "hermes":
+			return BotRuntimePolicy{UnavailableReason: "hermes"}
+		case "acp:antigravity", "acp:qoder", "acp:dsh", "acp:kimi-code":
+			return BotRuntimePolicy{UnavailableReason: "native-memory"}
+		default:
+			return BotRuntimePolicy{UnavailableReason: "isolation"}
+		}
 	}
 	return migratedDescriptors[index].Runtime.Bot
 }
 
 // SupportsBotWorkspaceWrite requires a sandbox constrained to the project.
 func SupportsBotWorkspaceWrite(provider string) bool {
-	return BotPolicy(provider).WorkspaceWriteMode != ""
+	return BotPolicy(provider).Mode(BotWorkspaceWrite) != ""
 }
 
 // ResolveProviderID normalizes a migrated provider identity without exposing

@@ -52,7 +52,7 @@ func (a DaemonAgent) ResolveTarget(ctx context.Context, ws, targetID string) (Ta
 		if err != nil {
 			return Target{}, fmt.Errorf("%w: the selected workspace Agent is unavailable in this workspace", bot.ErrInvalid)
 		}
-		return validateBotHarness(resolved.HarnessTarget, resolved.Agent.Revision)
+		return a.validateBotHarness(ctx, resolved.HarnessTarget, resolved.Agent.Revision)
 	}
 	targets, err := a.Targets.List(ctx)
 	if err != nil {
@@ -60,63 +60,74 @@ func (a DaemonAgent) ResolveTarget(ctx context.Context, ws, targetID string) (Ta
 	}
 	for _, target := range targets {
 		if target.ID == targetID {
-			return validateBotHarness(target, 0)
+			return a.validateBotHarness(ctx, target, 0)
 		}
 	}
 	if targetID == "extension:hermes" || targetID == "local:hermes" {
 		return Target{}, hermesRuntimeError()
 	}
-	return Target{}, fmt.Errorf("%w: enable and configure the selected Agent in Agent Settings", bot.ErrInvalid)
+	return Target{}, bot.Reject("bot_runtime_setup_required", "enable and configure the selected Agent in Agent Settings")
 }
 
-func validateBotHarness(target agenttarget.Target, revision int64) (Target, error) {
-	provider, reason := botHarnessAvailability(target)
+func (a DaemonAgent) validateBotHarness(ctx context.Context, target agenttarget.Target, revision int64) (Target, error) {
+	provider, reason := a.botHarnessAvailability(ctx, target)
 	switch reason {
 	case "":
-		return Target{Provider: provider, HarnessID: target.ID, Revision: revision}, nil
+		return Target{Provider: provider, HarnessID: target.ID, Revision: revision,
+			LaunchRef: target.LaunchRefJSON, Executable: target.ExecutablePath}, nil
 	case "hermes":
 		return Target{}, hermesRuntimeError()
 	case "setup":
-		return Target{}, fmt.Errorf("%w: enable, install and configure the selected Agent in Agent Settings", bot.ErrInvalid)
+		return Target{}, bot.Reject("bot_runtime_setup_required", "enable, install and configure the selected Agent in Agent Settings")
+	case "native-memory":
+		return Target{}, bot.Reject("bot_runtime_isolation_unverified", "the selected Agent has no verified isolation for native discussion memory")
 	default:
-		return Target{}, fmt.Errorf("%w: the selected harness has no verified Bot isolation policy", bot.ErrInvalid)
+		return Target{}, bot.Reject("bot_runtime_isolation_unverified", "the selected harness has no verified Bot isolation policy")
 	}
 }
 
-func botHarnessAvailability(target agenttarget.Target) (provider, reason string) {
+func (a DaemonAgent) botHarnessAvailability(ctx context.Context, target agenttarget.Target) (provider, reason string) {
 	ref, err := agenttarget.RuntimeProviderTargetRef(target)
 	if err != nil {
 		return target.Provider, "isolation"
 	}
 	provider, _ = ref["provider"].(string)
-	switch {
-	case provider == "acp:hermes":
-		return provider, "hermes"
-	case ref["kind"] != agenttarget.LaunchRefTypeBuiltinLocal || providerregistry.BotPolicy(provider).ReadOnlyMode == "":
+	if !target.Enabled || target.AvailabilityStatus == "not_installed" || target.AvailabilityStatus == "unsupported" {
+		return provider, "setup"
+	}
+	policy := providerregistry.BotPolicy(provider)
+	if policy.UnavailableReason != "" {
+		return provider, policy.UnavailableReason
+	}
+	if len(policy.Permissions()) == 0 {
 		return provider, "isolation"
-	case !target.Enabled || target.AvailabilityStatus == "not_installed" || target.AvailabilityStatus == "unsupported":
+	}
+	if ref["kind"] != agenttarget.LaunchRefTypeBuiltinLocal {
+		return provider, "isolation"
+	}
+	if ref["kind"] == agenttarget.LaunchRefTypeBuiltinLocal && a.Sessions != nil && a.runtimeNeedsSetup(ctx, provider) {
 		return provider, "setup"
 	}
 	return provider, ""
 }
 
 func hermesRuntimeError() error {
-	return fmt.Errorf("%w: this Hermes ACP installation does not provide a verified memory-only tool and process boundary", bot.ErrInvalid)
+	return bot.Reject("bot_runtime_isolation_unverified", "this Hermes ACP installation does not provide a verified memory-only tool and process boundary")
 }
 
-func (a DaemonAgent) Scope(ctx context.Context, workspaceID, sourceID string) (bot.Scope, string, error) {
+func (a DaemonAgent) Scope(ctx context.Context, workspaceID, sourceID string) (bot.Scope, SourceAuthority, error) {
 	if _, err := a.Workspaces.Get(ctx, workspaceID); err != nil {
-		return bot.Scope{}, "", fmt.Errorf("%w: workspace is unavailable", bot.ErrMissing)
+		return bot.Scope{}, SourceAuthority{}, fmt.Errorf("%w: workspace is unavailable", bot.ErrMissing)
 	}
 	if sourceID == "" {
-		return bot.Scope{WorkspaceID: workspaceID, Kind: "independent"}, "", nil
+		return bot.Scope{WorkspaceID: workspaceID, Kind: "independent"}, SourceAuthority{}, nil
 	}
-	if strings.HasPrefix(sourceID, "bot-") {
-		return bot.Scope{}, "", fmt.Errorf("%w: a Bot runtime cannot be used as a source conversation", bot.ErrInvalid)
+	if bot.IsRuntimeSessionID(sourceID) {
+		return bot.Scope{}, SourceAuthority{}, fmt.Errorf("%w: a Bot runtime cannot be used as a source conversation", bot.ErrInvalid)
 	}
 	session, err := a.Sessions.Get(ctx, workspaceID, sourceID)
 	if err != nil {
-		return bot.Scope{}, "", fmt.Errorf("%w: source Agent session is unavailable", bot.ErrMissing)
+		return bot.Scope{}, SourceAuthority{}, fmt.Errorf("%w: source Agent session is unavailable", bot.ErrMissing)
 	}
 	scope := bot.Scope{WorkspaceID: workspaceID, Kind: "session", ID: sourceID}
 	if a.Sharing.Store != nil {
@@ -125,28 +136,43 @@ func (a DaemonAgent) Scope(ctx context.Context, workspaceID, sourceID string) (b
 		case err == nil:
 			id := session.HandoffGroupID
 			if id == "" {
-				return bot.Scope{}, "", fmt.Errorf("%w: live Handoff group identity is unavailable", bot.ErrConflict)
+				return bot.Scope{}, SourceAuthority{}, fmt.Errorf("%w: live Handoff group identity is unavailable", bot.ErrConflict)
 			}
 			scope.Kind, scope.ID = "handoff", id
 		case errors.Is(err, handoffsharing.ErrGroupNotFound):
 		default:
-			return bot.Scope{}, "", err
+			return bot.Scope{}, SourceAuthority{}, err
 		}
 	}
 
-	var writeDirectory string
+	return scope, botSourceAuthority(session), nil
+}
+
+func botSourceAuthority(session agent.Session) SourceAuthority {
+	if session.Settings == nil || session.Settings.PlanMode {
+		return SourceAuthority{}
+	}
+	authority := SourceAuthority{}
+	fullAccessMode := providerregistry.BotPolicy(session.Provider).Mode(providerregistry.BotFullAccess)
+	authority.FullAccess = session.Settings.PermissionModeID == "full-access" ||
+		(fullAccessMode != "" && session.Settings.PermissionModeID == fullAccessMode)
+	for _, mode := range session.PermissionConfig.Modes {
+		if mode.ID == session.Settings.PermissionModeID && mode.Semantic == agent.PermissionModeSemanticFullAccess {
+			authority.FullAccess = true
+		}
+	}
 	// Require a source workspace sandbox and verified project containment.
-	if providerregistry.SupportsBotWorkspaceWrite(session.Provider) && session.Settings != nil &&
+	if providerregistry.SupportsBotWorkspaceWrite(session.Provider) &&
 		(session.Settings.PermissionModeID == "auto" || session.Settings.PermissionModeID == "full-access") &&
 		session.RailSectionKind == "project" && session.RailProjectPath != "" && session.Cwd != "" {
 		root, rootErr := filepath.EvalSymlinks(session.RailProjectPath)
 		cwd, cwdErr := filepath.EvalSymlinks(session.Cwd)
 		rel, relErr := filepath.Rel(root, cwd)
 		if rootErr == nil && cwdErr == nil && relErr == nil && filepath.IsLocal(rel) {
-			writeDirectory = cwd
+			authority.ProjectDirectory = cwd
 		}
 	}
-	return scope, writeDirectory, nil
+	return authority
 }
 
 func (a DaemonAgent) Reference(ctx context.Context, scope bot.Scope, ref bot.Reference) (string, error) {
@@ -177,6 +203,7 @@ func (a DaemonAgent) Reference(ctx context.Context, scope bot.Scope, ref bot.Ref
 func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error) {
 	call := exec.Call
 	ws, id := call.Scope.WorkspaceID, call.TargetSessionID
+	runtimeCtx := agent.WithBotSession(ctx, ws, id)
 	target, err := a.ResolveTarget(ctx, ws, exec.Definition.AgentTargetID)
 	if err != nil {
 		return "", err
@@ -184,19 +211,19 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 	if target != exec.Target {
 		return "", fmt.Errorf("%w: the selected Agent changed before execution", bot.ErrConflict)
 	}
-	authority := "read-only"
 	policy := providerregistry.BotPolicy(target.Provider)
-	mode := policy.ReadOnlyMode
-	if exec.Permission == "workspace-write" {
-		currentScope, cwd, err := a.Scope(ctx, ws, call.SourceSessionID)
-		if err != nil || currentScope != call.Scope || cwd == "" || cwd != exec.WorkingDirectory {
-			return "", fmt.Errorf("%w: project write authority changed before execution", bot.ErrConflict)
-		}
-		authority = "auto"
-		mode = policy.WorkspaceWriteMode
+	currentScope, source, err := a.Scope(ctx, ws, call.SourceSessionID)
+	if err != nil || currentScope != call.Scope {
+		return "", fmt.Errorf("%w: the source discussion changed before execution", bot.ErrConflict)
 	}
-	if mode == "" {
-		return "", fmt.Errorf("%w: the selected Agent cannot enforce the requested Bot permission", bot.ErrInvalid)
+	permission, cwd, err := resolveCallPermission(call.Input, exec.Definition.Permission, source, policy)
+	if err != nil || permission != exec.Permission || cwd != exec.WorkingDirectory {
+		return "", fmt.Errorf("%w: the source permission changed before execution", bot.ErrConflict)
+	}
+	mode := policy.Mode(permission)
+	authority := permission
+	if permission == providerregistry.BotWorkspaceWrite {
+		authority = "auto"
 	}
 	content := []agent.PromptContentBlock{{Type: "text", Text: exec.Prompt}}
 	submitID := "bot:" + call.ID
@@ -205,19 +232,19 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 		// identity stable even when an API caller supplied an opaque call ID.
 		submitID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(submitID)).String()
 	}
-	current, err := a.Sessions.Get(ctx, ws, id)
+	current, err := a.Sessions.Get(runtimeCtx, ws, id)
 	var turnID string
 	switch {
 	case errors.Is(err, agent.ErrSessionNotFound):
 		workingDirectory := exec.WorkingDirectory
-		if authority == "read-only" {
+		if workingDirectory == "" {
 			workingDirectory = filepath.Join(a.StateDir, "bots", "work", id)
 			if err := os.MkdirAll(workingDirectory, 0o700); err != nil {
 				return "", fmt.Errorf("prepare private Bot working directory: %w", err)
 			}
 		}
 		no := false
-		result, err := a.Sessions.CreateWithResult(ctx, ws, agent.CreateSessionInput{
+		result, err := a.Sessions.CreateWithResult(runtimeCtx, ws, agent.CreateSessionInput{
 			AgentSessionID: id, AgentTargetID: exec.Definition.AgentTargetID, Provider: target.Provider,
 			WorkspaceAgentRevision: target.Revision, HarnessAgentTargetID: target.HarnessID,
 			Title: &exec.Definition.Name, AgentName: exec.Definition.Name, AgentDescription: exec.Definition.Role,
@@ -228,8 +255,11 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 			PermissionModeID: &mode, StrictPermissionMode: true,
 			AutomationRuleOverride:      &automationrule.SessionOverride{Disabled: true},
 			CommandCapabilityProjection: &runtimeprep.CommandCapabilityProjection{DenyAll: true},
-			RuntimeContext:              map[string]any{canonical.FixedToolAuthorityRuntimeContextKey: authority},
-			InitialContent:              content, ClientSubmitID: submitID,
+			RuntimeContext: map[string]any{
+				canonical.FixedToolAuthorityRuntimeContextKey: authority,
+				canonical.BotMemoryIsolationRuntimeContextKey: policy.MemoryIsolation,
+			},
+			InitialContent: content, ClientSubmitID: submitID,
 		})
 		if err != nil {
 			return "", fmt.Errorf("Bot could not start the selected Agent: %w", err)
@@ -242,7 +272,7 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 			current.Settings == nil || current.Settings.PermissionModeID != mode {
 			return "", fmt.Errorf("%w: the Bot runtime's permission or target was changed", bot.ErrConflict)
 		}
-		result, err := a.Sessions.SendInput(ctx, ws, id, agent.SendInput{Content: content, ClientSubmitID: submitID})
+		result, err := a.Sessions.SendInput(runtimeCtx, ws, id, agent.SendInput{Content: content, ClientSubmitID: submitID})
 		if err != nil {
 			return "", err
 		}
@@ -251,13 +281,13 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 	if turnID == "" {
 		return "", fmt.Errorf("Bot runtime did not accept a conversation turn")
 	}
-	result, err := a.Sessions.Wait(ctx, agent.WaitInput{WorkspaceID: ws, AgentSessionID: id, Timeout: 14 * time.Minute})
+	result, err := a.Sessions.Wait(runtimeCtx, agent.WaitInput{WorkspaceID: ws, AgentSessionID: id, Timeout: 14 * time.Minute})
 	if err == nil && result.Reason == agent.WaitReasonCompleted && result.TurnID == turnID &&
 		result.FinalMessage != nil && result.FinalMessage.TurnID == turnID {
 		return result.FinalMessage.Text, nil
 	}
 	if err != nil || result.Reason == agent.WaitReasonTimeout || result.Reason == agent.WaitReasonWaitingApproval || result.Reason == agent.WaitReasonWaitingInput {
-		cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(runtimeCtx), 10*time.Second)
 		defer cancel()
 		_, cancelErr := a.Sessions.CancelTurn(cancelCtx, ws, id, turnID)
 		return "", errors.Join(fmt.Errorf("Bot turn did not complete (%s)", result.Reason), err, cancelErr)
@@ -293,6 +323,14 @@ func (a DaemonAgent) Report(ctx context.Context, record bot.CallRecord) error {
 		}
 		return err
 	}
+	if record.Result != "" {
+		scope, source, err := a.Scope(ctx, record.Scope.WorkspaceID, record.SourceSessionID)
+		if err != nil || scope != record.Scope ||
+			(record.Permission == providerregistry.BotFullAccess && !source.FullAccess) ||
+			(record.Permission == providerregistry.BotWorkspaceWrite && source.ProjectDirectory != record.WorkingDirectory) {
+			return fmt.Errorf("%w: the Bot reply is outside its current discussion authority", bot.ErrConflict)
+		}
+	}
 	text := record.Result
 	if record.Status == "canceled" {
 		text = "⏹"
@@ -306,7 +344,8 @@ func (a DaemonAgent) Report(ctx context.Context, record bot.CallRecord) error {
 			MessageID: "bot-reply:" + record.BotID + ":" + record.ID,
 			Role:      "assistant", Kind: "session_audit", Status: record.Status, OccurredAtUnixMS: record.CreatedAt.UnixMilli(),
 			Payload: map[string]any{"text": "**" + escapeMarkdownLabel(record.BotName) + "**\n\n" + text,
-				"botId": record.BotID, "botName": record.BotName, "botCallId": record.ID, "continuationStatus": record.ContinuationStatus},
+				"botId": record.BotID, "botName": record.BotName, "botCallId": record.ID,
+				"botPermission": record.Permission, "continuationStatus": record.ContinuationStatus},
 		}},
 	})
 	return err
@@ -321,7 +360,7 @@ type RootTurnObserver struct {
 }
 
 func (o RootTurnObserver) ObserveRootTurnSettled(_ context.Context, workspaceID, sessionID string, turn agentstore.Turn) {
-	if o.Service != nil && !strings.HasPrefix(sessionID, "bot-") && turn.Phase == agentstore.TurnPhaseSettled && turn.Outcome == agentstore.TurnOutcomeCompleted {
+	if o.Service != nil && !bot.IsRuntimeSessionID(sessionID) && turn.Phase == agentstore.TurnPhaseSettled && turn.Outcome == agentstore.TurnOutcomeCompleted {
 		o.Service.TurnCompleted(workspaceID, sessionID, turn.TurnID)
 	}
 }

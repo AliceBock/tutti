@@ -358,7 +358,7 @@ export class SessionRuntime {
           cwd: providerCwd.trim() || this.cwd || process.cwd(),
           env: {
             ...process.env,
-            ...(claudeOptions.fixedReadOnly
+            ...(claudeOptions.fixedReadOnly || claudeOptions.fixedFullAccess
               ? {}
               : claudeSettingsEnv(this.cwd || process.cwd())),
             ...this.env
@@ -403,6 +403,9 @@ export class SessionRuntime {
       type: "session_started",
       payload: {
         providerSessionId: this.providerSessionId,
+        ...(this.claudeOptions.fixedFullAccess
+          ? { fixedPermissionMode: "bypassPermissions" }
+          : {}),
         ...this.sessionStatePayload(),
         resumeCursor: this.currentResumeCursor()
       }
@@ -875,13 +878,20 @@ export class SessionRuntime {
   }
 
   async applySettings(payload: Record<string, unknown>): Promise<void> {
+    const fixedMode = this.claudeOptions.fixedFullAccess
+      ? "bypassPermissions"
+      : this.claudeOptions.fixedReadOnly
+        ? "dontAsk"
+        : undefined;
     if (
-      this.claudeOptions.fixedReadOnly &&
+      fixedMode &&
       ((Object.hasOwn(payload, "permissionMode") &&
-        payload.permissionMode !== "dontAsk") ||
+        payload.permissionMode !== fixedMode) ||
         payload.planMode === true)
     ) {
-      throw new Error("Claude Code Bot has a fixed tool-free permission mode");
+      throw new Error(
+        "Claude Code Bot permission is fixed for this discussion session"
+      );
     }
     try {
       await this.runConfigurationTask(async () => {
@@ -1023,14 +1033,16 @@ export class SessionRuntime {
     }
     const selected = this.configuration.settings.model;
     const fixedReadOnly = this.claudeOptions.fixedReadOnly === true;
-    if (fixedReadOnly && isCCSwitchModel(selected)) {
+    const fixedFullAccess = this.claudeOptions.fixedFullAccess === true;
+    const isolated = fixedReadOnly || fixedFullAccess;
+    if (isolated && isCCSwitchModel(selected)) {
       throw new Error(
         "Configure a Bot Model Plan for this model. Claude Code Bot sessions do not load CC Switch credentials"
       );
     }
     const routing = claudeModelRouting(
       selected,
-      fixedReadOnly
+      isolated
         ? claudeBotQueryEnv({ ...process.env, ...this.env })
         : {
             ...process.env,
@@ -1051,13 +1063,20 @@ export class SessionRuntime {
     );
     this.activities.resetBackgroundTaskLevel();
     this.queryGeneration = generation;
-    const permissionMode = fixedReadOnly
-      ? "dontAsk"
-      : effectivePermissionMode(this.configuration.settings);
+    const permissionMode = fixedFullAccess
+      ? "bypassPermissions"
+      : fixedReadOnly
+        ? "dontAsk"
+        : effectivePermissionMode(this.configuration.settings);
     const allowBypassPermissions = !fixedReadOnly && canBypassPermissions();
+    if (fixedFullAccess && !allowBypassPermissions) {
+      throw new Error(
+        "Claude Code cannot enable Full Access under this system account"
+      );
+    }
     const querySettings = {
       ...querySettingsFromSessionSettings(this.configuration.settings),
-      ...(fixedReadOnly
+      ...(isolated
         ? {
             autoMemoryEnabled: false,
             disableAllHooks: true,
@@ -1105,7 +1124,7 @@ export class SessionRuntime {
         ? { settings: querySettings }
         : {}),
       ...overrides,
-      hooks: fixedReadOnly
+      hooks: isolated
         ? {}
         : queryGenerationHooks({
             generation,

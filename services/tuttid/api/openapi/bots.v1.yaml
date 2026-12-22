@@ -489,6 +489,9 @@ components:
           type: string
         text:
           type: string
+    BotPermission:
+      type: string
+      enum: [read-only, workspace-write, full-access]
     BotDefinition:
       type: object
       properties:
@@ -515,10 +518,7 @@ components:
         instructions:
           type: string
         permission:
-          type: string
-          enum:
-            - read-only
-            - workspace-write
+          $ref: "#/components/schemas/BotPermission"
         allowReferences:
           type: boolean
         personalAgentFile:
@@ -563,10 +563,10 @@ components:
         instructions:
           type: string
         permission:
-          type: string
-          enum:
-            - read-only
-            - workspace-write
+          $ref: "#/components/schemas/BotPermission"
+        confirmFullAccess:
+          type: boolean
+          description: Explicit confirmation of the selected Full Access ceiling in Tutti. Orca files cannot supply it.
         allowReferences:
           type: boolean
         personalAgentFile:
@@ -590,7 +590,7 @@ components:
             type: string
     BotTarget:
       type: object
-      required: [id, name, provider, workspaceWrite]
+      required: [id, name, provider, workspaceWrite, permissions]
       properties:
         id:
           type: string
@@ -600,6 +600,10 @@ components:
           type: string
         workspaceWrite:
           type: boolean
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotPermission"
         requiresExplicitCredentials:
           type: boolean
           description: The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
@@ -610,7 +614,7 @@ components:
             type: string
         unavailableReason:
           type: string
-          enum: [setup, isolation, hermes, workspace-agent]
+          enum: [setup, isolation, native-memory, hermes, workspace-agent]
     BotList:
       type: object
       properties:
@@ -653,6 +657,9 @@ components:
           type: string
         allowWrite:
           type: boolean
+          description: Legacy explicit project-write request. Never grants Full Access.
+        permission:
+          $ref: "#/components/schemas/BotPermission"
         correction:
           type: boolean
       required:
@@ -671,6 +678,8 @@ components:
           type: string
         prompt:
           type: string
+        permission:
+          $ref: "#/components/schemas/BotPermission"
         status:
           type: string
           enum:
@@ -784,6 +793,9 @@ components:
             - turn-completed
         enabled:
           type: boolean
+        allowFullAccess:
+          type: boolean
+          description: Separately authorize Full Access for this rule and the current Bot revision.
         everyMinutes:
           type: integer
         sourceSessionId:
@@ -806,6 +818,11 @@ components:
             - turn-completed
         enabled:
           type: boolean
+        allowFullAccess:
+          type: boolean
+        suspensionReason:
+          type: string
+          enum: [bot-changed, configuration-invalid]
         everyMinutes:
           type: integer
         sourceSessionId:

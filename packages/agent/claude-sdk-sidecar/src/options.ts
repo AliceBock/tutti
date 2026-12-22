@@ -72,6 +72,7 @@ export function claudeBotQueryEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 export type SidecarClaudeOptions = {
   fixedReadOnly?: boolean;
+  fixedFullAccess?: boolean;
   systemPromptAppend: string;
   planModeInstructions: string;
   allowedTools: string[];
@@ -87,24 +88,28 @@ export function sidecarClaudeOptionsFromPayload(
   payload: Record<string, unknown>
 ): SidecarClaudeOptions {
   const env = stringRecordValue(payload.env);
-  if (payload.fixedReadOnly === true) {
+  const fixedReadOnly = payload.fixedReadOnly === true;
+  const fixedFullAccess = payload.fixedFullAccess === true;
+  if (fixedReadOnly || fixedFullAccess) {
     if (!env.CLAUDE_CONFIG_DIR || !isAbsolute(env.CLAUDE_CONFIG_DIR)) {
       throw new Error(
         "Claude Code Bot requires a private configuration directory"
       );
     }
     return {
-      fixedReadOnly: true,
+      ...(fixedReadOnly ? { fixedReadOnly: true } : { fixedFullAccess: true }),
       systemPromptAppend: claudeSystemPromptAppend(
         env[claudeSystemPromptFileEnv]
       ),
       planModeInstructions: "",
       allowedTools: [],
-      disallowedTools: ["*"],
+      disallowedTools: fixedReadOnly ? ["*"] : [],
       additionalDirectories: [],
       plugins: [],
       extraArgs: { bare: null, "disable-slash-commands": null },
-      tools: [],
+      tools: fixedReadOnly
+        ? []
+        : ["Read", "Glob", "Grep", "Bash", "Edit", "Write", "NotebookEdit"],
       mcpServers: {}
     };
   }
@@ -194,7 +199,7 @@ export function claudeQueryOptionOverrides(
         : {})
     },
     tools: options.tools,
-    ...(options.fixedReadOnly
+    ...(options.fixedReadOnly || options.fixedFullAccess
       ? { settingSources: [], strictMcpConfig: true, mcpServers: {} }
       : {}),
     ...(options.allowedTools.length > 0

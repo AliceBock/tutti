@@ -66,6 +66,9 @@ func (s *Service) ListMessages(
 	agentSessionID string,
 	input ListMessagesInput,
 ) (SessionMessagesPage, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return SessionMessagesPage{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return SessionMessagesPage{}, err
 	}

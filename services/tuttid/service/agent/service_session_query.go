@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Service) Get(ctx context.Context, workspaceID string, agentSessionID string) (Session, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return Session{}, err
+	}
 	return s.get(ctx, workspaceID, agentSessionID, true)
 }
 
@@ -37,6 +40,9 @@ func (s *Service) GetDetailWithProjection(
 	projection SessionDetailProjection,
 ) (SessionDetail, error) {
 	resolveProviderCapabilities := projection != SessionDetailProjectionMessageHydration
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return SessionDetail{}, err
+	}
 	session, err := s.get(ctx, workspaceID, agentSessionID, resolveProviderCapabilities)
 	if err != nil {
 		return SessionDetail{}, err
@@ -232,6 +238,9 @@ func (s *Service) cleanupSessionResourcesWithOptions(
 }
 
 func (s *Service) SubmitInteractive(ctx context.Context, ref agenthost.InteractionRef, input agenthost.SubmitInteractiveInput) (Session, error) {
+	if err := requireBotSessionAdmission(ctx, ref.WorkspaceID, ref.AgentSessionID); err != nil {
+		return Session{}, err
+	}
 	input.Payload = clonePayload(input.Payload)
 	_, err := s.ApplicationHost().SubmitInteractive(ctx, ref, input)
 	if err != nil {

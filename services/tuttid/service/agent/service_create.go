@@ -15,6 +15,7 @@ import (
 	runtimeprep "github.com/tutti-os/tutti/packages/agent/runtimeprep"
 	"github.com/tutti-os/tutti/services/tuttid/biz/agentprovider"
 	agenttargetbiz "github.com/tutti-os/tutti/services/tuttid/biz/agenttarget"
+	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 	preferencesbiz "github.com/tutti-os/tutti/services/tuttid/biz/preferences"
 	workspacedata "github.com/tutti-os/tutti/services/tuttid/data/workspace"
 	modelgatewayservice "github.com/tutti-os/tutti/services/tuttid/service/modelgateway"
@@ -35,6 +36,9 @@ func explicitSettingValue(explicit *bool, setting *string) bool {
 // CreateWithResult creates a session while retaining the exact Turn identity
 // returned by Host for the optional initial submission.
 func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, input CreateSessionInput) (CreateSessionResult, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, input.AgentSessionID); err != nil {
+		return createSessionFailureResult(input, err)
+	}
 	workspaceID = strings.TrimSpace(workspaceID)
 	input.AgentTargetID = strings.TrimSpace(input.AgentTargetID)
 	launch, err := s.resolveCreateSessionLaunch(ctx, workspaceID, &input)
@@ -87,6 +91,12 @@ func (s *Service) CreateWithResult(ctx context.Context, workspaceID string, inpu
 	}
 	input.ConversationDetailMode = preferencesbiz.NormalizeDesktopAgentConversationDetailMode(input.ConversationDetailMode)
 	requestedPermissionModeID := strings.TrimSpace(value(input.PermissionModeID))
+	botSession := bot.IsRuntimeSessionID(input.AgentSessionID)
+	if botSession {
+		if err := requireBotRuntimePolicy(provider, requestedPermissionModeID, input.RuntimeContext); err != nil {
+			return createSessionFailureResult(input, err)
+		}
+	}
 	if input.StrictPermissionMode && requestedPermissionModeID != "" &&
 		!permissionModeConfigHasModeID(permissionConfigForProvider(provider), requestedPermissionModeID) {
 		return createSessionFailureResult(input, fmt.Errorf("%w: permission mode is unsupported by the workspace agent harness", ErrInvalidArgument))

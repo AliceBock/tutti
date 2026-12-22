@@ -13,6 +13,7 @@ import (
 type TargetChoice struct {
 	ID, Name, Provider          string
 	WorkspaceWrite              bool
+	Permissions                 []string
 	RequiresExplicitCredentials bool
 	ImportIDs                   []string
 	UnavailableReason           string
@@ -28,22 +29,13 @@ func (a DaemonAgent) ListTargets(ctx context.Context, workspaceID string) ([]Tar
 	}
 	items := make([]TargetChoice, 0, len(targets))
 	harnesses := make(map[string]TargetChoice, len(targets))
-	setupRequired := make(map[string]bool)
 	for _, target := range targets {
-		provider, reason := botHarnessAvailability(target)
-		if reason == "" && a.Sessions != nil {
-			missing, checked := setupRequired[provider]
-			if !checked {
-				missing = a.runtimeNeedsSetup(ctx, provider)
-				setupRequired[provider] = missing
-			}
-			if missing {
-				reason = "setup"
-			}
-		}
+		provider, reason := a.botHarnessAvailability(ctx, target)
+		policy := providerregistry.BotPolicy(provider)
 		item := TargetChoice{ID: target.ID, Name: target.Name, Provider: provider,
 			WorkspaceWrite:              providerregistry.SupportsBotWorkspaceWrite(provider),
-			RequiresExplicitCredentials: providerregistry.BotPolicy(provider).RequiresExplicitCredentials,
+			Permissions:                 policy.Permissions(),
+			RequiresExplicitCredentials: policy.RequiresExplicitCredentials,
 			ImportIDs:                   orcaImportIDs(target.ID, provider), UnavailableReason: reason}
 		items = append(items, item)
 		harnesses[item.ID] = item
@@ -59,6 +51,7 @@ func (a DaemonAgent) ListTargets(ctx context.Context, workspaceID string) ([]Tar
 		harness, exists := harnesses[named.Harness.AgentTargetID]
 		item := TargetChoice{ID: named.Agent.ID, Name: named.Agent.Name, Provider: harness.Provider,
 			WorkspaceWrite: harness.WorkspaceWrite, UnavailableReason: harness.UnavailableReason,
+			Permissions:                 harness.Permissions,
 			RequiresExplicitCredentials: harness.RequiresExplicitCredentials}
 		if !exists {
 			item.UnavailableReason = "workspace-agent"
@@ -94,6 +87,9 @@ func orcaImportIDs(id, provider string) []string {
 	if provider != "" && provider != ids[1] {
 		ids = append(ids, provider)
 	}
+	if provider == "acp:kimi-code" {
+		ids = append(ids, "kimi")
+	}
 	if descriptor, ok := providerregistry.Find(provider); ok {
 		ids = append(ids, descriptor.Identity.Aliases...)
 	}
@@ -109,7 +105,7 @@ func orcaRuntimeID(value string) (string, error) {
 		return "", fmt.Errorf("%w: the Orca Bot has no runtime. Choose an Agent explicitly", bot.ErrInvalid)
 	}
 	descriptor, ok := providerregistry.Find(strings.TrimPrefix(agent, "local:"))
-	if ok && descriptor.Runtime.Bot.ReadOnlyMode != "" {
+	if ok && len(descriptor.Runtime.Bot.Permissions()) != 0 {
 		return descriptor.Target.ID, nil
 	}
 	return "", fmt.Errorf("%w: Orca runtime %q cannot be selected automatically. Choose an available Bot runtime explicitly", bot.ErrInvalid, agent)

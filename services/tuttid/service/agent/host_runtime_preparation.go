@@ -9,6 +9,7 @@ import (
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	runtimeprep "github.com/tutti-os/tutti/packages/agent/runtimeprep"
 	storesqlite "github.com/tutti-os/tutti/packages/agent/store-sqlite"
+	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
 // committedSessionForkReader is deliberately read-only. A lineage row is
@@ -178,6 +179,9 @@ func (a serviceHostPreparation) Prepare(ctx context.Context, input agenthost.Run
 		Cwd: input.Cwd, Title: input.Title, Settings: settings,
 		InternalRuntimeContext: clonePayload(input.RuntimeContext), CreatedAtUnixMS: input.CreatedAtUnixMS,
 		UpdatedAtUnixMS: input.UpdatedAtUnixMS, Metadata: input.SessionMetadata,
+	}
+	if bot.IsRuntimeSessionID(persisted.ID) {
+		upgradeLegacyBotRuntimeContext(&persisted)
 	}
 	persisted = a.support.clampPersistedSessionReasoningEffortForResume(ctx, persisted)
 	prepared, err := a.support.prepareRuntimeForResume(ctx, persisted)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 )
 
@@ -41,11 +42,11 @@ func prepareDefinition(def *bot.Definition, template string, files map[string]st
 		}
 	}
 	if def.Permission == "" {
-		def.Permission = "read-only"
+		def.Permission = providerregistry.BotReadOnly
 	}
 	if def.Name == "" || strings.ContainsAny(def.Name, "\"\r\n") || def.AgentTargetID == "" || len(def.Name) > 100 || len(def.Avatar) > 128 ||
 		len(def.Role) > 2000 || len(def.Instructions) > 32000 ||
-		(def.Permission != "read-only" && def.Permission != "workspace-write") {
+		permissionRank(def.Permission) == 0 {
 		return nil, fmt.Errorf("%w: a Bot requires a name, an Agent target, and a supported permission ceiling", bot.ErrInvalid)
 	}
 	if def.PersonalAgentFile != "" && !filepath.IsAbs(def.PersonalAgentFile) {
@@ -102,7 +103,10 @@ func importOrca(def *bot.Definition, files map[string]string) error {
 	if def.Instructions == "" {
 		def.Instructions = files["SOUL.md"]
 	}
-	// Imported settings never authorize tools or unattended triggers.
-	def.Permission = "read-only"
+	// A separate explicit Tutti selection can authorize Full Access. Existing
+	// import callers and metadata retain the read-only ceiling by default.
+	if def.Permission != providerregistry.BotFullAccess {
+		def.Permission = providerregistry.BotReadOnly
+	}
 	return nil
 }

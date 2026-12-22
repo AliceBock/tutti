@@ -29,6 +29,7 @@ func (TuttiAgentPreparer) Provider() string {
 
 func (p TuttiAgentPreparer) Prepare(ctx context.Context, input ProviderPrepareInput) (result ProviderPrepareResult, err error) {
 	home := filepath.Join(input.RuntimeRoot, "tutti-agent-home")
+	restricted := input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll
 	logRuntimePrepareTrace("runtime_prepare.tutti_agent.entered", input.PrepareInput, nil)
 	if p.BeforePrepare != nil {
 		p.BeforePrepare(ctx, input.PrepareInput)
@@ -52,7 +53,7 @@ func (p TuttiAgentPreparer) Prepare(ctx context.Context, input ProviderPrepareIn
 		}
 	}()
 	var extraSkillRoots []string
-	if !input.SkipSkills {
+	if !input.SkipSkills && !restricted {
 		extraSkillRoots, err = connectorSkillRoots(input.ConnectorRoutingHints)
 		if err != nil {
 			return ProviderPrepareResult{}, err
@@ -97,7 +98,7 @@ func (p TuttiAgentPreparer) Prepare(ctx context.Context, input ProviderPrepareIn
 		}
 		env = append(env, tuttiAgentExtraSkillRootsEnv+"="+string(encodedRoots))
 	}
-	if !input.SkipSkills {
+	if !input.SkipSkills && !restricted {
 		if root := strings.TrimSpace(p.StableSystemSkillBundleRoot); root != "" {
 			root = filepath.Clean(root)
 			if !filepath.IsAbs(root) {
@@ -161,7 +162,8 @@ func prepareTuttiAgentHomeWithProjector(ctx context.Context, home string, input 
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("create tutti-agent home: %w", err)
 	}
-	cleanup, err := exposeUserTuttiAgentFilesWithProjector(ctx, home, authSource, authSourceConfigured, projector)
+	restricted := input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll
+	cleanup, err := exposeUserTuttiAgentFilesWithProjector(ctx, home, authSource, authSourceConfigured, restricted, projector)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +173,7 @@ func prepareTuttiAgentHomeWithProjector(ctx context.Context, home string, input 
 	return cleanup, nil
 }
 
-func exposeUserTuttiAgentFilesWithProjector(ctx context.Context, home string, explicitAuthSource string, explicitAuthSourceConfigured bool, projector AuthFileProjector) (func(context.Context) error, error) {
+func exposeUserTuttiAgentFilesWithProjector(ctx context.Context, home string, explicitAuthSource string, explicitAuthSourceConfigured, restricted bool, projector AuthFileProjector) (func(context.Context) error, error) {
 	if explicitAuthSourceConfigured {
 		if explicitAuthSource == "" {
 			return nil, nil
@@ -190,6 +192,9 @@ func exposeUserTuttiAgentFilesWithProjector(ctx context.Context, home string, ex
 	cleanup, err := exposeTuttiAgentAuthWithProjector(ctx, home, source, false, projector)
 	if err != nil {
 		return nil, err
+	}
+	if restricted {
+		return cleanup, nil
 	}
 	target := filepath.Join(home, "config.toml")
 	if _, err := os.Lstat(target); os.IsNotExist(err) {
@@ -255,7 +260,15 @@ func ensureTuttiAgentSessionConfig(configPath string, input PrepareInput) error 
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read tutti-agent config: %w", err)
 	}
-	next, changed := codexConfigWithProjectRootMarkersDisabled(string(contentBytes))
+	content := string(contentBytes)
+	if input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll {
+		content, err = restrictedAppServerConfig(input)
+		if err != nil {
+			return err
+		}
+	}
+	next, changed := codexConfigWithProjectRootMarkersDisabled(content)
+	changed = changed || content != string(contentBytes)
 	if tuttiNext, tuttiChanged := codexConfigWithTuttiConversationDetailMode(next, input.ConversationDetailMode); tuttiChanged {
 		next = tuttiNext
 		changed = true

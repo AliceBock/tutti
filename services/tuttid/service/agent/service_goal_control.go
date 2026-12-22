@@ -38,6 +38,9 @@ func (s *Service) AdoptProviderGoal(ctx context.Context, input agenthost.Provide
 }
 
 func (s *Service) GoalControl(ctx context.Context, input GoalControlInput) (GoalControlSessionResult, error) {
+	if err := requireBotSessionAdmission(ctx, input.WorkspaceID, input.AgentSessionID); err != nil {
+		return GoalControlSessionResult{}, err
+	}
 	result, err := s.ApplicationHost().GoalControl(ctx, agenthost.GoalControlInput{
 		WorkspaceID:        strings.TrimSpace(input.WorkspaceID),
 		AgentSessionID:     strings.TrimSpace(input.AgentSessionID),

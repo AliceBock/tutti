@@ -45,6 +45,7 @@ var (
 type testDaemon struct {
 	accessToken string
 	baseURL     string
+	requestWait time.Duration
 	cmd         *exec.Cmd
 	logPath     string
 	stateDir    string
@@ -539,7 +540,11 @@ func requestJSONWithStatus[T any](daemon *testDaemon, method string, path string
 		requestBody = bytes.NewReader(encoded)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	timeout := daemon.requestWait
+	if timeout == 0 {
+		timeout = requestTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	request, err := http.NewRequestWithContext(ctx, method, daemon.baseURL+path, requestBody)

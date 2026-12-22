@@ -1,5 +1,8 @@
 export const enAgentGuiComposer = {
   botRunning: "Running",
+  botFullAccess: "Full Access",
+  botProjectWrite: "Project writes",
+  botReadOnly: "Read-only",
   botCanceled: "Canceled",
   botCancel: "Cancel Bot call",
   botCancelFailed: "Could not cancel the Bot call",

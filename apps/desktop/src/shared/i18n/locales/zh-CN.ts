@@ -8,20 +8,21 @@ export const zhCN = {
     loading: "正在加载 Bot…",
     retryList: "加载 Bot 失败，重试",
     runtimeChoose: "选择 Agent",
-    runtimeSetupRequired:
-      "请在 Agent 设置启用 Codex 或 Claude Code，再创建 Bot",
+    runtimeSetupRequired: "请在 Agent 设置启用受支持的运行时，再创建 Bot",
     openAgentSettings: "打开 Agent 设置",
     deleteRule: "删除规则",
     runtimeReasons: {
       setup: "需要配置",
       isolation: "缺少 Bot 隔离能力",
+      "native-memory": "原生记忆隔离未验证",
       hermes: "仅支持记忆",
       "workspace-agent": "工作区 Agent 不可用"
     },
     runtimeHelp: {
       setup: "请在 Agent 设置中安装或启用此运行时，也可以选择其他运行时",
-      isolation:
-        "这个运行时可用于普通 Agent 会话，Bot 调用请选择 Codex 或 Claude Code",
+      isolation: "请选择已验证讨论隔离策略的运行时",
+      "native-memory":
+        "该运行时尚无经验证的方式关闭原生记忆，或将其按 Bot 讨论分开",
       hermes:
         "Hermes ACP 无法强制执行 Bot 工具权限上限。可为受支持的运行时启用隔离的 Hermes 记忆",
       "workspace-agent":
@@ -31,7 +32,7 @@ export const zhCN = {
       "未找到可用的 Orca 运行时（{{name}}），请明确选择运行时后继续",
     runtimeUnknown: "未指定",
     runtimeClaude:
-      "Claude Code 仅处理提供的文本。请配置 Anthropic 兼容的模型计划，或为 Tutti 提供 Claude 凭据",
+      "请配置 Anthropic 兼容的模型计划，或为 Tutti 提供 Claude API 凭据",
     skills: "导入的 Orca Skill",
     skillScope: "审阅后逐项启用文本指令。Skill 无法增加工具或授予权限。",
     skillPreview: "阅读指令",
@@ -49,6 +50,17 @@ export const zhCN = {
     materialShare: "分享到当前分组",
     hint: "在会话中以 @Bot名称 开头发消息。名称含空格时用英文双引号括起",
     error: "Bot 操作失败，请检查 Agent 设置、讨论范围或 Bot 是否正忙",
+    errors: {
+      fullAccessConfirmation: "请明确选择完整权限后继续",
+      permissionConflict: "请为本次 Bot 调用选择一种权限",
+      permissionCeiling: "本次请求超过了 Bot 的权限上限",
+      permissionUnsupported: "所选运行时无法执行此 Bot 权限",
+      sourceProjectWriteRequired:
+        "请使用允许写入该项目且已退出规划模式的来源会话",
+      sourceFullAccessRequired: "请在来源会话允许完整权限，并退出规划模式",
+      notFound: "Bot、来源会话或引用资料已不可用",
+      conflict: "Bot 正在运行或设置已改变，请等待当前调用结束或刷新"
+    },
     new: "新建 Bot",
     template: "模板",
     blank: "空白",
@@ -63,8 +75,15 @@ export const zhCN = {
     reasoning: "推理强度",
     instructions: "核心指令",
     permission: "权限上限",
+    choosePermission: "选择权限",
     readOnly: "只读",
     workspaceWrite: "明确授权后可写项目",
+    fullAccess: "完整权限",
+    fullAccessScope:
+      "完整权限允许按系统账号权限访问文件。在会话中调用时，请在正文前单独一行填写 /allow-full-access",
+    allowFullAccessCall: "本条消息允许使用完整权限",
+    allowFullAccessRule: "允许这条规则使用完整权限",
+    callPermission: "本次调用使用{{permission}}权限",
     allowReferences: "允许读取选中的消息引用",
     hermes: "读取此范围内的 Hermes 记忆",
     hermesHome: "此范围的 Hermes 主目录",
@@ -91,6 +110,12 @@ export const zhCN = {
     event: "来源轮次完成",
     minutes: "运行间隔（分钟）",
     addDisabledRule: "添加禁用的规则",
+    enableWithFullAccess: "以完整权限启用",
+    triggerSuspended: {
+      "bot-changed": "Bot 设置已变更，规则已暂停。启用前请确认规则权限",
+      "configuration-invalid":
+        "运行时、来源会话或权限已不可用，规则已暂停。启用前请检查配置"
+    },
     status: {
       running: "运行中",
       completed: "已完成",

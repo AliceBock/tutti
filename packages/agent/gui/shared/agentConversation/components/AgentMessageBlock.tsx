@@ -558,13 +558,25 @@ function BotCallStatus({
   }) => Promise<void>;
 }) {
   const [canceling, setCanceling] = useState(false);
-  const { botId, botCallId: callId, botName } = item.payload ?? {};
+  const {
+    botId,
+    botCallId: callId,
+    botName,
+    botPermission
+  } = item.payload ?? {};
   const workspaceId = item.workspaceId;
   const running = item.status === "running";
   return (
     <div className="flex items-center gap-2">
       <span role="status">
         {typeof botName === "string" ? botName : ""}
+        {botPermission === "full-access"
+          ? ` · ${translate("agentHost.agentGui.botFullAccess")}`
+          : botPermission === "workspace-write"
+            ? ` · ${translate("agentHost.agentGui.botProjectWrite")}`
+            : botPermission === "read-only"
+              ? ` · ${translate("agentHost.agentGui.botReadOnly")}`
+              : ""}
         {" · "}
         {translate(
           running

@@ -1504,24 +1504,6 @@ func (e BotCallStatus) Valid() bool {
 	}
 }
 
-// Defines values for BotDefinitionPermission.
-const (
-	BotDefinitionPermissionReadOnly       BotDefinitionPermission = "read-only"
-	BotDefinitionPermissionWorkspaceWrite BotDefinitionPermission = "workspace-write"
-)
-
-// Valid indicates whether the value is a known member of the BotDefinitionPermission enum.
-func (e BotDefinitionPermission) Valid() bool {
-	switch e {
-	case BotDefinitionPermissionReadOnly:
-		return true
-	case BotDefinitionPermissionWorkspaceWrite:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for BotExperienceState.
 const (
 	Candidate BotExperienceState = "candidate"
@@ -1606,18 +1588,21 @@ func (e BotHandoffMaterialInputKind) Valid() bool {
 	}
 }
 
-// Defines values for BotSaveInputPermission.
+// Defines values for BotPermission.
 const (
-	BotSaveInputPermissionReadOnly       BotSaveInputPermission = "read-only"
-	BotSaveInputPermissionWorkspaceWrite BotSaveInputPermission = "workspace-write"
+	BotPermissionFullAccess     BotPermission = "full-access"
+	BotPermissionReadOnly       BotPermission = "read-only"
+	BotPermissionWorkspaceWrite BotPermission = "workspace-write"
 )
 
-// Valid indicates whether the value is a known member of the BotSaveInputPermission enum.
-func (e BotSaveInputPermission) Valid() bool {
+// Valid indicates whether the value is a known member of the BotPermission enum.
+func (e BotPermission) Valid() bool {
 	switch e {
-	case BotSaveInputPermissionReadOnly:
+	case BotPermissionFullAccess:
 		return true
-	case BotSaveInputPermissionWorkspaceWrite:
+	case BotPermissionReadOnly:
+		return true
+	case BotPermissionWorkspaceWrite:
 		return true
 	default:
 		return false
@@ -1646,6 +1631,7 @@ func (e BotSaveInputTemplate) Valid() bool {
 const (
 	BotTargetUnavailableReasonHermes         BotTargetUnavailableReason = "hermes"
 	BotTargetUnavailableReasonIsolation      BotTargetUnavailableReason = "isolation"
+	BotTargetUnavailableReasonNativeMemory   BotTargetUnavailableReason = "native-memory"
 	BotTargetUnavailableReasonSetup          BotTargetUnavailableReason = "setup"
 	BotTargetUnavailableReasonWorkspaceAgent BotTargetUnavailableReason = "workspace-agent"
 )
@@ -1656,6 +1642,8 @@ func (e BotTargetUnavailableReason) Valid() bool {
 	case BotTargetUnavailableReasonHermes:
 		return true
 	case BotTargetUnavailableReasonIsolation:
+		return true
+	case BotTargetUnavailableReasonNativeMemory:
 		return true
 	case BotTargetUnavailableReasonSetup:
 		return true
@@ -1678,6 +1666,24 @@ func (e BotTriggerKind) Valid() bool {
 	case BotTriggerKindInterval:
 		return true
 	case BotTriggerKindTurnCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotTriggerSuspensionReason.
+const (
+	BotChanged           BotTriggerSuspensionReason = "bot-changed"
+	ConfigurationInvalid BotTriggerSuspensionReason = "configuration-invalid"
+)
+
+// Valid indicates whether the value is a known member of the BotTriggerSuspensionReason enum.
+func (e BotTriggerSuspensionReason) Valid() bool {
+	switch e {
+	case BotChanged:
+		return true
+	case ConfigurationInvalid:
 		return true
 	default:
 		return false
@@ -3837,16 +3843,16 @@ func (e TuttiModeLoopStateResponsePendingGate) Valid() bool {
 
 // Defines values for TuttiModePlanBudgetMode.
 const (
-	Auto  TuttiModePlanBudgetMode = "auto"
-	Fixed TuttiModePlanBudgetMode = "fixed"
+	TuttiModePlanBudgetModeAuto  TuttiModePlanBudgetMode = "auto"
+	TuttiModePlanBudgetModeFixed TuttiModePlanBudgetMode = "fixed"
 )
 
 // Valid indicates whether the value is a known member of the TuttiModePlanBudgetMode enum.
 func (e TuttiModePlanBudgetMode) Valid() bool {
 	switch e {
-	case Auto:
+	case TuttiModePlanBudgetModeAuto:
 		return true
-	case Fixed:
+	case TuttiModePlanBudgetModeFixed:
 		return true
 	default:
 		return false
@@ -6966,6 +6972,7 @@ type BotCall struct {
 	CreatedAt          time.Time                  `json:"createdAt"`
 	Error              *string                    `json:"error,omitempty"`
 	Id                 string                     `json:"id"`
+	Permission         *BotPermission             `json:"permission,omitempty"`
 	Prompt             string                     `json:"prompt"`
 	Result             *string                    `json:"result,omitempty"`
 	SourceSessionId    *string                    `json:"sourceSessionId,omitempty"`
@@ -6980,10 +6987,12 @@ type BotCallStatus string
 
 // BotCallInput defines model for BotCallInput.
 type BotCallInput struct {
+	// AllowWrite Legacy explicit project-write request. Never grants Full Access.
 	AllowWrite      *bool           `json:"allowWrite,omitempty"`
 	Continuation    *string         `json:"continuation,omitempty"`
 	Correction      *bool           `json:"correction,omitempty"`
 	Id              string          `json:"id"`
+	Permission      *BotPermission  `json:"permission,omitempty"`
 	Prompt          string          `json:"prompt"`
 	References      *[]BotReference `json:"references,omitempty"`
 	SourceSessionId *string         `json:"sourceSessionId,omitempty"`
@@ -6996,26 +7005,23 @@ type BotCallList struct {
 
 // BotDefinition defines model for BotDefinition.
 type BotDefinition struct {
-	AgentTargetId       string                  `json:"agentTargetId"`
-	AllowReferences     bool                    `json:"allowReferences"`
-	ApprovedSkills      *[]string               `json:"approvedSkills,omitempty"`
-	Avatar              *string                 `json:"avatar,omitempty"`
-	HermesMemory        *bool                   `json:"hermesMemory,omitempty"`
-	Id                  string                  `json:"id"`
-	ImportedSkills      *[]BotImportedSkill     `json:"importedSkills,omitempty"`
-	Instructions        *string                 `json:"instructions,omitempty"`
-	Model               *string                 `json:"model,omitempty"`
-	Name                string                  `json:"name"`
-	Permission          BotDefinitionPermission `json:"permission"`
-	PersonalAgentConfig *string                 `json:"personalAgentConfig,omitempty"`
-	PersonalAgentFile   *string                 `json:"personalAgentFile,omitempty"`
-	ReasoningEffort     *string                 `json:"reasoningEffort,omitempty"`
-	Revision            int                     `json:"revision"`
-	Role                *string                 `json:"role,omitempty"`
+	AgentTargetId       string              `json:"agentTargetId"`
+	AllowReferences     bool                `json:"allowReferences"`
+	ApprovedSkills      *[]string           `json:"approvedSkills,omitempty"`
+	Avatar              *string             `json:"avatar,omitempty"`
+	HermesMemory        *bool               `json:"hermesMemory,omitempty"`
+	Id                  string              `json:"id"`
+	ImportedSkills      *[]BotImportedSkill `json:"importedSkills,omitempty"`
+	Instructions        *string             `json:"instructions,omitempty"`
+	Model               *string             `json:"model,omitempty"`
+	Name                string              `json:"name"`
+	Permission          BotPermission       `json:"permission"`
+	PersonalAgentConfig *string             `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile   *string             `json:"personalAgentFile,omitempty"`
+	ReasoningEffort     *string             `json:"reasoningEffort,omitempty"`
+	Revision            int                 `json:"revision"`
+	Role                *string             `json:"role,omitempty"`
 }
-
-// BotDefinitionPermission defines model for BotDefinition.Permission.
-type BotDefinitionPermission string
 
 // BotExperience defines model for BotExperience.
 type BotExperience struct {
@@ -7101,6 +7107,9 @@ type BotMutationResult struct {
 	Deleted bool `json:"deleted"`
 }
 
+// BotPermission defines model for BotPermission.
+type BotPermission string
+
 // BotReference defines model for BotReference.
 type BotReference struct {
 	MessageId string  `json:"messageId"`
@@ -7109,30 +7118,30 @@ type BotReference struct {
 
 // BotSaveInput defines model for BotSaveInput.
 type BotSaveInput struct {
-	AgentTargetId       *string                 `json:"agentTargetId,omitempty"`
-	AllowReferences     *bool                   `json:"allowReferences,omitempty"`
-	ApprovedSkills      *[]string               `json:"approvedSkills,omitempty"`
-	Avatar              *string                 `json:"avatar,omitempty"`
-	ExpectedRevision    *int                    `json:"expectedRevision,omitempty"`
-	HermesMemory        *bool                   `json:"hermesMemory,omitempty"`
-	Id                  *string                 `json:"id,omitempty"`
-	Instructions        *string                 `json:"instructions,omitempty"`
-	Model               *string                 `json:"model,omitempty"`
-	Name                *string                 `json:"name,omitempty"`
-	OrcaFiles           *map[string]string      `json:"orcaFiles,omitempty"`
-	Permission          *BotSaveInputPermission `json:"permission,omitempty"`
-	PersonalAgentConfig *string                 `json:"personalAgentConfig,omitempty"`
-	PersonalAgentFile   *string                 `json:"personalAgentFile,omitempty"`
-	ReasoningEffort     *string                 `json:"reasoningEffort,omitempty"`
-	Role                *string                 `json:"role,omitempty"`
-	Template            *BotSaveInputTemplate   `json:"template,omitempty"`
+	AgentTargetId   *string   `json:"agentTargetId,omitempty"`
+	AllowReferences *bool     `json:"allowReferences,omitempty"`
+	ApprovedSkills  *[]string `json:"approvedSkills,omitempty"`
+	Avatar          *string   `json:"avatar,omitempty"`
+
+	// ConfirmFullAccess Explicit confirmation of the selected Full Access ceiling in Tutti. Orca files cannot supply it.
+	ConfirmFullAccess   *bool                 `json:"confirmFullAccess,omitempty"`
+	ExpectedRevision    *int                  `json:"expectedRevision,omitempty"`
+	HermesMemory        *bool                 `json:"hermesMemory,omitempty"`
+	Id                  *string               `json:"id,omitempty"`
+	Instructions        *string               `json:"instructions,omitempty"`
+	Model               *string               `json:"model,omitempty"`
+	Name                *string               `json:"name,omitempty"`
+	OrcaFiles           *map[string]string    `json:"orcaFiles,omitempty"`
+	Permission          *BotPermission        `json:"permission,omitempty"`
+	PersonalAgentConfig *string               `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile   *string               `json:"personalAgentFile,omitempty"`
+	ReasoningEffort     *string               `json:"reasoningEffort,omitempty"`
+	Role                *string               `json:"role,omitempty"`
+	Template            *BotSaveInputTemplate `json:"template,omitempty"`
 
 	// WorkspaceId Required when saving a named workspace Agent as the Bot runtime.
 	WorkspaceId *string `json:"workspaceId,omitempty"`
 }
-
-// BotSaveInputPermission defines model for BotSaveInput.Permission.
-type BotSaveInputPermission string
 
 // BotSaveInputTemplate defines model for BotSaveInput.Template.
 type BotSaveInputTemplate string
@@ -7142,9 +7151,10 @@ type BotTarget struct {
 	Id string `json:"id"`
 
 	// ImportIds Orca runtime identifiers accepted for this built-in or extension target.
-	ImportIds *[]string `json:"importIds,omitempty"`
-	Name      string    `json:"name"`
-	Provider  string    `json:"provider"`
+	ImportIds   *[]string       `json:"importIds,omitempty"`
+	Name        string          `json:"name"`
+	Permissions []BotPermission `json:"permissions"`
+	Provider    string          `json:"provider"`
 
 	// RequiresExplicitCredentials The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
 	RequiresExplicitCredentials *bool                       `json:"requiresExplicitCredentials,omitempty"`
@@ -7157,20 +7167,27 @@ type BotTargetUnavailableReason string
 
 // BotTrigger defines model for BotTrigger.
 type BotTrigger struct {
-	Enabled         bool           `json:"enabled"`
-	EveryMinutes    *int           `json:"everyMinutes,omitempty"`
-	Id              string         `json:"id"`
-	Kind            BotTriggerKind `json:"kind"`
-	NextAt          *time.Time     `json:"nextAt,omitempty"`
-	Prompt          string         `json:"prompt"`
-	SourceSessionId *string        `json:"sourceSessionId,omitempty"`
+	AllowFullAccess  *bool                       `json:"allowFullAccess,omitempty"`
+	Enabled          bool                        `json:"enabled"`
+	EveryMinutes     *int                        `json:"everyMinutes,omitempty"`
+	Id               string                      `json:"id"`
+	Kind             BotTriggerKind              `json:"kind"`
+	NextAt           *time.Time                  `json:"nextAt,omitempty"`
+	Prompt           string                      `json:"prompt"`
+	SourceSessionId  *string                     `json:"sourceSessionId,omitempty"`
+	SuspensionReason *BotTriggerSuspensionReason `json:"suspensionReason,omitempty"`
 }
 
 // BotTriggerKind defines model for BotTrigger.Kind.
 type BotTriggerKind string
 
+// BotTriggerSuspensionReason defines model for BotTrigger.SuspensionReason.
+type BotTriggerSuspensionReason string
+
 // BotTriggerInput defines model for BotTriggerInput.
 type BotTriggerInput struct {
+	// AllowFullAccess Separately authorize Full Access for this rule and the current Bot revision.
+	AllowFullAccess *bool               `json:"allowFullAccess,omitempty"`
 	Enabled         bool                `json:"enabled"`
 	EveryMinutes    *int                `json:"everyMinutes,omitempty"`
 	Id              *string             `json:"id,omitempty"`

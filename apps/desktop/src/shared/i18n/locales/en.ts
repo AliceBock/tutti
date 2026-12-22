@@ -7,20 +7,22 @@ export const en = {
     retryList: "Couldn’t load Bots. Retry",
     runtimeChoose: "Choose an Agent",
     runtimeSetupRequired:
-      "Enable Codex or Claude Code in Agent settings to create a Bot.",
+      "Enable a supported runtime in Agent settings to create a Bot.",
     openAgentSettings: "Open Agent settings",
     deleteRule: "Delete rule",
     runtimeReasons: {
       setup: "setup required",
       isolation: "Bot isolation unavailable",
+      "native-memory": "native memory isolation unverified",
       hermes: "memory only",
       "workspace-agent": "workspace Agent unavailable"
     },
     runtimeHelp: {
       setup:
         "Enable or install this runtime in Agent settings, or choose another runtime.",
-      isolation:
-        "This runtime is available for ordinary Agent sessions. Select Codex or Claude Code for Bot calls.",
+      isolation: "Choose a runtime with a verified Bot discussion policy.",
+      "native-memory":
+        "The runtime has no verified way to disable or separate native memory across Bot discussions.",
       hermes:
         "Hermes ACP cannot enforce the Bot tool ceiling. You can enable scoped Hermes memory with a supported runtime.",
       "workspace-agent":
@@ -30,7 +32,7 @@ export const en = {
       "The Orca runtime ({{name}}) did not match an available choice. Select a runtime to continue.",
     runtimeUnknown: "unspecified",
     runtimeClaude:
-      "Claude Code uses only the supplied text. Configure an Anthropic-compatible Model Plan or provide a Claude credential to Tutti.",
+      "Configure an Anthropic-compatible Model Plan or provide a Claude API credential to Tutti.",
     skills: "Imported Orca Skills",
     skillScope:
       "Review and enable individual text instructions. A Skill cannot add tools or permissions.",
@@ -52,6 +54,21 @@ export const en = {
     hint: "In a conversation, start a message with @BotName. Use quotes around names containing spaces.",
     error:
       "Bot operation failed. Check Agent Settings, the discussion scope, or whether the Bot is busy.",
+    errors: {
+      fullAccessConfirmation: "Select Full Access explicitly to continue.",
+      permissionConflict: "Choose one permission for this Bot call.",
+      permissionCeiling: "This request exceeds the Bot’s permission ceiling.",
+      permissionUnsupported:
+        "The selected runtime cannot enforce this Bot permission.",
+      sourceProjectWriteRequired:
+        "Use a source session that allows writes in the project and is outside Plan mode.",
+      sourceFullAccessRequired:
+        "Use a source session with Full Access and exit Plan mode.",
+      notFound:
+        "The Bot, source conversation, or referenced item is unavailable.",
+      conflict:
+        "The Bot is busy or its settings have changed. Refresh or wait for the current call."
+    },
     new: "New Bot",
     template: "Template",
     blank: "Blank",
@@ -66,8 +83,15 @@ export const en = {
     reasoning: "Reasoning effort",
     instructions: "Core instructions",
     permission: "Permission ceiling",
+    choosePermission: "Choose a permission",
     readOnly: "Read-only",
     workspaceWrite: "Project writes with explicit permission",
+    fullAccess: "Full Access",
+    fullAccessScope:
+      "Full Access permits file access under your system account. In a conversation, put /allow-full-access before the request on its own line.",
+    allowFullAccessCall: "Allow Full Access for this message",
+    allowFullAccessRule: "Allow Full Access for this rule",
+    callPermission: "This call uses {{permission}}",
     allowReferences: "Allow selected message references",
     hermes: "Use scoped Hermes memory",
     hermesHome: "Scoped Hermes home",
@@ -94,6 +118,13 @@ export const en = {
     event: "Source turn completed",
     minutes: "Minutes between runs",
     addDisabledRule: "Add disabled rule",
+    enableWithFullAccess: "Enable with Full Access",
+    triggerSuspended: {
+      "bot-changed":
+        "Paused because Bot settings changed. Review the rule’s permission before enabling it.",
+      "configuration-invalid":
+        "Paused because the runtime, source, or permission is unavailable. Review the rule before enabling it."
+    },
     status: {
       running: "Running",
       completed: "Completed",

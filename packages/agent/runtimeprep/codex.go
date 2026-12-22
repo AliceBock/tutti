@@ -411,16 +411,9 @@ func ensureCodexSessionConfig(configPath string, input PrepareInput) error {
 	if input.CommandCapabilityProjection != nil && input.CommandCapabilityProjection.DenyAll {
 		// A dedicated session does not inherit user MCP servers, plugins, or
 		// skills. Its model plan is still projected below by the normal path.
-		content = "web_search = \"disabled\"\n[features]\nmulti_agent = false\nmemories = false\nunified_exec = false\n"
-		if instructions := strings.TrimSpace(input.AgentInstructions); instructions != "" {
-			quoted, err := json.Marshal(instructions)
-			if err != nil {
-				return fmt.Errorf("encode scoped Agent instructions: %w", err)
-			}
-			content = "developer_instructions = " + string(quoted) + "\n" + content
-		}
-		if input.PermissionModeID == "read-only" {
-			content += "shell_tool = false\n"
+		content, err = restrictedAppServerConfig(input)
+		if err != nil {
+			return err
 		}
 	}
 	next, changed := codexConfigWithProjectRootMarkersDisabled(content)
@@ -463,6 +456,21 @@ func ensureCodexSessionConfig(configPath string, input PrepareInput) error {
 		return fmt.Errorf("write codex config: %w", err)
 	}
 	return nil
+}
+
+func restrictedAppServerConfig(input PrepareInput) (string, error) {
+	content := "web_search = \"disabled\"\n[features]\nmulti_agent = false\nmemories = false\nunified_exec = false\n"
+	if instructions := strings.TrimSpace(input.AgentInstructions); instructions != "" {
+		quoted, err := json.Marshal(instructions)
+		if err != nil {
+			return "", fmt.Errorf("encode scoped Agent instructions: %w", err)
+		}
+		content = "developer_instructions = " + string(quoted) + "\n" + content
+	}
+	if input.PermissionModeID == "read-only" {
+		content += "shell_tool = false\n"
+	}
+	return content, nil
 }
 
 // codexConfigWithTuttiWindowsSandbox pins Tutti-owned Codex session homes to

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	tuttiapi "github.com/tutti-os/tutti/services/tuttid/api"
+	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
 	workspacebiz "github.com/tutti-os/tutti/services/tuttid/biz/workspace"
 	tuttitypes "github.com/tutti-os/tutti/services/tuttid/types"
 )
@@ -31,13 +32,25 @@ func NewHTTPServer(spec ListenerSpec, routes Routes) *http.Server {
 		func(r *http.Request, token string) bool {
 			return authorizeWorkspaceAppServerToken(r, token, spec.AccessToken)
 		},
-		NewMux(routes),
+		privateBotSessions(NewMux(routes)),
 	)
 
 	return &http.Server{
 		Addr:    spec.Addr,
 		Handler: tuttitypes.WithCORS(handler),
 	}
+}
+
+func privateBotSessions(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		if len(path) >= 5 && path[0] == "v1" && path[1] == "workspaces" &&
+			(path[3] == "agent-sessions" || path[3] == "deleted-agent-sessions") && bot.IsRuntimeSessionID(path[4]) {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func authorizeWorkspaceAppServerToken(r *http.Request, token string, accessToken string) bool {

@@ -13,6 +13,9 @@ import (
 )
 
 func (s *Service) SendInput(ctx context.Context, workspaceID string, agentSessionID string, input SendInput) (SendInputResult, error) {
+	if err := requireBotSessionAdmission(ctx, workspaceID, agentSessionID); err != nil {
+		return SendInputResult{}, err
+	}
 	if input.Guidance && strings.TrimSpace(input.TurnID) == "" {
 		// The service is the cross-process boundary. Guidance must carry the
 		// canonical Turn captured by the caller. A durable claim can recover a

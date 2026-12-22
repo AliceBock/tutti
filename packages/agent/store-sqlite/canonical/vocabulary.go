@@ -12,6 +12,10 @@ const ProviderResumeCheckpointRuntimeContextKey = "providerResumeCheckpoint"
 // the tool authority assigned to a restricted session.
 const FixedToolAuthorityRuntimeContextKey = "fixedToolAuthority"
 
+// BotMemoryIsolationRuntimeContextKey carries the daemon-selected discussion
+// memory strategy through canonical runtime preparation and process recovery.
+const BotMemoryIsolationRuntimeContextKey = "botMemoryIsolation"
+
 const (
 	SessionKindRoot  = "root"
 	SessionKindChild = "child"

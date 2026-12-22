@@ -41,24 +41,25 @@ type botFailure struct{ err error }
 
 func (failure botFailure) write(w http.ResponseWriter) error {
 	var detail *apierrors.ProtocolError
+	var rejection bot.Rejection
+	status := http.StatusBadRequest
 	switch {
 	case errors.Is(failure.err, bot.ErrMissing), errors.Is(failure.err, handoffsharing.ErrGroupNotFound):
-		w.WriteHeader(http.StatusNotFound)
-		return nil
+		status = http.StatusNotFound
+		detail = apierrors.WorkspaceNotFound("bot_not_found")
 	case errors.Is(failure.err, bot.ErrConflict), errors.Is(failure.err, handoffsharing.ErrConflict):
-		w.WriteHeader(http.StatusConflict)
-		return nil
+		status = http.StatusConflict
+		detail = apierrors.InvalidRequest("bot_conflict")
+	case errors.As(failure.err, &rejection):
+		detail = apierrors.InvalidRequest(rejection.Reason, apierrors.WithDeveloperMessage(rejection.Detail))
 	case errors.Is(failure.err, bot.ErrInvalid), errors.Is(failure.err, handoffsharing.ErrInvalidMaterials):
 		detail = apierrors.InvalidRequest("invalid_bot_operation", apierrors.WithDeveloperMessage(failure.err.Error()))
 	default:
+		status = http.StatusServiceUnavailable
 		detail = apierrors.ServiceUnavailable("bot_service_unavailable")
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if errors.Is(failure.err, bot.ErrInvalid) || errors.Is(failure.err, handoffsharing.ErrInvalidMaterials) {
-		w.WriteHeader(http.StatusBadRequest)
-	} else {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}
+	w.WriteHeader(status)
 	return json.NewEncoder(w).Encode(protocolErrorResponse(detail))
 }
 
@@ -94,14 +95,15 @@ func botDefinition(item bot.Definition) generated.BotDefinition {
 	return generated.BotDefinition{Id: item.ID, Revision: item.Revision, Name: item.Name, Avatar: botOptional(item.Avatar),
 		Role: botOptional(item.Role), AgentTargetId: item.AgentTargetID, Model: botOptional(item.Model),
 		ReasoningEffort: botOptional(item.ReasoningEffort), Instructions: botOptional(item.Instructions),
-		Permission: generated.BotDefinitionPermission(item.Permission), AllowReferences: item.AllowReferences,
+		Permission: generated.BotPermission(item.Permission), AllowReferences: item.AllowReferences,
 		PersonalAgentFile: botOptional(item.PersonalAgentFile), HermesMemory: botOptional(item.HermesMemory),
 		PersonalAgentConfig: botOptional(item.PersonalAgentConfig), ApprovedSkills: &item.ApprovedSkills, ImportedSkills: &skills}
 }
 
 func botCall(item bot.Call) generated.BotCall {
 	return generated.BotCall{Id: item.ID, BotId: item.BotID, BotName: item.BotName, Prompt: item.Prompt,
-		Status: generated.BotCallStatus(item.Status), SourceSessionId: botOptional(item.SourceSessionID),
+		Permission: botOptional(generated.BotPermission(item.Permission)),
+		Status:     generated.BotCallStatus(item.Status), SourceSessionId: botOptional(item.SourceSessionID),
 		Error: botOptional(item.Error), Result: botOptional(item.Result), CreatedAt: item.CreatedAt,
 		ContinuationStatus: botOptional(generated.BotCallContinuationStatus(item.ContinuationStatus))}
 }
@@ -114,7 +116,9 @@ func botExperience(item bot.Experience) generated.BotExperience {
 func botTrigger(item bot.Trigger) generated.BotTrigger {
 	return generated.BotTrigger{Id: item.ID, Prompt: item.Prompt, Kind: generated.BotTriggerKind(item.Kind),
 		Enabled: item.Enabled, EveryMinutes: botOptional(item.EveryMinutes), NextAt: item.NextAt,
-		SourceSessionId: botOptional(item.SourceSessionID)}
+		AllowFullAccess:  botOptional(item.AllowFullAccess),
+		SuspensionReason: botOptional(generated.BotTriggerSuspensionReason(item.SuspensionReason)),
+		SourceSessionId:  botOptional(item.SourceSessionID)}
 }
 
 func (failure botFailure) VisitListBotsResponse(w http.ResponseWriter) error { return failure.write(w) }
@@ -146,7 +150,12 @@ func (api DaemonAPI) ListBotTargets(ctx context.Context, request generated.ListB
 	}
 	targets := make([]generated.BotTarget, 0, len(items))
 	for _, item := range items {
+		permissions := make([]generated.BotPermission, 0, len(item.Permissions))
+		for _, permission := range item.Permissions {
+			permissions = append(permissions, generated.BotPermission(permission))
+		}
 		target := generated.BotTarget{Id: item.ID, Name: item.Name, Provider: item.Provider, WorkspaceWrite: item.WorkspaceWrite,
+			Permissions:                 permissions,
 			UnavailableReason:           botOptional(generated.BotTargetUnavailableReason(item.UnavailableReason)),
 			RequiresExplicitCredentials: botOptional(item.RequiresExplicitCredentials)}
 		if len(item.ImportIDs) != 0 {
@@ -164,6 +173,9 @@ func (api DaemonAPI) SaveBot(ctx context.Context, request generated.SaveBotReque
 	body := request.Body
 	if body == nil {
 		return botFailure{bot.ErrInvalid}, nil
+	}
+	if botValue(body.Permission) == generated.BotPermissionFullAccess && !botValue(body.ConfirmFullAccess) {
+		return botFailure{bot.ErrFullAccessConfirmation}, nil
 	}
 	definition := bot.Definition{
 		ID: botValue(body.Id), Name: botValue(body.Name), Avatar: botValue(body.Avatar),
@@ -227,7 +239,8 @@ func (api DaemonAPI) StartBotCall(ctx context.Context, request generated.StartBo
 		return botFailure{bot.ErrInvalid}, nil
 	}
 	input := bot.CallInput{ID: body.Id, Prompt: body.Prompt, SourceSessionID: botValue(body.SourceSessionId),
-		Continuation: botValue(body.Continuation), AllowWrite: botValue(body.AllowWrite), Correction: botValue(body.Correction)}
+		Continuation: botValue(body.Continuation), AllowWrite: botValue(body.AllowWrite),
+		Permission: string(botValue(body.Permission)), Correction: botValue(body.Correction)}
 	for _, ref := range botValue(body.References) {
 		input.References = append(input.References, bot.Reference{MessageID: ref.MessageId, SessionID: botValue(ref.SessionId)})
 	}
@@ -326,7 +339,8 @@ func (api DaemonAPI) SaveBotTrigger(ctx context.Context, request generated.SaveB
 	}
 	item, err := api.Bots.SaveTrigger(ctx, request.WorkspaceId, request.BotId, bot.Trigger{
 		ID: botValue(body.Id), Kind: string(body.Kind), Enabled: body.Enabled, EveryMinutes: botValue(body.EveryMinutes),
-		Prompt: body.Prompt, SourceSessionID: botValue(body.SourceSessionId),
+		AllowFullAccess: botValue(body.AllowFullAccess),
+		Prompt:          body.Prompt, SourceSessionID: botValue(body.SourceSessionId),
 	})
 	if err != nil {
 		return botFailure{err}, nil

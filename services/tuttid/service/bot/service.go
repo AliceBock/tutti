@@ -32,7 +32,7 @@ type Store interface {
 }
 
 type Agent interface {
-	Scope(context.Context, string, string) (bot.Scope, string, error)
+	Scope(context.Context, string, string) (bot.Scope, SourceAuthority, error)
 	ListTargets(context.Context, string) ([]TargetChoice, error)
 	ResolveTarget(context.Context, string, string) (Target, error)
 	Reference(context.Context, bot.Scope, bot.Reference) (string, error)
@@ -42,9 +42,11 @@ type Agent interface {
 }
 
 type Target struct {
-	Provider  string
-	HarnessID string
-	Revision  int64
+	Provider   string
+	HarnessID  string
+	Revision   int64
+	LaunchRef  string
+	Executable string
 }
 
 type Execution struct {
@@ -111,8 +113,12 @@ func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.D
 	if err != nil {
 		return bot.Definition{}, err
 	}
-	if definition.Permission == "workspace-write" && !providerregistry.SupportsBotWorkspaceWrite(target.Provider) {
-		return bot.Definition{}, fmt.Errorf("%w: the selected Agent cannot run a Bot with project writes", bot.ErrInvalid)
+	policy := providerregistry.BotPolicy(target.Provider)
+	if policy.Mode(definition.Permission) == "" {
+		if definition.Permission == providerregistry.BotReadOnly && policy.Mode(providerregistry.BotFullAccess) != "" {
+			return bot.Definition{}, bot.ErrFullAccessConfirmation
+		}
+		return bot.Definition{}, bot.Reject("bot_permission_unsupported", "the selected Agent cannot enforce this Bot permission")
 	}
 	if definition.ID == "" {
 		definition.ID = uuid.NewString()
@@ -136,6 +142,11 @@ func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.D
 			return fmt.Errorf("%w: cancel the running calls before editing", bot.ErrConflict)
 		}
 		definition.Revision = expected + 1
+		for i := range state.Triggers {
+			if state.Triggers[i].AllowFullAccess {
+				suspendTrigger(&state.Triggers[i], "bot-changed")
+			}
+		}
 		if imported != nil {
 			state.ImportedFiles = maps.Clone(imported)
 		}
@@ -185,7 +196,7 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 	if input.SourceSessionID == "" && (input.Continuation != "" || input.AllowWrite || len(input.References) > 0) {
 		return bot.Call{}, fmt.Errorf("%w: references, writes and continuation require a source session", bot.ErrInvalid)
 	}
-	scope, cwd, err := s.Agent.Scope(ctx, workspaceID, input.SourceSessionID)
+	scope, source, err := s.Agent.Scope(ctx, workspaceID, input.SourceSessionID)
 	if err != nil {
 		return bot.Call{}, err
 	}
@@ -196,54 +207,47 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 	if previous := findCall(&state, workspaceID, input.ID); previous != nil {
 		return replayCall(previous, input)
 	}
+	target, err := s.Agent.ResolveTarget(ctx, workspaceID, state.Definition.AgentTargetID)
+	if err != nil {
+		return bot.Call{}, err
+	}
+	if trigger != nil && trigger.AllowFullAccess {
+		if trigger.AuthorizedRevision != state.Definition.Revision {
+			return bot.Call{}, bot.ErrFullAccessConfirmation
+		}
+	}
+	permission, cwd, err := resolveCallPermission(input, state.Definition.Permission, source, providerregistry.BotPolicy(target.Provider))
+	if err != nil {
+		return bot.Call{}, err
+	}
 	skills, err := approvedSkillInstructions(state.ImportedFiles, state.Definition.ApprovedSkills)
 	if err != nil {
 		return bot.Call{}, err
 	}
 	state.Definition.Instructions += skills
+	state.Definition.Instructions += "\n\nUse only this discussion and the material Tutti provides when recalling conversations and memory. " +
+		"Do not search stored Agent transcripts or private memory from another discussion. " +
+		"When explicitly asked to read a project file, use the specified path within the current call's authority."
 	prompt, err := s.prompt(ctx, state, scope, input)
 	if err != nil {
 		return bot.Call{}, err
 	}
-	permission := "read-only"
-	if input.AllowWrite {
-		if state.Definition.Permission != "workspace-write" || cwd == "" {
-			return bot.Call{}, fmt.Errorf("%w: the Bot and source workspace must both allow writes", bot.ErrInvalid)
-		}
-		permission = "workspace-write"
-	} else {
-		cwd = ""
-	}
 	record := bot.CallRecord{
 		Call: bot.Call{ID: input.ID, BotID: botID, BotName: state.Definition.Name,
-			SourceSessionID: input.SourceSessionID, Prompt: input.Prompt, Status: "running", CreatedAt: time.Now().UTC()},
-		Input: input, Scope: scope, Revision: state.Definition.Revision,
+			SourceSessionID: input.SourceSessionID, Prompt: input.Prompt, Permission: permission,
+			Status: "running", CreatedAt: time.Now().UTC()},
+		Input: input, Scope: scope, Revision: state.Definition.Revision, ContextEpoch: state.ContextEpoch,
+		WorkingDirectory: cwd,
 	}
 	materials, err := s.allowedHandoffMaterials(ctx, scope, input.SourceSessionID, state.Definition.AllowReferences)
 	if err != nil {
 		return bot.Call{}, err
 	}
 	record.MaterialEpoch = materialEpoch(materials)
-	target, err := s.Agent.ResolveTarget(ctx, workspaceID, state.Definition.AgentTargetID)
-	if err != nil {
-		return bot.Call{}, err
-	}
-	if input.AllowWrite && !providerregistry.SupportsBotWorkspaceWrite(target.Provider) {
-		return bot.Call{}, fmt.Errorf("%w: the selected Agent cannot run a Bot with project writes", bot.ErrInvalid)
-	}
 	// A scope, definition revision, working directory and authority tuple never
 	// resumes a provider conversation created under a different tuple.
-	parts := []any{scope, record.Revision, state.ContextEpoch, cwd, permission}
-	if scope.Kind == "handoff" {
-		parts = append(parts, record.MaterialEpoch)
-	}
-	if target.Revision != 0 {
-		parts = append(parts, target)
-	}
-	key, err := json.Marshal(parts)
-	if err != nil {
-		return bot.Call{}, err
-	}
+	legacyKey := legacyBotRuntimeKey(record, target)
+	record.RuntimeKey = botRuntimeKey(record, target)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ctx.Err() != nil {
@@ -268,7 +272,11 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 		if current.Sessions == nil {
 			current.Sessions = make(map[string]string)
 		}
-		sessionKey := string(key)
+		sessionKey := record.RuntimeKey
+		if current.Sessions[sessionKey] == "" && legacyKey != "" && current.Sessions[legacyKey] != "" {
+			current.Sessions[sessionKey] = current.Sessions[legacyKey]
+			delete(current.Sessions, legacyKey)
+		}
 		if current.Sessions[sessionKey] == "" {
 			current.Sessions[sessionKey] = "bot-" + uuid.NewString()
 		}
@@ -293,6 +301,38 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 		Target: target, Definition: state.Definition, Call: record, WorkingDirectory: cwd, Permission: permission, Prompt: prompt,
 	})
 	return record.Call, nil
+}
+
+func botRuntimeKey(record bot.CallRecord, target Target) string {
+	parts := []any{record.Scope, record.Revision, record.ContextEpoch, record.WorkingDirectory,
+		record.Permission, target, providerregistry.BotPolicy(target.Provider)}
+	if record.Scope.Kind == "handoff" {
+		parts = append(parts, record.MaterialEpoch)
+	}
+	key, _ := json.Marshal(parts)
+	return string(key)
+}
+
+func legacyBotRuntimeKey(record bot.CallRecord, target Target) string {
+	if record.Permission != providerregistry.BotReadOnly && record.Permission != providerregistry.BotWorkspaceWrite {
+		return ""
+	}
+	if target.Provider != providerregistry.CodexProviderID && target.Provider != providerregistry.ClaudeCodeProviderID {
+		return ""
+	}
+	parts := []any{record.Scope, record.Revision, record.ContextEpoch, record.WorkingDirectory, record.Permission}
+	if record.Scope.Kind == "handoff" {
+		parts = append(parts, record.MaterialEpoch)
+	}
+	if target.Revision != 0 {
+		parts = append(parts, struct {
+			Provider  string
+			HarnessID string
+			Revision  int64
+		}{target.Provider, target.HarnessID, target.Revision})
+	}
+	key, _ := json.Marshal(parts)
+	return string(key)
 }
 
 func activeKey(call bot.CallRecord) string {
@@ -368,34 +408,32 @@ func (s *Service) run(ctx context.Context, cancel context.CancelFunc, exec Execu
 		s.report(ctx, record)
 	}
 	var result string
-	currentMaterials, runErr := s.allowedHandoffMaterials(ctx, record.Scope, record.SourceSessionID, exec.Definition.AllowReferences)
-	if runErr == nil && materialEpoch(currentMaterials) != record.MaterialEpoch {
-		runErr = fmt.Errorf("%w: shared Handoff material changed before the Bot started", bot.ErrConflict)
-	}
+	runErr := s.checkCallContext(ctx, record, exec.Definition, exec.Target)
 	if runErr == nil {
 		result, runErr = s.Agent.Execute(ctx, exec)
 	}
 	finalCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer stop()
-	// A reference set authorized under another scope must never appear in the
-	// destination after its membership has changed during execution.
-	currentScope, _, scopeErr := s.Agent.Scope(finalCtx, record.Scope.WorkspaceID, record.SourceSessionID)
-	if runErr == nil && (scopeErr != nil || currentScope != record.Scope) {
-		runErr = fmt.Errorf("the source discussion changed while the Bot was running")
-	}
-	if runErr == nil {
-		currentMaterials, err := s.allowedHandoffMaterials(finalCtx, record.Scope, record.SourceSessionID, exec.Definition.AllowReferences)
-		if err != nil || materialEpoch(currentMaterials) != record.MaterialEpoch {
-			runErr = fmt.Errorf("%w: shared Handoff material changed while the Bot was running", bot.ErrConflict)
-		}
+	invalidated := s.checkCallContext(finalCtx, record, exec.Definition, exec.Target)
+	if invalidated != nil {
+		runErr = invalidated
 	}
 	err := s.Store.MutateBotState(finalCtx, record.BotID, func(state *bot.State) error {
 		stored := findCall(state, record.Scope.WorkspaceID, record.ID)
 		if stored == nil {
 			return bot.ErrMissing
 		}
+		contextChanged := invalidated != nil || state.ContextEpoch != record.ContextEpoch || state.Definition.Revision != record.Revision
+		if contextChanged {
+			maps.DeleteFunc(state.Sessions, func(_ string, sessionID string) bool {
+				return sessionID == stored.TargetSessionID
+			})
+			delete(state.MaterialCursors, stored.TargetSessionID)
+		}
 		if stored.Status == "running" {
 			switch {
+			case contextChanged:
+				stored.Status, stored.Error = "failed", "Bot context changed while the call was running"
 			case ctx.Err() != nil:
 				stored.Status, stored.Error = "failed", "Bot runtime timed out or disconnected"
 			case runErr != nil:
@@ -427,7 +465,9 @@ func (s *Service) run(ctx context.Context, cancel context.CancelFunc, exec Execu
 	s.report(finalCtx, record)
 	if record.ContinuationStatus == "pending" {
 		status := "submitted"
-		if err := s.Agent.Continue(finalCtx, record); err != nil {
+		if err := s.checkCallContext(finalCtx, record, exec.Definition, exec.Target); err != nil {
+			status = "interrupted"
+		} else if err := s.Agent.Continue(finalCtx, record); err != nil {
 			status = "failed"
 		}
 		err = s.Store.MutateBotState(finalCtx, record.BotID, func(state *bot.State) error {
@@ -448,9 +488,76 @@ func (s *Service) run(ctx context.Context, cancel context.CancelFunc, exec Execu
 	}
 }
 
+func (s *Service) checkCallContext(ctx context.Context, record bot.CallRecord, definition bot.Definition, target Target) error {
+	currentScope, source, err := s.Agent.Scope(ctx, record.Scope.WorkspaceID, record.SourceSessionID)
+	if err != nil || currentScope != record.Scope {
+		return fmt.Errorf("%w: the source discussion changed during the Bot call", bot.ErrConflict)
+	}
+	permission, cwd, err := resolveCallPermission(record.Input, definition.Permission, source, providerregistry.BotPolicy(target.Provider))
+	if err != nil || permission != record.Permission || cwd != record.WorkingDirectory {
+		return fmt.Errorf("%w: the source permission changed during the Bot call", bot.ErrConflict)
+	}
+	materials, err := s.allowedHandoffMaterials(ctx, record.Scope, record.SourceSessionID, definition.AllowReferences)
+	if err != nil || materialEpoch(materials) != record.MaterialEpoch {
+		return fmt.Errorf("%w: shared Handoff material changed during the Bot call", bot.ErrConflict)
+	}
+	for _, ref := range record.Input.References {
+		if ref.SessionID == "" {
+			ref.SessionID = record.SourceSessionID
+		}
+		if _, err := s.Agent.Reference(ctx, record.Scope, ref); err != nil {
+			return fmt.Errorf("%w: a quoted message is no longer available in this discussion", bot.ErrConflict)
+		}
+	}
+	state, err := s.Store.ReadBotState(ctx, record.BotID)
+	if err != nil || state.ContextEpoch != record.ContextEpoch || state.Definition.Revision != record.Revision {
+		return fmt.Errorf("%w: the Bot context changed during this call", bot.ErrConflict)
+	}
+	if record.ContinuationStatus == "pending" {
+		current := findCall(&state, record.Scope.WorkspaceID, record.ID)
+		if current == nil || current.Status != "completed" || current.ContinuationStatus != "pending" {
+			return fmt.Errorf("%w: the Bot continuation was invalidated", bot.ErrConflict)
+		}
+	}
+	currentTarget, err := s.Agent.ResolveTarget(ctx, record.Scope.WorkspaceID, state.Definition.AgentTargetID)
+	if err != nil || currentTarget != target {
+		return fmt.Errorf("%w: the Bot runtime changed during this call", bot.ErrConflict)
+	}
+	return nil
+}
+
 func (s *Service) report(ctx context.Context, record bot.CallRecord) {
 	if record.SourceSessionID == "" {
 		return
+	}
+	if record.Status == "completed" && record.RuntimeKey != "" {
+		state, err := s.Store.ReadBotState(ctx, record.BotID)
+		if err != nil {
+			return
+		}
+		target, targetErr := s.Agent.ResolveTarget(ctx, record.Scope.WorkspaceID, state.Definition.AgentTargetID)
+		if targetErr != nil || record.RuntimeKey != botRuntimeKey(record, target) ||
+			s.checkCallContext(ctx, record, state.Definition, target) != nil {
+			err := s.Store.MutateBotState(ctx, record.BotID, func(current *bot.State) error {
+				stored := findCall(current, record.Scope.WorkspaceID, record.ID)
+				if stored == nil {
+					return bot.ErrMissing
+				}
+				stored.Status, stored.Result = "failed", ""
+				stored.Error = "Bot context changed before the result was delivered"
+				if stored.ContinuationStatus == "pending" {
+					stored.ContinuationStatus = "interrupted"
+				}
+				delete(current.Sessions, stored.RuntimeKey)
+				delete(current.MaterialCursors, stored.TargetSessionID)
+				record = *stored
+				return nil
+			})
+			if err != nil {
+				slog.Warn("discarding stale Bot timeline result", "id", record.ID, "error", err)
+				return
+			}
+		}
 	}
 	if err := s.Agent.Report(ctx, record); err != nil {
 		slog.Warn("projecting Bot call into the source timeline", "id", record.ID, "error", err)

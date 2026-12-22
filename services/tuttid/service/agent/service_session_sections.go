@@ -351,6 +351,11 @@ func (s *Service) DeleteSessionsBatch(
 	if workspaceID == "" || err != nil {
 		return DeleteSessionsBatchResult{}, ErrInvalidArgument
 	}
+	for _, id := range sessionIDs {
+		if err := requireBotSessionAdmission(ctx, workspaceID, id); err != nil {
+			return DeleteSessionsBatchResult{}, err
+		}
+	}
 	hostResult, err := s.ApplicationHost().DeleteSessions(ctx, agenthost.DeleteSessionsInput{
 		WorkspaceID:                workspaceID,
 		SessionIDs:                 sessionIDs,

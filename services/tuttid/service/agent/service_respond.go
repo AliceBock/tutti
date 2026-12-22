@@ -10,6 +10,9 @@ import (
 )
 
 func (s *Service) Respond(ctx context.Context, input RespondInput) (RespondResult, error) {
+	if err := requireBotSessionAdmission(ctx, input.WorkspaceID, input.AgentSessionID); err != nil {
+		return RespondResult{}, err
+	}
 	workspaceID := strings.TrimSpace(input.WorkspaceID)
 	agentSessionID := strings.TrimSpace(input.AgentSessionID)
 	turnID := strings.TrimSpace(input.TurnID)

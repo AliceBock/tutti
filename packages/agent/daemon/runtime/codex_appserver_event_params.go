@@ -20,6 +20,11 @@ func appServerThreadReasoningSummaryConfig(model string) string {
 func codexToolAuthority(session Session) (mode string, fixed bool) {
 	value := session.RuntimeContext[canonical.FixedToolAuthorityRuntimeContextKey]
 	switch value {
+	case "full-access":
+		if session.PermissionModeID == "full-access" {
+			return "full-access", true
+		}
+		return "read-only", true
 	case "auto":
 		if session.PermissionModeID == "auto" {
 			return "auto", true

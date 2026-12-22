@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	activityshared "github.com/tutti-os/tutti/packages/agent/daemon/activity/events"
 	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
+	"github.com/tutti-os/tutti/packages/agent/store-sqlite/canonical"
 )
 
 // Codex may synchronously finish resource and thread initialization before
@@ -653,6 +656,18 @@ func (a *CodexAppServerAdapter) prepareInitializedClientLaunch(
 		spec.Env = withoutEnvironmentKey(spec.Env, tuttiAgentExtraSkillRootsEnv)
 		spec.Env = withoutEnvironmentKey(spec.Env, tuttiAgentStableSystemSkillsEnv)
 	}
+	if session.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] != nil {
+		key := a.botHomeEnvironmentKey()
+		expected, _ := lastEnvironmentValue(session.Env, key)
+		actual, _ := lastEnvironmentValue(spec.Env, key)
+		if !filepath.IsAbs(expected) || !sameAbsolutePath(actual, expected) {
+			cleanupPreparedLaunch(cleanup)
+			return ProcessSpec{}, nil, errors.New("Bot app-server launch is missing its isolated home")
+		}
+		if a.config.provider == providerregistry.TuttiAgentProviderID {
+			spec.Env = append(spec.Env, "CODEX_HOME="+expected, tuttiAgentExtraSkillRootsEnv+"=", tuttiAgentStableSystemSkillsEnv+"=")
+		}
+	}
 	spec.Env = withCodexAppServerLogging(spec.Env)
 	return spec, cleanup, nil
 }
@@ -746,7 +761,7 @@ func (a *CodexAppServerAdapter) startClientPrepared(
 	}()
 	captureOrigin := processCassetteCaptureOrigin(conn)
 	if captureOrigin == ProcessCassetteCaptureOriginAttachedLiveConnection {
-		if !allowAttachedCheckpoint {
+		if !allowAttachedCheckpoint || session.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] != nil {
 			return nil, nil, false, errors.New(
 				"attached live provider checkpoint cannot start a new Codex session",
 			)
@@ -776,6 +791,13 @@ func (a *CodexAppServerAdapter) startClientPrepared(
 		)
 		return nil, nil, false, err
 	}
+	if session.RuntimeContext[canonical.BotMemoryIsolationRuntimeContextKey] != nil {
+		expected, _ := lastEnvironmentValue(spec.Env, a.botHomeEnvironmentKey())
+		reported := asString(a.appServerInfo(initializeResult)["codexHome"])
+		if !sameAbsolutePath(reported, expected) {
+			return nil, nil, false, errors.New("Bot app-server did not attest to the isolated home")
+		}
+	}
 	trace.Log("initialized.notify.begin", nil)
 	notifyStartedAt := time.Now()
 	if err := client.Initialized(ctx); err != nil {
@@ -790,6 +812,22 @@ func (a *CodexAppServerAdapter) startClientPrepared(
 	})
 	started = true
 	return client, initializeResult, false, nil
+}
+
+func (a *CodexAppServerAdapter) botHomeEnvironmentKey() string {
+	if a.config.provider == providerregistry.TuttiAgentProviderID {
+		return tuttiAgentHomeEnv
+	}
+	return "CODEX_HOME"
+}
+
+func sameAbsolutePath(left, right string) bool {
+	if !filepath.IsAbs(left) || !filepath.IsAbs(right) {
+		return false
+	}
+	leftInfo, leftErr := os.Stat(left)
+	rightInfo, rightErr := os.Stat(right)
+	return leftErr == nil && rightErr == nil && leftInfo.IsDir() && os.SameFile(leftInfo, rightInfo)
 }
 
 func appServerEventsForActiveRootTurn(
