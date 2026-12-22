@@ -1,11 +1,11 @@
 # Tutti Bot
 
-Bot 定义属于当前 Tutti 本地用户。任意工作区的桌面顶栏都能打开同一份 Bot 目录。独立对话、来源会话调用、已授权的 Handoff 组材料、经验和触发规则各自按工作区保存。
+Bot 定义属于当前 Tutti 本地用户。Agent 会话侧栏在搜索和新建会话下方显示同一份 Bot 目录，可折叠。独立对话、来源会话调用、已授权的 Handoff 组材料、经验和触发规则各自按工作区保存。
 
 ## 首次配置
 
 1. 按 [贡献指南](../../CONTRIBUTING.zh-CN.md) 安装依赖并运行 Tutti。在 Agent 设置启用 Codex，使用自己的 Codex 登录或 Model Plan。如果没有可用运行时，在 Bot 表单点 **打开 Agent 设置**，进入 Codex 的配置页。Bot 可以选择受支持的本机 Codex 目标，也可以选择当前工作区里使用该运行时的命名 Agent 及其 Model Plan。工作区 Agent 的工具、Skill 和核心指令由 Bot 的授权和定义替代。该工作区 Agent 在其他工作区不可用。
-2. 在 Agent 窗口或工作区顶栏打开 **Bot**。可以新建空白定义、从审查员和研究员模板创建，也可以导入选中的 Orca Bot 目录。目录应含 `bot.json`，建议含 `SOUL.md`。导入只复制选中的文本，原目录和工作区 Agent 设置保持原样。
+2. 在 Agent 会话侧栏的 **Bot** 分区点 **+** 新建，或通过 **管理 Bot** 打开目录。点击 Bot 行直接进入该 Bot 的独立对话和详情。可以新建空白定义、从审查员和研究员模板创建，也可以导入选中的 Orca Bot 目录。目录应含 `bot.json`，建议含 `SOUL.md`。导入只复制选中的文本，原目录和工作区 Agent 设置保持原样。
 3. 保存名称、职责、权限上限、可选模型和推理强度。留空时采用所选 Agent 的模型设置。Bot 面板留空来源会话 ID，即可发送独立消息和查看历史。
 
 Orca 的 `agent`、名称、头像符号、可选模型、推理强度和 `SOUL.md` 可导入。导入默认只读。所选 `MEMORY.md` 和 `memory/` 文本在独立对话范围内可检索为候选资料。导入后可展开预览 `skills/<名称>/SKILL.md`，逐项勾选后保存。已启用的文本指令总量上限为 12 KB，按当前 Bot 权限运行。取消勾选后，下一次调用使用新的运行会话。附带脚本、外部工具、授权和计划默认禁用。导入指定的运行时不可用时，须显式选择替代 Agent。Tutti 自带的模板没有个人记忆或连接。[Orca 导入说明](https://orca.dev/docs/bots/import)
@@ -60,4 +60,4 @@ $env:Path = (Join-Path $env:TUTTI_STATE_DIR "bin") + ";" + $env:Path
 pnpm --filter @tutti-os/desktop preview
 ```
 
-进入 **Agent 设置 → Agents → Codex**，配置自己的登录或 Model Plan，然后在 **Bot** 面板创建并发送一条独立消息。也可在原会话用纯文本 `@Bot名称 问题` 调用，观察源会话中的运行状态和署名回复。按相同的数据目录设置再次启动可继续使用已有历史。
+进入 **Agent 设置 → Agents → Codex**，配置自己的登录或 Model Plan，然后在 Agent 会话侧栏创建 Bot，打开其面板并发送一条独立消息。也可在原会话用纯文本 `@Bot名称 问题` 调用，观察源会话中的运行状态和署名回复。按相同的数据目录设置再次启动可继续使用已有历史。

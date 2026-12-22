@@ -22,6 +22,7 @@ import {
 } from "@tutti-os/agent-gui";
 import { resolveInsufficientCreditsSemantic } from "@tutti-os/commerce";
 import { useService } from "@tutti-os/infra/di";
+import { useWorkspaceBotRailAccessory } from "../../workspace-workbench/ui/WorkspaceBotRail";
 import { registerWorkspaceAgentGuiOpenSession } from "../../workspace-workbench/services/workspaceAgentGuiOpenSessionCoordinator.ts";
 import {
   selectWorkbenchNodeIsVisuallyExposed,
@@ -871,6 +872,11 @@ function DesktopAgentGUISurfaceImpl({
             sequence: openSessionComposerRequest.sequence
           }
         : null;
+  const renderConversationRailAccessory = useWorkspaceBotRailAccessory(
+    workspaceAgentActivityService.bots,
+    workspaceId
+  );
+
   const agentGUIHostProps = useStableDesktopAgentGUIHostProps({
     identity: {
       nodeId: surface.nodeId,
@@ -956,6 +962,7 @@ function DesktopAgentGUISurfaceImpl({
       agentTargetInfo: renderAgentTargetInfo,
       composerFooterAccessory: renderComposerFooterAccessory,
       composerToolbarAccessory: renderComposerToolbarAccessory,
+      conversationRailAccessory: renderConversationRailAccessory,
       sidebarFooter: renderSidebarFooter
     }
   });

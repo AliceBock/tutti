@@ -65,6 +65,7 @@ export type DesktopAgentGUIHostProps = {
     | "agentTargetInfo"
     | "composerFooterAccessory"
     | "composerToolbarAccessory"
+    | "conversationRailAccessory"
     | "sidebarFooter"
   >;
 };
@@ -162,6 +163,7 @@ export function useStableDesktopAgentGUIHostProps({
       agentTargetInfo: nextRenderSlots.agentTargetInfo,
       composerFooterAccessory: nextRenderSlots.composerFooterAccessory,
       composerToolbarAccessory: nextRenderSlots.composerToolbarAccessory,
+      conversationRailAccessory: nextRenderSlots.conversationRailAccessory,
       sidebarFooter: nextRenderSlots.sidebarFooter
     }
   };

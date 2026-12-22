@@ -1,4 +1,3 @@
-import { WorkspaceBotsAction } from "./WorkspaceBotsAction";
 import {
   lazy,
   Suspense,
@@ -885,13 +884,6 @@ export function StandaloneAgentWindow({
               railLayoutStore={railLayoutStore}
               primaryAccessory={
                 <div className="flex items-center gap-1 [-webkit-app-region:no-drag]">
-                  {!isContentLoading ? (
-                    <WorkspaceBotsAction
-                      bots={workspaceAgentActivityService.bots}
-                      workspaceId={workspaceId}
-                      activeSessionId={nodeState.lastActiveAgentSessionId}
-                    />
-                  ) : null}
                   <AppUpdateStatus presentation="standalone" />
                 </div>
               }

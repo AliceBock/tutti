@@ -1,6 +1,10 @@
 export const en = {
   bots: {
     title: "Bots",
+    manage: "Manage Bots",
+    empty: "No Bots yet",
+    loading: "Loading Bots…",
+    retryList: "Couldn’t load Bots. Retry",
     runtimeChoose: "Choose an Agent",
     runtimeSetupRequired: "Enable an available Codex runtime to create a Bot.",
     openAgentSettings: "Open Agent settings",

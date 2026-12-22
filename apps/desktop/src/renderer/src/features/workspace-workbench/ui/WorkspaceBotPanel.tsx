@@ -7,17 +7,14 @@ import type {
 } from "@tutti-os/client-tuttid-ts";
 import {
   Button,
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DialogTrigger,
   Input,
   Textarea
 } from "@tutti-os/ui-system";
 import { useTranslation } from "@renderer/i18n";
 import { BotExperienceAndTriggers } from "./BotExperienceAndTriggers";
-import { useWorkspaceSettingsService } from "./useWorkspaceSettingsService";
 
 const newDefinition: BotSaveInput = {
   name: "",
@@ -26,56 +23,21 @@ const newDefinition: BotSaveInput = {
   allowReferences: true
 };
 
-export function WorkspaceBotsAction({
-  bots,
-  workspaceId,
-  activeSessionId
-}: {
-  bots?: BotClient;
-  workspaceId: string;
-  activeSessionId?: string | null;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const { service: settings } = useWorkspaceSettingsService();
-  if (!bots) return null;
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-[var(--workbench-chrome-foreground,var(--foreground))]"
-        >
-          {t("bots.title")}
-        </Button>
-      </DialogTrigger>
-      {open ? (
-        <BotPanel
-          key={workspaceId}
-          client={bots}
-          workspaceId={workspaceId}
-          activeSessionId={activeSessionId}
-          onConfigureRuntime={() => {
-            setOpen(false);
-            settings.openPanel(
-              { id: workspaceId },
-              { pane: "agents", provider: "codex" }
-            );
-          }}
-        />
-      ) : null}
-    </Dialog>
-  );
-}
-
-function BotPanel({
+export function WorkspaceBotPanel({
   client,
   workspaceId,
   activeSessionId,
+  catalog,
+  initialBot,
+  onCatalogChanged,
+  onCloseAutoFocus,
   onConfigureRuntime
 }: {
   client: BotClient;
+  catalog: readonly BotDefinition[];
+  initialBot?: BotDefinition;
+  onCatalogChanged: (botId: string, saved?: BotDefinition) => void;
+  onCloseAutoFocus: (event: Event) => void;
   onConfigureRuntime: () => void;
   workspaceId: string;
   activeSessionId?: string | null;
@@ -85,10 +47,9 @@ function BotPanel({
     Awaited<ReturnType<BotClient["targets"]>>
   >([]);
   const [targetsLoaded, setTargetsLoaded] = useState(false);
-  const [catalog, setCatalog] = useState<BotDefinition[]>([]);
-  const [selected, setSelected] = useState<BotDefinition>();
-  const [draft, setDraft] = useState<BotSaveInput>(newDefinition);
-  const [editing, setEditing] = useState(true);
+  const [selected, setSelected] = useState(initialBot);
+  const [draft, setDraft] = useState(() => definitionDraft(initialBot));
+  const [editing, setEditing] = useState(!initialBot);
   const [prompt, setPrompt] = useState("");
   const [source, setSource] = useState("");
   const [calls, setCalls] = useState<BotCall[]>([]);
@@ -130,14 +91,6 @@ function BotPanel({
         if (!disposed) setError(true);
       }
     );
-    void client.list().then(
-      ({ items }) => {
-        if (!disposed) setCatalog(items);
-      },
-      () => {
-        if (!disposed) setError(true);
-      }
-    );
     return () => {
       disposed = true;
     };
@@ -166,7 +119,7 @@ function BotPanel({
 
   function select(bot?: BotDefinition) {
     setSelected(bot);
-    setDraft(bot ? { ...bot, expectedRevision: bot.revision } : newDefinition);
+    setDraft(definitionDraft(bot));
     setCalls([]);
     setSource("");
     setEditing(!bot);
@@ -226,10 +179,7 @@ function BotPanel({
         approvedSkills,
         hermesMemory
       });
-      setCatalog((items) => [
-        ...items.filter((item) => item.id !== saved.id),
-        saved
-      ]);
+      onCatalogChanged(saved.id, saved);
       select(saved);
     });
   }
@@ -248,7 +198,10 @@ function BotPanel({
   }
 
   return (
-    <DialogContent className="flex max-h-[85vh] w-[min(94vw,840px)] max-w-none flex-col overflow-hidden sm:max-w-none">
+    <DialogContent
+      className="flex max-h-[85vh] w-[min(94vw,840px)] max-w-none flex-col overflow-hidden sm:max-w-none"
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
       <DialogTitle>{t("bots.title")}</DialogTitle>
       <DialogDescription>{t("bots.hint")}</DialogDescription>
       <div className="grid min-h-0 grid-cols-[minmax(110px,1fr)_minmax(0,3fr)] gap-4">
@@ -264,11 +217,12 @@ function BotPanel({
               key={bot.id}
               disabled={busy}
               variant={botId === bot.id ? "secondary" : "ghost"}
-              className="justify-start truncate"
+              className="min-w-0 justify-start"
+              title={bot.name}
               onClick={() => select(bot)}
             >
               {bot.avatar ? <span aria-hidden>{bot.avatar}</span> : null}
-              {bot.name}
+              <span className="truncate">{bot.name}</span>
             </Button>
           ))}
         </nav>
@@ -595,9 +549,7 @@ function BotPanel({
                       return;
                     void action(async () => {
                       await client.delete(selected.id);
-                      setCatalog((items) =>
-                        items.filter((item) => item.id !== selected.id)
-                      );
+                      onCatalogChanged(selected.id);
                       select();
                     });
                   }}
@@ -711,6 +663,10 @@ function BotPanel({
       </div>
     </DialogContent>
   );
+}
+
+function definitionDraft(bot?: BotDefinition): BotSaveInput {
+  return bot ? { ...bot, expectedRevision: bot.revision } : newDefinition;
 }
 
 async function readOrcaFiles(files: File[]): Promise<Record<string, string>> {

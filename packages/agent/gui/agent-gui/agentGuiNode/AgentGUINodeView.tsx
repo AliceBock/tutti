@@ -106,6 +106,7 @@ export function AgentGUINodeView({
   slashStatusLimitsUnavailable = false,
   slashStatusOverride = null,
   providerAuthAccountLabels,
+  renderConversationRailAccessory,
   railConfigProvider,
   railSlashStatusLimits,
   slashStatusLimitsResolvedEmpty = false,
@@ -644,6 +645,7 @@ export function AgentGUINodeView({
                 currentUserId={viewModel.shell.currentUserId}
                 nodeId={viewModel.shell.nodeId}
                 registerInteractionLockProbe={registerRailInteractionLockProbe}
+                renderRailAccessory={renderConversationRailAccessory}
                 userProjects={viewModel.rail.userProjects}
                 workspaceId={viewModel.shell.workspaceId}
               />

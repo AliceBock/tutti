@@ -167,6 +167,7 @@ export const AgentGUINode = memo(function AgentGUINode({
     projectSelectOptions,
     referencePickerSidebarActions: renderReferencePickerSidebarActions,
     providerRailEmpty: renderProviderRailEmpty,
+    conversationRailAccessory: renderConversationRailAccessory,
     sidebarFooter: renderSidebarFooter
   } = renderSlots;
   const { i18n, locale, t } = useTranslation();
@@ -496,6 +497,7 @@ export const AgentGUINode = memo(function AgentGUINode({
               mentionAgentTargets={mentionAgentTargets}
               hiddenMentionFilterIds={hiddenMentionFilterIds}
               renderAgentTargetInfo={renderAgentTargetInfo}
+              renderConversationRailAccessory={renderConversationRailAccessory}
               renderSidebarFooter={renderSidebarFooter}
               renderProviderRailEmpty={renderProviderRailEmpty}
               providerRailAllPresentation={providerRailAllPresentation}

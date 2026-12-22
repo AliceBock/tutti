@@ -299,6 +299,8 @@ export interface AgentGUINodeRenderSlots {
     >[0] & { purpose: "directory" | "reference" }
   ) => ReactNode;
   providerRailEmpty?: AgentGUIAgentsEmptyRenderer;
+  /** Optional host content between the conversation toolbar and list. */
+  conversationRailAccessory?: (activeSessionId: string | null) => ReactNode;
   sidebarFooter?: (ctx: AgentGUISidebarFooterContext) => ReactNode;
 }
 
@@ -550,6 +552,7 @@ export function areAgentGUINodePropsEqual(
       ns.projectDirectoryPickerHeaderActions &&
     ps.projectSelectOptions === ns.projectSelectOptions &&
     ps.referencePickerSidebarActions === ns.referencePickerSidebarActions &&
+    ps.conversationRailAccessory === ns.conversationRailAccessory &&
     ps.sidebarFooter === ns.sidebarFooter
   );
 }

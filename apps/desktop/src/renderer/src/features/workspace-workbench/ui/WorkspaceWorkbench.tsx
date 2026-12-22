@@ -936,7 +936,6 @@ function ReadyWorkspaceWorkbenchWithSession({
           renderTopChrome={(chromeContext) => (
             <WorkspaceChrome
               appName={appName}
-              bots={workspaceAgentActivityService.bots}
               externalAgentSessionImportPromptEnabled={!replayRuntimeActive}
               headerSlot={headerSlot}
               launchNode={chromeContext.launchNode}

@@ -38,7 +38,10 @@ import type {
   AgentGUINodeViewModel
 } from "../model/agentGuiNodeTypes";
 import type { AgentGUIEngagementEventSink } from "../engagement/agentGUIEngagement.types";
-import type { AgentGUINodeHostActions } from "../AgentGUINode.types";
+import type {
+  AgentGUINodeHostActions,
+  AgentGUINodeRenderSlots
+} from "../AgentGUINode.types";
 import type { AgentGUIProviderReadinessLabels } from "../model/agentGuiProviderReadiness";
 import type { OpenAgentEnvPanelInput } from "../../../shared/agentEnv";
 import type {
@@ -637,6 +640,7 @@ export interface AgentGUINodeViewProps extends AgentGUIComposerExternalPromptPro
   slashStatusLimitsUnavailable?: boolean;
   slashStatusOverride?: AgentComposerProps["slashStatus"];
   providerAuthAccountLabels?: Partial<Record<string, string>>;
+  renderConversationRailAccessory?: AgentGUINodeRenderSlots["conversationRailAccessory"];
   railConfigProvider?: string | null;
   railSlashStatusLimits?: readonly AgentComposerSlashStatusLimit[];
   slashStatusLimitsResolvedEmpty?: boolean;

@@ -57,6 +57,7 @@ export interface AgentGUIConversationRailControllerProps {
   currentUserId?: string | null;
   nodeId?: string | null;
   footer?: React.ReactNode;
+  renderRailAccessory?: (activeSessionId: string | null) => React.ReactNode;
   workspaceId: string;
   userProjects: AgentGUINodeViewModel["rail"]["userProjects"];
   activeConversation: AgentGUINodeViewModel["rail"]["activeConversation"];
@@ -136,6 +137,7 @@ export const AgentGUIConversationRailPane = memo(
     footer,
     workspaceId,
     userProjects,
+    renderRailAccessory,
     activeConversation,
     activeConversationId,
     revealRequest,
@@ -525,6 +527,7 @@ export const AgentGUIConversationRailPane = memo(
           onConversationQueryChange={onConversationQueryChange}
           onCreateConversation={() => onCreateConversation()}
         />
+        {renderRailAccessory?.(activeConversationId)}
         <ScrollArea
           scrollbarMode="native"
           className="min-h-0 flex-1 [&_[data-orientation=vertical][data-slot=scroll-area-scrollbar]]:opacity-100"

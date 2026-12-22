@@ -3,6 +3,10 @@ import type { TranslationDictionary } from "../core/resources.ts";
 export const zhCN = {
   bots: {
     title: "Bot",
+    manage: "管理 Bot",
+    empty: "暂无 Bot",
+    loading: "正在加载 Bot…",
+    retryList: "加载 Bot 失败，重试",
     runtimeChoose: "选择 Agent",
     runtimeSetupRequired: "启用可用的 Codex 运行时后即可创建 Bot。",
     openAgentSettings: "打开 Agent 设置",
