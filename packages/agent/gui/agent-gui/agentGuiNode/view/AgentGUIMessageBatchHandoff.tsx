@@ -1,6 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Button } from "@tutti-os/ui-system";
-import { CheckSquare, Square } from "lucide-react";
+import {
+  Button,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger
+} from "@tutti-os/ui-system";
+import { CheckSquare, ListChecks, Square } from "lucide-react";
 import { translate } from "../../../i18n";
 import { AgentMessageBatchActionContext } from "../../../shared/agentConversation/components/agentMessageBatchActionContext";
 import type {
@@ -164,14 +170,29 @@ export function AgentGUIMessageBatchHandoff({
         if (!entry) return null;
         if (!selection)
           return (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setState({ scope, ids: new Set([entry.id]) })}
-            >
-              {translate("agentHost.agentGui.handoffSelectMessages")}
-            </Button>
+            <TooltipProvider delayDuration={120} disableHoverableContent>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="nodrag size-[22px] min-h-0 p-0"
+                    aria-label={translate(
+                      "agentHost.agentGui.handoffSelectMessages"
+                    )}
+                    onClick={() =>
+                      setState({ scope, ids: new Set([entry.id]) })
+                    }
+                  >
+                    <ListChecks aria-hidden className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {translate("agentHost.agentGui.handoffBatchTooltip")}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           );
         const selected = selection.has(entry.id);
         return (

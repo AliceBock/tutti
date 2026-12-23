@@ -289,8 +289,8 @@ export function AgentMessageBlock({
       replyAction || botReferenceAction || footerBatchAction ? (
         <>
           {replyAction}
-          {botReferenceAction}
           {footerBatchAction}
+          {botReferenceAction}
           {rowFooterAction}
         </>
       ) : (

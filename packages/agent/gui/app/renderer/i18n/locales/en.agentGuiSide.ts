@@ -34,6 +34,7 @@ export const enAgentGuiSide = {
   handoffJumpUnavailable: "The original reply is unavailable.",
   handoffDismiss: "Dismiss",
   handoffSelectMessages: "Select messages",
+  handoffBatchTooltip: "Hand off multiple messages",
   handoffSelectMessage: "Select message: {{message}}",
   handoffMessageSelectionCount: "{{count}} messages selected",
   handoffBatchSelectionUnavailable:

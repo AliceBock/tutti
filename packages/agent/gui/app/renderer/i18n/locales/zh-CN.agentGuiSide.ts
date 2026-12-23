@@ -31,6 +31,7 @@ export const zhCNAgentGuiSide = {
   handoffJumpUnavailable: "无法定位原回复。",
   handoffDismiss: "关闭",
   handoffSelectMessages: "选择消息",
+  handoffBatchTooltip: "批量转接",
   handoffSelectMessage: "选择消息：{{message}}",
   handoffMessageSelectionCount: "已选择 {{count}} 条消息",
   handoffBatchSelectionUnavailable: "选中的来源已不可用，请调整或取消选择",
