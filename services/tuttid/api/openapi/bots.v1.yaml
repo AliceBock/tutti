@@ -515,12 +515,21 @@ components:
           type: string
         reasoningEffort:
           type: string
+        speed:
+          type: string
+          description: Explicit provider speed tier. Omit to inherit the selected Agent's default.
         instructions:
           type: string
         permission:
           $ref: "#/components/schemas/BotPermission"
         allowReferences:
           type: boolean
+        webSearch:
+          type: boolean
+          description: Enables cached web search for native Codex on explicitly authorized Full Access calls.
+        allowSharedMaterials:
+          type: boolean
+          description: Independently grants shared Handoff material access. Older definitions inherit allowReferences.
         personalAgentFile:
           type: string
         personalAgentConfig:
@@ -560,6 +569,9 @@ components:
           type: string
         reasoningEffort:
           type: string
+        speed:
+          type: string
+          description: Explicit provider speed tier. Omit to inherit the selected Agent's default.
         instructions:
           type: string
         permission:
@@ -569,6 +581,12 @@ components:
           description: Explicit confirmation of the selected Full Access ceiling in Tutti. Orca files cannot supply it.
         allowReferences:
           type: boolean
+        webSearch:
+          type: boolean
+          description: Enables cached web search for native Codex on explicitly authorized Full Access calls.
+        allowSharedMaterials:
+          type: boolean
+          description: Independently grants shared Handoff material access. Older definitions inherit allowReferences.
         personalAgentFile:
           type: string
         personalAgentConfig:
@@ -584,6 +602,11 @@ components:
           enum:
             - reviewer
             - researcher
+        skillFiles:
+          type: object
+          description: Replacement set of Bot-owned Markdown Skills. Omit to retain the current set.
+          additionalProperties:
+            type: string
         orcaFiles:
           type: object
           additionalProperties:
@@ -600,6 +623,9 @@ components:
           type: string
         workspaceWrite:
           type: boolean
+        supportsCachedWebSearch:
+          type: boolean
+          description: This Agent can expose cached web search when using its native model route.
         permissions:
           type: array
           description: Supported permission ceilings for this installed target. A Full Access-only target requires an explicit choice when saving and calling.

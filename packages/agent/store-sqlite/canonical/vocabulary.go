@@ -16,6 +16,10 @@ const FixedToolAuthorityRuntimeContextKey = "fixedToolAuthority"
 // memory strategy through canonical runtime preparation and process recovery.
 const BotMemoryIsolationRuntimeContextKey = "botMemoryIsolation"
 
+// BotWebSearchRuntimeContextKey carries cached-search authority for a single
+// already authorized Full Access Bot runtime, including after recovery.
+const BotWebSearchRuntimeContextKey = "botWebSearch"
+
 const (
 	SessionKindRoot  = "root"
 	SessionKindChild = "child"

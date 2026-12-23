@@ -265,13 +265,15 @@ func (a DaemonAgent) Execute(ctx context.Context, exec Execution) (string, error
 			AgentInstructions:         exec.Definition.Instructions,
 			AgentCapabilitiesExplicit: true,
 			Cwd:                       &workingDirectory, Visible: &no, BrowserUse: &no, ComputerUse: &no, PlanMode: &no,
-			Model: optionalText(exec.Definition.Model), ReasoningEffort: optionalText(exec.Definition.ReasoningEffort),
+			Model: optionalText(exec.Definition.Model), ReasoningEffort: optionalText(exec.Definition.ReasoningEffort), Speed: optionalText(exec.Definition.Speed),
 			PermissionModeID: &mode, StrictPermissionMode: true,
 			AutomationRuleOverride:      &automationrule.SessionOverride{Disabled: true},
 			CommandCapabilityProjection: &runtimeprep.CommandCapabilityProjection{DenyAll: true},
 			RuntimeContext: map[string]any{
 				canonical.FixedToolAuthorityRuntimeContextKey: authority,
 				canonical.BotMemoryIsolationRuntimeContextKey: policy.MemoryIsolation,
+				canonical.BotWebSearchRuntimeContextKey: exec.Definition.WebSearch &&
+					canUseCachedWebSearch(target.Provider, permission),
 			},
 			InitialContent: content, ClientSubmitID: submitID,
 		})

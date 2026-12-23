@@ -14,7 +14,7 @@ func codexDescriptor() ProviderDescriptor {
 		Identity: canonicalProviderIdentity(CodexProviderID),
 		Runtime: RuntimeDescriptor{
 			Bot: BotRuntimePolicy{MemoryIsolation: BotMemoryDisabled,
-				ReadOnlyMode: "read-only", WorkspaceWriteMode: "auto", FullAccessMode: "full-access"},
+				ReadOnlyMode: "read-only", WorkspaceWriteMode: "auto", FullAccessMode: "full-access", SupportsCachedWebSearch: true},
 			Kind:                RuntimeKindCodexAppServer,
 			Name:                "codex-app-server",
 			Command:             []string{"codex", "app-server"},

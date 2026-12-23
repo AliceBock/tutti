@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/tutti-os/tutti/packages/agent/daemon/providerregistry"
 )
 
 const (
@@ -459,7 +461,12 @@ func ensureCodexSessionConfig(configPath string, input PrepareInput) error {
 }
 
 func restrictedAppServerConfig(input PrepareInput) (string, error) {
-	content := "web_search = \"disabled\"\n[features]\nmulti_agent = false\nmemories = false\nunified_exec = false\n"
+	webSearch := "disabled"
+	botPolicy := providerregistry.BotPolicy(input.Provider)
+	if input.BotWebSearch && botPolicy.SupportsCachedWebSearch && input.PermissionModeID == botPolicy.Mode(providerregistry.BotFullAccess) {
+		webSearch = "cached"
+	}
+	content := "web_search = \"" + webSearch + "\"\n[features]\nmulti_agent = false\nmemories = false\nunified_exec = false\n"
 	if instructions := strings.TrimSpace(input.AgentInstructions); instructions != "" {
 		quoted, err := json.Marshal(instructions)
 		if err != nil {

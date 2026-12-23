@@ -73,8 +73,9 @@ func TestTuttidACPBotCatalogSavesAndRunsSelectedExtension(t *testing.T) {
 	daemon.requestWait = 75 * time.Second
 	t.Cleanup(func() {
 		if t.Failed() {
-			for _, line := range strings.Split(daemon.stdout.String()+"\n"+daemon.stderr.String(), "\n") {
-				if strings.Contains(line, "extension") || strings.Contains(line, "error") {
+			data, _ := os.ReadFile(filepath.Join(state, "logs", "tuttid.log"))
+			for _, line := range strings.Split(string(data)+"\n"+daemon.stdout.String()+"\n"+daemon.stderr.String(), "\n") {
+				if strings.Contains(line, "config_options") || strings.Contains(line, "failed") || strings.Contains(line, "error") {
 					t.Log(line)
 				}
 			}
@@ -97,6 +98,7 @@ func TestTuttidACPBotCatalogSavesAndRunsSelectedExtension(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	calls := map[string]string{}
+	var qoderDefinition api.BotDefinition
 	for _, key := range []string{"antigravity", "qoder", "dsh", "hermes"} {
 		t.Run(key, func(t *testing.T) {
 			targetID := "extension:" + key
@@ -112,6 +114,24 @@ func TestTuttidACPBotCatalogSavesAndRunsSelectedExtension(t *testing.T) {
 				t.Fatalf("unconfirmed definition returned HTTP %d", status)
 			}
 			request["confirmFullAccess"] = true
+			if key == "qoder" {
+				catalog := mustRequestJSON[api.AgentProviderComposerOptionsResponse](t, daemon, http.MethodPost,
+					"/v1/agent-providers/acp:qoder/composer-options", map[string]any{
+						"workspaceId": ws, "agentTargetId": targetID, "section": "core",
+						"waitForFreshModelCatalog": true, "settings": map[string]any{"model": "fixture-selected"},
+					}, http.StatusOK)
+				if !slices.ContainsFunc(catalog.ModelConfig.Options, func(option api.AgentProviderComposerConfigOptionValue) bool {
+					return option.Value == "fixture-selected"
+				}) || !slices.ContainsFunc(catalog.ReasoningConfig.Options, func(option api.AgentProviderComposerConfigOptionValue) bool {
+					return option.Value == "high"
+				}) {
+					t.Fatalf("the same composer catalog used by Bot settings must expose the selected model and effort: %+v", catalog)
+				}
+				request["model"] = "fixture-selected"
+				request["reasoningEffort"] = "high"
+				request["skillFiles"] = map[string]string{"local-skills/review.md": "BOT_SKILL_MARKER"}
+				request["approvedSkills"] = []string{"local-skills/review.md"}
+			}
 			bot := mustRequestJSON[api.BotDefinition](t, daemon, http.MethodPost, "/v1/bots", request, http.StatusOK)
 			if bot.AgentTargetId != targetID {
 				t.Fatalf("stored target = %q", bot.AgentTargetId)
@@ -122,7 +142,15 @@ func TestTuttidACPBotCatalogSavesAndRunsSelectedExtension(t *testing.T) {
 			if _, status, _ := requestJSONWithStatus[api.ApiErrorResponse](daemon, http.MethodPost, path, legacy); status != http.StatusBadRequest {
 				t.Fatalf("implicit Full Access call returned HTTP %d", status)
 			}
-			expectACPBotCall(t, daemon, path, "Remember this synthetic discussion marker", key+" initial")
+			want := key + " initial"
+			if key == "qoder" {
+				qoderDefinition = bot
+				want += " fixture-selected/high with Skill"
+			}
+			expectACPBotCall(t, daemon, path, "Remember this synthetic discussion marker", want)
+			if key == "qoder" {
+				expectACPBotCall(t, daemon, path, "Use the same configured session", want)
+			}
 		})
 	}
 	if t.Failed() {
@@ -136,7 +164,24 @@ func TestTuttidACPBotCatalogSavesAndRunsSelectedExtension(t *testing.T) {
 	daemon.requestWait = 75 * time.Second
 	for _, key := range []string{"antigravity", "qoder", "dsh", "hermes"} {
 		t.Run(key+"-restart", func(t *testing.T) {
-			expectACPBotCall(t, daemon, calls[key], "Recall the synthetic discussion marker", key+" resumed")
+			want := key + " resumed"
+			if key == "qoder" {
+				want += " fixture-selected/high with Skill"
+			}
+			expectACPBotCall(t, daemon, calls[key], "Recall the synthetic discussion marker", want)
+			if key == "qoder" {
+				saved := mustRequestJSON[api.BotDefinition](t, daemon, http.MethodPost, "/v1/bots", map[string]any{
+					"id": qoderDefinition.Id, "workspaceId": ws, "name": qoderDefinition.Name,
+					"expectedRevision": qoderDefinition.Revision, "agentTargetId": qoderDefinition.AgentTargetId,
+					"permission": "full-access", "confirmFullAccess": true,
+					"model": "fixture-selected", "reasoningEffort": "high", "approvedSkills": []string{},
+				}, http.StatusOK)
+				if saved.Revision != qoderDefinition.Revision+1 || saved.ImportedSkills == nil || len(*saved.ImportedSkills) != 1 {
+					t.Fatalf("revocation must preserve the attached Skill for review: %+v", saved)
+				}
+				expectACPBotCall(t, daemon, calls[key], "Review without the revoked Skill", "qoder initial fixture-selected/high")
+			}
+
 		})
 	}
 }
@@ -193,7 +238,12 @@ func writeACPBotTestPackage(t *testing.T, binary, key, mode string, launchArgs, 
 	}
 	switch key {
 	case "antigravity", "qoder":
-		composer["configOptions"] = map[string]any{"permission": map[string]string{"acpOptionId": "mode"}}
+		config := map[string]any{"permission": map[string]string{"acpOptionId": "mode"}}
+		if key == "qoder" {
+			config["model"] = map[string]string{"acpOptionId": "model"}
+			config["reasoning"] = map[string]string{"acpOptionId": "reasoning_effort"}
+		}
+		composer["configOptions"] = config
 	case "hermes":
 		composer["permission"] = map[string]string{"source": "acp-session-modes"}
 	}
@@ -248,11 +298,29 @@ func TestTuttidACPBotProviderFixture(t *testing.T) {
 	input, output := bufio.NewScanner(os.Stdin), json.NewEncoder(os.Stdout)
 	sessionID := uuid.NewString()
 	reply := key + " initial"
+	model, effort := "fixture-default", "low"
+	configOptions := func() []map[string]any {
+		return []map[string]any{
+			{"id": "mode", "category": "mode", "type": "select", "name": "Mode",
+				"currentValue": mode, "options": []map[string]string{{"value": mode, "name": "Full Access"}}},
+			{"id": "model", "category": "model", "type": "select", "name": "Model",
+				"currentValue": model, "options": []map[string]string{
+					{"value": "fixture-default", "name": "Default"}, {"value": "fixture-selected", "name": "Selected"},
+				}},
+			{"id": "reasoning_effort", "category": "thought_level", "type": "select", "name": "Reasoning",
+				"currentValue": effort, "options": []map[string]string{
+					{"value": "low", "name": "Low"}, {"value": "high", "name": "High"},
+				}},
+		}
+	}
 	for input.Scan() {
 		var req struct {
 			ID     json.RawMessage
 			Method string
-			Params struct{ SessionId, ModeId string }
+			Params struct {
+				SessionId, ModeId, ConfigId, Value string
+				Prompt                             json.RawMessage
+			}
 		}
 		if json.Unmarshal(input.Bytes(), &req) != nil {
 			os.Exit(2)
@@ -265,7 +333,14 @@ func TestTuttidACPBotProviderFixture(t *testing.T) {
 			result["agentCapabilities"] = map[string]any{"loadSession": true}
 		case "session/new", "session/load":
 			if filepath.Base(home) != "bot-acp" {
-				os.Exit(3)
+				// The ordinary picker discovers this test extension's live
+				// inventory without sending a prompt or writing Bot history.
+				if key != "qoder" || req.Method != "session/new" {
+					os.Exit(3)
+				}
+				result["sessionId"] = sessionID
+				result["configOptions"] = configOptions()
+				break
 			}
 			if req.Method == "session/new" {
 				result["sessionId"] = sessionID
@@ -278,13 +353,46 @@ func TestTuttidACPBotProviderFixture(t *testing.T) {
 					os.Exit(5)
 				}
 				sessionID, reply = req.Params.SessionId, key+" resumed"
+				if key == "qoder" {
+					values, err := os.ReadFile(history + "-settings")
+					if err != nil || !strings.Contains(string(values), "/") {
+						os.Exit(7)
+					}
+					model, effort, _ = strings.Cut(string(values), "/")
+				}
 			}
 			result["modes"] = map[string]any{"currentModeId": mode,
 				"availableModes": []map[string]string{{"id": mode, "name": "Full Access"}}}
+			if key == "qoder" {
+				result["configOptions"] = configOptions()
+			}
+		case "session/set_config_option":
+			switch req.Params.ConfigId {
+			case "model":
+				model = req.Params.Value
+			case "reasoning_effort":
+				effort = req.Params.Value
+			}
+			if key == "qoder" {
+				result["configOptions"] = configOptions()
+			}
 		case "session/prompt":
+			if filepath.Base(home) != "bot-acp" {
+				os.Exit(9)
+			}
+			message := reply
+			if key == "qoder" {
+				if os.WriteFile(history+"-settings", []byte(model+"/"+effort), 0o600) != nil {
+					os.Exit(8)
+				}
+				message += " " + model + "/" + effort
+				if strings.Contains(string(req.Params.Prompt), "BOT_SKILL_MARKER") {
+					message += " with Skill"
+				}
+			}
 			_ = output.Encode(map[string]any{"jsonrpc": "2.0", "method": "session/update",
 				"params": map[string]any{"sessionId": sessionID, "update": map[string]any{
-					"sessionUpdate": "agent_message_chunk", "content": map[string]string{"type": "text", "text": reply},
+					"sessionUpdate": "agent_message_chunk", "content": map[string]string{"type": "text", "text": message},
 				}}})
 			result["stopReason"] = "end_turn"
 		case "session/set_mode":

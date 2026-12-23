@@ -34,22 +34,35 @@ func IsRuntimeSessionID(id string) bool {
 }
 
 type Definition struct {
-	ID                  string          `json:"id"`
-	Revision            int             `json:"revision"`
-	Name                string          `json:"name"`
-	Avatar              string          `json:"avatar,omitempty"`
-	Role                string          `json:"role,omitempty"`
-	AgentTargetID       string          `json:"agentTargetId"`
-	Model               string          `json:"model,omitempty"`
-	ReasoningEffort     string          `json:"reasoningEffort,omitempty"`
-	Instructions        string          `json:"instructions,omitempty"`
-	Permission          string          `json:"permission"`
-	AllowReferences     bool            `json:"allowReferences"`
-	PersonalAgentFile   string          `json:"personalAgentFile,omitempty"`
-	PersonalAgentConfig string          `json:"personalAgentConfig,omitempty"`
-	ApprovedSkills      []string        `json:"approvedSkills,omitempty"`
-	ImportedSkills      []ImportedSkill `json:"-"`
-	HermesMemory        bool            `json:"hermesMemory,omitempty"`
+	ID                   string            `json:"id"`
+	Revision             int               `json:"revision"`
+	Name                 string            `json:"name"`
+	Avatar               string            `json:"avatar,omitempty"`
+	Role                 string            `json:"role,omitempty"`
+	AgentTargetID        string            `json:"agentTargetId"`
+	Model                string            `json:"model,omitempty"`
+	ReasoningEffort      string            `json:"reasoningEffort,omitempty"`
+	Speed                string            `json:"speed,omitempty"`
+	Instructions         string            `json:"instructions,omitempty"`
+	Permission           string            `json:"permission"`
+	AllowReferences      bool              `json:"allowReferences"`
+	AllowSharedMaterials *bool             `json:"allowSharedMaterials,omitempty"`
+	WebSearch            bool              `json:"webSearch,omitempty"`
+	SkillFiles           map[string]string `json:"-"`
+	PersonalAgentFile    string            `json:"personalAgentFile,omitempty"`
+	PersonalAgentConfig  string            `json:"personalAgentConfig,omitempty"`
+	ApprovedSkills       []string          `json:"approvedSkills,omitempty"`
+	ImportedSkills       []ImportedSkill   `json:"-"`
+	HermesMemory         bool              `json:"hermesMemory,omitempty"`
+}
+
+// CanReadSharedMaterials keeps the former combined setting for stored definitions
+// from before those two authorities were independently configurable.
+func (d Definition) CanReadSharedMaterials() bool {
+	if d.AllowSharedMaterials != nil {
+		return *d.AllowSharedMaterials
+	}
+	return d.AllowReferences
 }
 
 type ImportedSkill struct {
@@ -146,6 +159,7 @@ type State struct {
 	MaterialCursors map[string]int
 	Definition      Definition
 	ImportedFiles   map[string]string
+	SkillFiles      map[string]string `json:"skillFiles,omitempty"`
 	Sessions        map[string]string
 	Calls           []CallRecord
 	Experiences     []ExperienceRecord

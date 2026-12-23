@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tutti-os/tutti/services/tuttid/biz/bot"
+	"github.com/tutti-os/tutti/services/tuttid/biz/handoffsharing"
 	workspacedata "github.com/tutti-os/tutti/services/tuttid/data/workspace"
 )
 
@@ -180,6 +182,61 @@ func TestBotCallsReuseOnlyTheirScopeAndPermissionRevision(t *testing.T) {
 	}
 }
 
+type botFixtureMaterials struct{}
+
+func (botFixtureMaterials) GetHandoffMaterials(context.Context, string, string) (handoffsharing.Materials, error) {
+	return handoffsharing.Materials{GroupID: "group-ab", Items: []handoffsharing.Material{
+		{Kind: "decision", Title: "Shared fixture", Text: "Handoff decision marker", SourceSessionID: "b", Revision: 1},
+	}}, nil
+}
+
+func (botFixtureMaterials) SaveHandoffMaterials(context.Context, string, string, int, []handoffsharing.Material) (handoffsharing.Materials, error) {
+	panic("Bot discussion tools must not write shared Handoff materials")
+}
+
+func TestBotDiscussionToolsCanBeGrantedIndependently(t *testing.T) {
+	ctx := t.Context()
+	service, runtime, _ := newBotTest(t)
+	service.Materials = botFixtureMaterials{}
+	allowShared := false
+	definition, err := service.Save(ctx, "ws", bot.Definition{
+		Name: "Discussion fixture", AgentTargetID: "local:codex", AllowReferences: true,
+		AllowSharedMaterials: &allowShared,
+	}, 0, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := bot.CallInput{ID: "reference-only", Prompt: "Inspect the supplied context", SourceSessionID: "a",
+		References: []bot.Reference{{SessionID: "a", MessageID: "old-reply"}}}
+	if _, err := service.Start(ctx, "ws", definition.ID, call); err != nil {
+		t.Fatal(err)
+	}
+	prompt := receive(t, runtime.executed).Prompt
+	receive(t, runtime.reports)
+	if !strings.Contains(prompt, "Selected fact: 17 mm") || strings.Contains(prompt, "Handoff decision marker") {
+		t.Fatalf("reference-only Bot got the wrong discussion context: %q", prompt)
+	}
+	allowShared = true
+	definition.AllowReferences, definition.AllowSharedMaterials = false, &allowShared
+	definition, err = service.Save(ctx, "ws", definition, definition.Revision, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.ID = "forbidden-reference"
+	if _, err := service.Start(ctx, "ws", definition.ID, call); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("shared-materials-only Bot accepted a message reference: %v", err)
+	}
+	call.ID, call.References = "shared-materials-only", nil
+	if _, err := service.Start(ctx, "ws", definition.ID, call); err != nil {
+		t.Fatal(err)
+	}
+	prompt = receive(t, runtime.executed).Prompt
+	receive(t, runtime.reports)
+	if !strings.Contains(prompt, "Handoff decision marker") || strings.Contains(prompt, "Selected fact: 17 mm") {
+		t.Fatalf("shared-materials-only Bot got the wrong discussion context: %q", prompt)
+	}
+}
+
 func TestBotClaudeImportPreservesRuntimeAndCannotGrantWrite(t *testing.T) {
 	service, _, _ := newBotTest(t)
 	ctx := t.Context()
@@ -204,6 +261,21 @@ func TestBotClaudeImportPreservesRuntimeAndCannotGrantWrite(t *testing.T) {
 		bot.Definition{Name: "Replacement", AgentTargetID: "local:codex"}, 0, "", importFiles)
 	if err != nil || substitute.Model != "" || substitute.ReasoningEffort != "" || substitute.Instructions != def.Instructions {
 		t.Fatalf("Orca replacement did not keep only portable settings: %+v, %v", substitute, err)
+	}
+}
+
+func TestBotOrcaLaunchImportsModernChoicesWithoutGrantingPermission(t *testing.T) {
+	service, _, _ := newBotTest(t)
+	files := map[string]string{
+		"bot.json": `{"name":"Imported","agent":"codex","model":"old-model","reasoningEffort":"old-effort","launch":{"model":"gpt-5.4","options":{"effort":"medium","fastMode":"true"}},"permissionMode":"full-access"}`,
+	}
+	def, err := service.Save(t.Context(), "ws", bot.Definition{}, 0, "", files)
+	if err != nil || def.Model != "gpt-5.4" || def.ReasoningEffort != "medium" || def.Permission != "read-only" {
+		t.Fatalf("modern Orca choices did not take priority or granted permission: %+v, %v", def, err)
+	}
+	encoded, err := json.Marshal(def)
+	if err != nil || !strings.Contains(string(encoded), `"speed":"fast"`) {
+		t.Fatalf("Orca fast mode was not stored as the Tutti speed tier: %s, %v", encoded, err)
 	}
 }
 

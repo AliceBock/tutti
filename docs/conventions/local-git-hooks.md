@@ -42,6 +42,9 @@ Current behavior:
 Rules:
 
 - staged-file checks should inspect only staged files when practical
+- pnpm owns the formatting of the generated root `pnpm-lock.yaml`. Prettier
+  skips this file so dependency changes keep a focused diff. Validate the
+  lockfile with `pnpm install --frozen-lockfile`.
 - checks in `pre-commit` should remain fast and deterministic
 - package-boundary enforcement that is cheap to evaluate may run here
 - TypeScript staged linting should tolerate generated-only changes that are

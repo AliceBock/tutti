@@ -17,15 +17,37 @@ import {
   type BotCallInput,
   type BotExperienceInput,
   type BotSaveInput,
+  type BotTarget,
   type BotTriggerInput
 } from "./generated/index.ts";
 import type { Client } from "./generated/client/index.ts";
+import { createAgentProvidersClient } from "./agentProvidersClient.ts";
 import { unwrapData } from "./tuttidClientResponse.ts";
 
 export type BotClient = ReturnType<typeof createBotClient>;
 
 export function createBotClient(client: Client) {
+  const { getAgentProviderComposerOptions } =
+    createAgentProvidersClient(client);
   return {
+    launchOptions(
+      workspaceId: string,
+      target: Pick<BotTarget, "id" | "provider">,
+      model?: string,
+      signal?: AbortSignal
+    ) {
+      return getAgentProviderComposerOptions(
+        target.provider,
+        {
+          section: "core",
+          workspaceId,
+          agentTargetId: target.id,
+          waitForFreshModelCatalog: true,
+          ...(model ? { settings: { model } } : {})
+        },
+        { signal }
+      );
+    },
     async targets(workspaceId: string) {
       const { items } = unwrapData(
         await listBotTargets({ client, path: { workspaceId } }),

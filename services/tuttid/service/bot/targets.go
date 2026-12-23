@@ -13,6 +13,7 @@ import (
 type TargetChoice struct {
 	ID, Name, Provider          string
 	WorkspaceWrite              bool
+	SupportsCachedWebSearch     bool
 	Permissions                 []string
 	RequiresExplicitCredentials bool
 	ImportIDs                   []string
@@ -34,6 +35,7 @@ func (a DaemonAgent) ListTargets(ctx context.Context, workspaceID string) ([]Tar
 		policy := providerregistry.BotPolicy(provider)
 		item := TargetChoice{ID: target.ID, Name: target.Name, Provider: provider,
 			WorkspaceWrite:              providerregistry.SupportsBotWorkspaceWrite(provider),
+			SupportsCachedWebSearch:     canUseCachedWebSearch(provider, providerregistry.BotFullAccess),
 			Permissions:                 policy.Permissions(),
 			RequiresExplicitCredentials: policy.RequiresExplicitCredentials,
 			ImportIDs:                   orcaImportIDs(target.ID, provider), UnavailableReason: reason}
@@ -51,6 +53,7 @@ func (a DaemonAgent) ListTargets(ctx context.Context, workspaceID string) ([]Tar
 		harness, exists := harnesses[named.Harness.AgentTargetID]
 		item := TargetChoice{ID: named.Agent.ID, Name: named.Agent.Name, Provider: harness.Provider,
 			WorkspaceWrite: harness.WorkspaceWrite, UnavailableReason: harness.UnavailableReason,
+			SupportsCachedWebSearch:     harness.SupportsCachedWebSearch,
 			Permissions:                 harness.Permissions,
 			RequiresExplicitCredentials: harness.RequiresExplicitCredentials}
 		if !exists {

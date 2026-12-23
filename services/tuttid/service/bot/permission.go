@@ -55,3 +55,7 @@ func resolveCallPermission(input bot.CallInput, ceiling string, source SourceAut
 	}
 	return permission, cwd, nil
 }
+
+func canUseCachedWebSearch(provider, permission string) bool {
+	return providerregistry.BotPolicy(provider).SupportsCachedWebSearch && permission == providerregistry.BotFullAccess
+}

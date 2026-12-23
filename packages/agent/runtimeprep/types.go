@@ -101,8 +101,10 @@ type PrepareInput struct {
 	// branching on a provider ID.
 	ExtensionRuntimePrep *ExtensionRuntimePrep
 	// BotACP selects the restricted native state preparation for verified ACP Bot runtimes.
-	BotACP   bool
-	Metadata map[string]any
+	BotACP bool
+	// BotWebSearch opts an explicitly authorized native Codex Bot into cached search.
+	BotWebSearch bool
+	Metadata     map[string]any
 	// CommandCapabilityProjection narrows the command guide for a dedicated
 	// internal session. A non-empty AllowedIDs is an exact public/integration
 	// set; otherwise public commands remain visible unless explicitly excluded.

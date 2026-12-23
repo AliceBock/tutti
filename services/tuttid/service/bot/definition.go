@@ -49,6 +49,12 @@ func prepareDefinition(def *bot.Definition, template string, files map[string]st
 		permissionRank(def.Permission) == 0 {
 		return nil, fmt.Errorf("%w: a Bot requires a name, an Agent target, and a supported permission ceiling", bot.ErrInvalid)
 	}
+	for _, choice := range []*string{&def.Model, &def.ReasoningEffort, &def.Speed} {
+		*choice = strings.TrimSpace(*choice)
+		if len(*choice) > 512 || strings.ContainsRune(*choice, '\x00') {
+			return nil, fmt.Errorf("%w: invalid Bot launch choice", bot.ErrInvalid)
+		}
+	}
 	if def.PersonalAgentFile != "" && !filepath.IsAbs(def.PersonalAgentFile) {
 		return nil, fmt.Errorf("%w: PersonalAgent requires an absolute path to a local export", bot.ErrInvalid)
 	}
@@ -63,11 +69,15 @@ func prepareDefinition(def *bot.Definition, template string, files map[string]st
 
 func importOrca(def *bot.Definition, files map[string]string) error {
 	var metadata struct {
-		Name      string          `json:"name"`
-		Agent     string          `json:"agent"`
-		Model     string          `json:"model"`
-		Reasoning string          `json:"reasoningEffort"`
-		Avatar    json.RawMessage `json:"avatar"`
+		Name      string `json:"name"`
+		Agent     string `json:"agent"`
+		Model     string `json:"model"`
+		Reasoning string `json:"reasoningEffort"`
+		Launch    *struct {
+			Model   string            `json:"model"`
+			Options map[string]string `json:"options"`
+		} `json:"launch"`
+		Avatar json.RawMessage `json:"avatar"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(files["bot.json"], "\ufeff")), &metadata); err != nil || metadata.Name == "" {
 		return fmt.Errorf("%w: select an Orca Bot directory containing a valid bot.json", bot.ErrInvalid)
@@ -93,11 +103,25 @@ func importOrca(def *bot.Definition, files map[string]string) error {
 		if err != nil {
 			return err
 		}
+		// Orca stores only explicit choices in launch. Older exports used two
+		// top-level fields. Permission is always confirmed separately in Tutti.
+		model, effort := metadata.Model, metadata.Reasoning
+		if metadata.Launch != nil {
+			model, effort = metadata.Launch.Model, metadata.Launch.Options["effort"]
+			if def.Speed == "" {
+				switch metadata.Launch.Options["fastMode"] {
+				case "true":
+					def.Speed = "fast"
+				case "false":
+					def.Speed = "standard"
+				}
+			}
+		}
 		if def.Model == "" {
-			def.Model = metadata.Model
+			def.Model = model
 		}
 		if def.ReasoningEffort == "" {
-			def.ReasoningEffort = metadata.Reasoning
+			def.ReasoningEffort = effort
 		}
 	}
 	if def.Instructions == "" {

@@ -211,6 +211,8 @@ type BotRuntimePolicy struct {
 	UnavailableReason           string
 	RequiresUUIDSubmitID        bool
 	RequiresExplicitCredentials bool
+	// This optional tool does not change the identity of existing runtime sessions.
+	SupportsCachedWebSearch bool `json:"-"`
 }
 
 func (p BotRuntimePolicy) Mode(permission string) string {

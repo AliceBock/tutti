@@ -655,6 +655,11 @@ func (s *Service) prepareRuntimeWithModelEndpoint(
 	input CreateSessionInput,
 	planEndpoint *runtimeprep.ModelEndpointConfig,
 ) (preparedRuntime, error) {
+	botWebSearch := bot.IsRuntimeSessionID(input.AgentSessionID) &&
+		input.RuntimeContext[canonical.BotWebSearchRuntimeContextKey] == true
+	if botWebSearch && planEndpoint != nil {
+		return preparedRuntime{}, bot.Reject("bot_web_search_unavailable", "the selected model route does not support the Codex hosted web search tool")
+	}
 	if s.RuntimePreparer == nil {
 		return preparedRuntime{Cwd: cwd}, nil
 	}
@@ -697,6 +702,7 @@ func (s *Service) prepareRuntimeWithModelEndpoint(
 	effectiveBrowserUse := s.clampComposerBrowserUseForLaunch(ctx, provider, input.ProviderTargetRef, input.BrowserUse)
 	effectiveComputerUse := s.clampComposerComputerUseForLaunch(ctx, provider, input.ProviderTargetRef, input.ComputerUse)
 	prepareInput := runtimeprep.PrepareInput{
+		BotWebSearch:              botWebSearch,
 		WorkspaceID:               workspaceID,
 		AgentSessionID:            strings.TrimSpace(input.AgentSessionID),
 		AgentTargetID:             strings.TrimSpace(input.AgentTargetID),

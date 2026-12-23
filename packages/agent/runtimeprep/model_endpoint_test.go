@@ -167,3 +167,27 @@ func TestModelEndpointClaudeEnvSelectsAuthShape(t *testing.T) {
 		t.Fatalf("nil endpoint should not produce claude env: %v", env)
 	}
 }
+
+func TestRestrictedCodexConfigUsesCachedSearchOnlyWithFullAccess(t *testing.T) {
+	for _, mode := range []string{"read-only", "auto", "full-access"} {
+		t.Run(mode, func(t *testing.T) {
+			config := filepath.Join(t.TempDir(), "config.toml")
+			if err := ensureCodexSessionConfig(config, PrepareInput{
+				Provider: "codex", PermissionModeID: mode, BotWebSearch: true,
+				CommandCapabilityProjection: &CommandCapabilityProjection{DenyAll: true},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(config)
+			content := string(raw)
+			want := "disabled"
+			if mode == "full-access" {
+				want = "cached"
+			}
+			if err != nil || !strings.Contains(content, `web_search = "`+want+`"`) ||
+				!strings.Contains(content, "memories = false") || !strings.Contains(content, "multi_agent = false") {
+				t.Fatalf("restricted mode %s must use %s web search and keep memory isolated: %s, %v", mode, want, content, err)
+			}
+		})
+	}
+}

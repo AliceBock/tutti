@@ -94,8 +94,8 @@ func botDefinition(item bot.Definition) generated.BotDefinition {
 	}
 	return generated.BotDefinition{Id: item.ID, Revision: item.Revision, Name: item.Name, Avatar: botOptional(item.Avatar),
 		Role: botOptional(item.Role), AgentTargetId: item.AgentTargetID, Model: botOptional(item.Model),
-		ReasoningEffort: botOptional(item.ReasoningEffort), Instructions: botOptional(item.Instructions),
-		Permission: generated.BotPermission(item.Permission), AllowReferences: item.AllowReferences,
+		ReasoningEffort: botOptional(item.ReasoningEffort), Speed: botOptional(item.Speed), Instructions: botOptional(item.Instructions),
+		Permission: generated.BotPermission(item.Permission), AllowReferences: item.AllowReferences, AllowSharedMaterials: item.AllowSharedMaterials, WebSearch: botOptional(item.WebSearch),
 		PersonalAgentFile: botOptional(item.PersonalAgentFile), HermesMemory: botOptional(item.HermesMemory),
 		PersonalAgentConfig: botOptional(item.PersonalAgentConfig), ApprovedSkills: &item.ApprovedSkills, ImportedSkills: &skills}
 }
@@ -156,6 +156,7 @@ func (api DaemonAPI) ListBotTargets(ctx context.Context, request generated.ListB
 		}
 		target := generated.BotTarget{Id: item.ID, Name: item.Name, Provider: item.Provider, WorkspaceWrite: item.WorkspaceWrite,
 			Permissions:                 permissions,
+			SupportsCachedWebSearch:     botOptional(item.SupportsCachedWebSearch),
 			UnavailableReason:           botOptional(generated.BotTargetUnavailableReason(item.UnavailableReason)),
 			RequiresExplicitCredentials: botOptional(item.RequiresExplicitCredentials)}
 		if len(item.ImportIDs) != 0 {
@@ -180,8 +181,9 @@ func (api DaemonAPI) SaveBot(ctx context.Context, request generated.SaveBotReque
 	definition := bot.Definition{
 		ID: botValue(body.Id), Name: botValue(body.Name), Avatar: botValue(body.Avatar),
 		Role: botValue(body.Role), AgentTargetID: botValue(body.AgentTargetId), Model: botValue(body.Model),
-		ReasoningEffort: botValue(body.ReasoningEffort), Instructions: botValue(body.Instructions),
-		Permission: string(botValue(body.Permission)), AllowReferences: botValue(body.AllowReferences),
+		ReasoningEffort: botValue(body.ReasoningEffort), Speed: botValue(body.Speed), Instructions: botValue(body.Instructions),
+		Permission: string(botValue(body.Permission)), AllowReferences: botValue(body.AllowReferences), AllowSharedMaterials: body.AllowSharedMaterials, WebSearch: botValue(body.WebSearch),
+		SkillFiles:        botValue(body.SkillFiles),
 		PersonalAgentFile: botValue(body.PersonalAgentFile), HermesMemory: botValue(body.HermesMemory),
 		PersonalAgentConfig: botValue(body.PersonalAgentConfig), ApprovedSkills: botValue(body.ApprovedSkills),
 	}

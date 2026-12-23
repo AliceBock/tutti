@@ -120,6 +120,9 @@ func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.D
 		}
 		return bot.Definition{}, bot.Reject("bot_permission_unsupported", "the selected Agent cannot enforce this Bot permission")
 	}
+	if definition.WebSearch && !canUseCachedWebSearch(target.Provider, definition.Permission) {
+		return bot.Definition{}, bot.Reject("bot_web_search_unavailable", "cached web search requires a native Codex Bot with Full Access")
+	}
 	if definition.ID == "" {
 		definition.ID = uuid.NewString()
 	}
@@ -142,6 +145,9 @@ func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.D
 			return fmt.Errorf("%w: cancel the running calls before editing", bot.ErrConflict)
 		}
 		definition.Revision = expected + 1
+		if definition.AllowSharedMaterials == nil {
+			definition.AllowSharedMaterials = state.Definition.AllowSharedMaterials
+		}
 		for i := range state.Triggers {
 			if state.Triggers[i].AllowFullAccess {
 				suspendTrigger(&state.Triggers[i], "bot-changed")
@@ -150,7 +156,14 @@ func (s *Service) Save(ctx context.Context, workspaceID string, definition bot.D
 		if imported != nil {
 			state.ImportedFiles = maps.Clone(imported)
 		}
-		if _, err := approvedSkillInstructions(state.ImportedFiles, definition.ApprovedSkills); err != nil {
+		if definition.SkillFiles != nil {
+			if err := validateBotSkillFiles(definition.SkillFiles); err != nil {
+				return err
+			}
+			state.SkillFiles = maps.Clone(definition.SkillFiles)
+			definition.SkillFiles = nil
+		}
+		if _, err := approvedSkillInstructions(botSkillFiles(*state), definition.ApprovedSkills); err != nil {
 			return err
 		}
 		state.Definition = definition
@@ -220,7 +233,7 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 	if err != nil {
 		return bot.Call{}, err
 	}
-	skills, err := approvedSkillInstructions(state.ImportedFiles, state.Definition.ApprovedSkills)
+	skills, err := approvedSkillInstructions(botSkillFiles(state), state.Definition.ApprovedSkills)
 	if err != nil {
 		return bot.Call{}, err
 	}
@@ -239,7 +252,7 @@ func (s *Service) start(ctx context.Context, workspaceID, botID string, input bo
 		Input: input, Scope: scope, Revision: state.Definition.Revision, ContextEpoch: state.ContextEpoch,
 		WorkingDirectory: cwd,
 	}
-	materials, err := s.allowedHandoffMaterials(ctx, scope, input.SourceSessionID, state.Definition.AllowReferences)
+	materials, err := s.allowedHandoffMaterials(ctx, scope, input.SourceSessionID, state.Definition.CanReadSharedMaterials())
 	if err != nil {
 		return bot.Call{}, err
 	}
@@ -497,7 +510,7 @@ func (s *Service) checkCallContext(ctx context.Context, record bot.CallRecord, d
 	if err != nil || permission != record.Permission || cwd != record.WorkingDirectory {
 		return fmt.Errorf("%w: the source permission changed during the Bot call", bot.ErrConflict)
 	}
-	materials, err := s.allowedHandoffMaterials(ctx, record.Scope, record.SourceSessionID, definition.AllowReferences)
+	materials, err := s.allowedHandoffMaterials(ctx, record.Scope, record.SourceSessionID, definition.CanReadSharedMaterials())
 	if err != nil || materialEpoch(materials) != record.MaterialEpoch {
 		return fmt.Errorf("%w: shared Handoff material changed during the Bot call", bot.ErrConflict)
 	}

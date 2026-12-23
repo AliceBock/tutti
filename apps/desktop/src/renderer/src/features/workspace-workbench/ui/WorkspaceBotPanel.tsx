@@ -18,6 +18,12 @@ import {
 import { useTranslation } from "@renderer/i18n";
 import { BotExperienceAndTriggers } from "./BotExperienceAndTriggers";
 import { botErrorMessageKey } from "./botErrorMessage";
+import { orcaLaunchChoices } from "./botLaunchChoices";
+import { WorkspaceBotLaunchFields } from "./WorkspaceBotLaunchFields";
+import {
+  botDraftSkillFiles,
+  WorkspaceBotSkillsFields
+} from "./WorkspaceBotSkillsFields";
 
 const newDefinition: BotSaveInput = {
   name: "",
@@ -50,8 +56,11 @@ export function WorkspaceBotPanel({
     Awaited<ReturnType<BotClient["targets"]>>
   >([]);
   const [targetsLoaded, setTargetsLoaded] = useState(false);
+  const [targetLoadFailed, setTargetLoadFailed] = useState(false);
+  const [targetRetry, setTargetRetry] = useState(0);
   const [selected, setSelected] = useState(initialBot);
   const [draft, setDraft] = useState(() => definitionDraft(initialBot));
+  const [modelChangePending, setModelChangePending] = useState(false);
   const [importedAgent, setImportedAgent] = useState("");
   const [editing, setEditing] = useState(!initialBot);
   const [prompt, setPrompt] = useState("");
@@ -63,14 +72,6 @@ export function WorkspaceBotPanel({
     typeof botErrorMessageKey
   > | null>(null);
   const botId = selected?.id;
-  const skills = draft.orcaFiles
-    ? Object.entries(draft.orcaFiles)
-        .filter(
-          ([path, text]) =>
-            /^skills\/[^/]+\/SKILL\.md$/u.test(path) && text.trim()
-        )
-        .map(([id, text]) => ({ id, title: id.split("/")[1], text }))
-    : (selected?.importedSkills ?? []);
   const currentTarget = targets.find(({ id }) => id === draft.agentTargetId);
   const permissions = targetPermissions(currentTarget).filter(
     (permission) => !draft.orcaFiles || permission !== "workspace-write"
@@ -129,16 +130,17 @@ export function WorkspaceBotPanel({
         if (!disposed) {
           setTargets(items);
           setTargetsLoaded(true);
+          setTargetLoadFailed(false);
         }
       },
-      (error: unknown) => {
-        if (!disposed) setError(botErrorMessageKey(error));
+      () => {
+        if (!disposed) setTargetLoadFailed(true);
       }
     );
     return () => {
       disposed = true;
     };
-  }, [client, workspaceId]);
+  }, [client, targetRetry, workspaceId]);
 
   useEffect(() => {
     if (!botId) return;
@@ -164,6 +166,7 @@ export function WorkspaceBotPanel({
   function select(bot?: BotDefinition) {
     setSelected(bot);
     setDraft(definitionDraft(bot));
+    setModelChangePending(false);
     setImportedAgent("");
     setCalls([]);
     setSource("");
@@ -186,6 +189,7 @@ export function WorkspaceBotPanel({
 
   function save(event: FormEvent) {
     event.preventDefault();
+    if (busy || modelChangePending) return;
     void action(async () => {
       const {
         id,
@@ -196,8 +200,12 @@ export function WorkspaceBotPanel({
         agentTargetId,
         model,
         reasoningEffort,
+        speed,
         permission,
         allowReferences,
+        allowSharedMaterials,
+        webSearch,
+        skillFiles,
         instructions,
         template,
         orcaFiles,
@@ -216,9 +224,13 @@ export function WorkspaceBotPanel({
         agentTargetId,
         model,
         reasoningEffort,
+        speed,
         permission,
         confirmFullAccess: permission === "full-access",
         allowReferences,
+        allowSharedMaterials,
+        webSearch,
+        skillFiles,
         instructions,
         template,
         orcaFiles,
@@ -313,6 +325,7 @@ export function WorkspaceBotPanel({
                     <Input
                       type="file"
                       multiple
+                      disabled={busy || !targetsLoaded}
                       ref={(node) => {
                         node?.setAttribute("webkitdirectory", "");
                       }}
@@ -321,7 +334,10 @@ export function WorkspaceBotPanel({
                         void action(async () => {
                           const orcaFiles = await readOrcaFiles(files);
                           const descriptor = JSON.parse(
-                            orcaFiles["bot.json"] ?? "{}"
+                            (orcaFiles["bot.json"] ?? "{}").replace(
+                              /^\uFEFF/u,
+                              ""
+                            )
                           );
                           if (
                             typeof descriptor.name !== "string" ||
@@ -342,20 +358,19 @@ export function WorkspaceBotPanel({
                               ? importedTargets[0]
                               : undefined;
                           setImportedAgent(importedAgent);
+                          setModelChangePending(false);
                           setDraft((current) => ({
                             ...current,
                             orcaFiles,
                             agentTargetId: importedTarget?.id ?? "",
                             permission: defaultPermission(importedTarget),
-                            model:
-                              typeof descriptor.model === "string"
-                                ? descriptor.model
-                                : "",
-                            reasoningEffort:
-                              typeof descriptor.reasoningEffort === "string"
-                                ? descriptor.reasoningEffort
-                                : "",
-                            approvedSkills: [],
+                            ...orcaLaunchChoices(
+                              importedTarget ? descriptor : {}
+                            ),
+                            approvedSkills: current.approvedSkills?.filter(
+                              (id) => id in (current.skillFiles ?? {})
+                            ),
+                            webSearch: false,
                             template: undefined
                           }));
                         });
@@ -400,6 +415,7 @@ export function WorkspaceBotPanel({
                   value={draft.agentTargetId}
                   onChange={(event) => {
                     const agentTargetId = event.target.value;
+                    setModelChangePending(false);
                     const target = targets.find(
                       ({ id }) => id === agentTargetId
                     );
@@ -407,8 +423,10 @@ export function WorkspaceBotPanel({
                       ...draft,
                       agentTargetId,
                       permission: defaultPermission(target),
-                      model: "",
-                      reasoningEffort: ""
+                      model: undefined,
+                      reasoningEffort: undefined,
+                      speed: undefined,
+                      webSearch: false
                     });
                   }}
                 >
@@ -427,6 +445,31 @@ export function WorkspaceBotPanel({
                   ))}
                 </select>
               </label>
+              {!targetsLoaded ? (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+                >
+                  {t(
+                    targetLoadFailed
+                      ? "bots.targetsLoadFailed"
+                      : "bots.targetsLoading"
+                  )}
+                  {targetLoadFailed ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setTargetLoadFailed(false);
+                        setTargetRetry((current) => current + 1);
+                      }}
+                    >
+                      {t("bots.launchRetry")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               {targetsLoaded &&
               (!hasRuntime ||
                 runtimeReason ||
@@ -454,66 +497,6 @@ export function WorkspaceBotPanel({
                   </Button>
                 </div>
               ) : null}
-              {skills.length > 0 ? (
-                <fieldset className="space-y-2 rounded-md border p-2">
-                  <legend>{t("bots.skills")}</legend>
-                  <p className="text-sm text-muted-foreground">
-                    {t("bots.skillScope")}
-                  </p>
-                  {skills.map(({ id, title, text }) => (
-                    <div key={id}>
-                      <label className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={draft.approvedSkills?.includes(id) ?? false}
-                          onChange={(event) => {
-                            const checked = event.target.checked;
-                            setDraft((current) => {
-                              const approved = current.approvedSkills ?? [];
-                              return {
-                                ...current,
-                                approvedSkills: checked
-                                  ? [...approved, id]
-                                  : approved.filter((item) => item !== id)
-                              };
-                            });
-                          }}
-                        />
-                        {title}
-                      </label>
-                      <details className="text-sm">
-                        <summary>{t("bots.skillPreview")}</summary>
-                        <pre className="max-h-60 whitespace-pre-wrap overflow-y-auto break-words">
-                          {text}
-                        </pre>
-                      </details>
-                    </div>
-                  ))}
-                </fieldset>
-              ) : null}
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-sm">
-                  {t("bots.model")}
-                  <Input
-                    value={draft.model ?? ""}
-                    onChange={(event) =>
-                      setDraft({ ...draft, model: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-sm">
-                  {t("bots.reasoning")}
-                  <Input
-                    value={draft.reasoningEffort ?? ""}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        reasoningEffort: event.target.value
-                      })
-                    }
-                  />
-                </label>
-              </div>
               {targetsLoaded && runtimeReason ? (
                 <p role="status" className="text-sm text-muted-foreground">
                   {runtimeHelp[runtimeReason]}
@@ -538,7 +521,9 @@ export function WorkspaceBotPanel({
                     setDraft({
                       ...draft,
                       permission: event.target
-                        .value as BotSaveInput["permission"]
+                        .value as BotSaveInput["permission"],
+                      webSearch:
+                        event.target.value === "full-access" && draft.webSearch
                     })
                   }
                 >
@@ -557,19 +542,70 @@ export function WorkspaceBotPanel({
                   </span>
                 ) : null}
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={draft.allowReferences ?? false}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      allowReferences: event.target.checked
-                    })
+              {currentTarget && !currentTarget.unavailableReason ? (
+                <WorkspaceBotLaunchFields
+                  key={JSON.stringify([
+                    workspaceId,
+                    currentTarget.id,
+                    currentTarget.provider,
+                    botId
+                  ])}
+                  client={client}
+                  workspaceId={workspaceId}
+                  target={currentTarget}
+                  choices={draft}
+                  onPendingModelChange={setModelChangePending}
+                  onChange={(patch) =>
+                    setDraft((current) => ({ ...current, ...patch }))
                   }
                 />
-                {t("bots.allowReferences")}
-              </label>
+              ) : null}
+              <WorkspaceBotSkillsFields
+                draft={draft}
+                bot={selected}
+                setDraft={setDraft}
+                run={action}
+                disabled={busy}
+              />
+              <fieldset className="space-y-2 rounded-md border p-2">
+                <legend>{t("bots.contextTools")}</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.allowReferences ?? false}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        allowReferences: event.target.checked
+                      })
+                    }
+                  />
+                  {t("bots.allowReferences")}
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={
+                      draft.allowSharedMaterials ??
+                      draft.allowReferences ??
+                      false
+                    }
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        allowSharedMaterials: event.target.checked
+                      })
+                    }
+                  />
+                  {t("bots.allowSharedMaterials")}
+                </label>
+                <p className="text-sm text-muted-foreground">
+                  {t("bots.externalToolsUnavailable")}
+                </p>
+              </fieldset>
+              <p className="text-sm text-muted-foreground">
+                {t("bots.connectionScope")}
+              </p>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -607,7 +643,10 @@ export function WorkspaceBotPanel({
               <Button
                 type="submit"
                 disabled={
-                  busy || !currentTarget || !!currentTarget.unavailableReason
+                  busy ||
+                  modelChangePending ||
+                  !currentTarget ||
+                  !!currentTarget.unavailableReason
                 }
               >
                 {t("bots.save")}
@@ -807,7 +846,14 @@ export function WorkspaceBotPanel({
 }
 
 function definitionDraft(bot?: BotDefinition): BotSaveInput {
-  return bot ? { ...bot, expectedRevision: bot.revision } : newDefinition;
+  return bot
+    ? {
+        ...bot,
+        expectedRevision: bot.revision,
+        skillFiles: botDraftSkillFiles(bot),
+        allowSharedMaterials: bot.allowSharedMaterials ?? bot.allowReferences
+      }
+    : { ...newDefinition, allowSharedMaterials: newDefinition.allowReferences };
 }
 
 function targetPermissions(target?: BotTarget): BotPermission[] {

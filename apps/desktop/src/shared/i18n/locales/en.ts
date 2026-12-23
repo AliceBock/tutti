@@ -36,7 +36,7 @@ export const en = {
     runtimeUnknown: "unspecified",
     runtimeClaude:
       "Configure an Anthropic-compatible Model Plan or provide a Claude API credential to Tutti.",
-    skills: "Imported Orca Skills",
+    skills: "Bot Skills",
     skillScope:
       "Review and enable individual text instructions. A Skill cannot add tools or permissions.",
     skillPreview: "Read instructions",
@@ -83,6 +83,35 @@ export const en = {
     role: "Role",
     runtime: "Agent runtime",
     model: "Model override",
+    addSkill: "Attach a Markdown Skill",
+    removeSkill: "Remove Skill",
+    invalidSkillFile: "Choose non-empty Markdown files up to 12 KB each",
+    contextTools: "Discussion tools",
+    allowSharedMaterials: "Read published Handoff materials",
+    externalToolsUnavailable:
+      "Personal MCP, plugins, Browser and Computer tools are unavailable in isolated Bot sessions.",
+    connectionScope:
+      "Model credentials follow the selected Agent. Personal connector logins are unavailable because the connector bridge shares all authorized routes.",
+    webSearch: "Cached web search",
+    webSearchScope:
+      "Requires Full Access for each call. Search uses Codex’s cache.",
+    webSearchUnavailable:
+      "Available with native Codex and a Full Access ceiling. Model Plans do not expose this tool.",
+    webSearchError:
+      "Cached web search requires native Codex with a Full Access ceiling",
+    targetsLoading: "Loading Agent runtimes…",
+    targetsLoadFailed: "Agent runtimes could not be loaded.",
+    launchSettings: "Agent launch settings",
+    launchInherit: "Use Agent default",
+    launchInheritedValue: "Agent default · {{value}}",
+    launchLoadFailed:
+      "Current Agent options could not be confirmed. Saved choices are preserved.",
+    launchRetry: "Refresh options",
+    launchUnavailableValue: "{{value}} · unavailable",
+    launchNoChoices: "This Agent or model has no choices here",
+    launchCleared:
+      "Changing the model reset dependent choices that could not be carried over.",
+    speed: "Speed",
     reasoning: "Reasoning effort",
     instructions: "Core instructions",
     permission: "Permission ceiling",

@@ -5621,9 +5621,21 @@ export type BotDefinition = {
   agentTargetId: string;
   model?: string;
   reasoningEffort?: string;
+  /**
+   * Explicit provider speed tier. Omit to inherit the selected Agent's default.
+   */
+  speed?: string;
   instructions?: string;
   permission: BotPermission;
   allowReferences: boolean;
+  /**
+   * Enables cached web search for native Codex on explicitly authorized Full Access calls.
+   */
+  webSearch?: boolean;
+  /**
+   * Independently grants shared Handoff material access. Older definitions inherit allowReferences.
+   */
+  allowSharedMaterials?: boolean;
   personalAgentFile?: string;
   personalAgentConfig?: string;
   approvedSkills?: Array<string>;
@@ -5643,6 +5655,10 @@ export type BotSaveInput = {
   agentTargetId?: string;
   model?: string;
   reasoningEffort?: string;
+  /**
+   * Explicit provider speed tier. Omit to inherit the selected Agent's default.
+   */
+  speed?: string;
   instructions?: string;
   permission?: BotPermission;
   /**
@@ -5650,11 +5666,25 @@ export type BotSaveInput = {
    */
   confirmFullAccess?: boolean;
   allowReferences?: boolean;
+  /**
+   * Enables cached web search for native Codex on explicitly authorized Full Access calls.
+   */
+  webSearch?: boolean;
+  /**
+   * Independently grants shared Handoff material access. Older definitions inherit allowReferences.
+   */
+  allowSharedMaterials?: boolean;
   personalAgentFile?: string;
   personalAgentConfig?: string;
   approvedSkills?: Array<string>;
   hermesMemory?: boolean;
   template?: "reviewer" | "researcher";
+  /**
+   * Replacement set of Bot-owned Markdown Skills. Omit to retain the current set.
+   */
+  skillFiles?: {
+    [key: string]: string;
+  };
   orcaFiles?: {
     [key: string]: string;
   };
@@ -5665,6 +5695,10 @@ export type BotTarget = {
   name: string;
   provider: string;
   workspaceWrite: boolean;
+  /**
+   * This Agent can expose cached web search when using its native model route.
+   */
+  supportsCachedWebSearch?: boolean;
   /**
    * Supported permission ceilings for this installed target. A Full Access-only target requires an explicit choice when saving and calling.
    */

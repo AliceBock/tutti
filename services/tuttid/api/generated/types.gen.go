@@ -7026,22 +7026,31 @@ type BotCallList struct {
 
 // BotDefinition defines model for BotDefinition.
 type BotDefinition struct {
-	AgentTargetId       string              `json:"agentTargetId"`
-	AllowReferences     bool                `json:"allowReferences"`
-	ApprovedSkills      *[]string           `json:"approvedSkills,omitempty"`
-	Avatar              *string             `json:"avatar,omitempty"`
-	HermesMemory        *bool               `json:"hermesMemory,omitempty"`
-	Id                  string              `json:"id"`
-	ImportedSkills      *[]BotImportedSkill `json:"importedSkills,omitempty"`
-	Instructions        *string             `json:"instructions,omitempty"`
-	Model               *string             `json:"model,omitempty"`
-	Name                string              `json:"name"`
-	Permission          BotPermission       `json:"permission"`
-	PersonalAgentConfig *string             `json:"personalAgentConfig,omitempty"`
-	PersonalAgentFile   *string             `json:"personalAgentFile,omitempty"`
-	ReasoningEffort     *string             `json:"reasoningEffort,omitempty"`
-	Revision            int                 `json:"revision"`
-	Role                *string             `json:"role,omitempty"`
+	AgentTargetId   string `json:"agentTargetId"`
+	AllowReferences bool   `json:"allowReferences"`
+
+	// AllowSharedMaterials Independently grants shared Handoff material access. Older definitions inherit allowReferences.
+	AllowSharedMaterials *bool               `json:"allowSharedMaterials,omitempty"`
+	ApprovedSkills       *[]string           `json:"approvedSkills,omitempty"`
+	Avatar               *string             `json:"avatar,omitempty"`
+	HermesMemory         *bool               `json:"hermesMemory,omitempty"`
+	Id                   string              `json:"id"`
+	ImportedSkills       *[]BotImportedSkill `json:"importedSkills,omitempty"`
+	Instructions         *string             `json:"instructions,omitempty"`
+	Model                *string             `json:"model,omitempty"`
+	Name                 string              `json:"name"`
+	Permission           BotPermission       `json:"permission"`
+	PersonalAgentConfig  *string             `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile    *string             `json:"personalAgentFile,omitempty"`
+	ReasoningEffort      *string             `json:"reasoningEffort,omitempty"`
+	Revision             int                 `json:"revision"`
+	Role                 *string             `json:"role,omitempty"`
+
+	// Speed Explicit provider speed tier. Omit to inherit the selected Agent's default.
+	Speed *string `json:"speed,omitempty"`
+
+	// WebSearch Enables cached web search for native Codex on explicitly authorized Full Access calls.
+	WebSearch *bool `json:"webSearch,omitempty"`
 }
 
 // BotExperience defines model for BotExperience.
@@ -7139,26 +7148,38 @@ type BotReference struct {
 
 // BotSaveInput defines model for BotSaveInput.
 type BotSaveInput struct {
-	AgentTargetId   *string   `json:"agentTargetId,omitempty"`
-	AllowReferences *bool     `json:"allowReferences,omitempty"`
-	ApprovedSkills  *[]string `json:"approvedSkills,omitempty"`
-	Avatar          *string   `json:"avatar,omitempty"`
+	AgentTargetId   *string `json:"agentTargetId,omitempty"`
+	AllowReferences *bool   `json:"allowReferences,omitempty"`
+
+	// AllowSharedMaterials Independently grants shared Handoff material access. Older definitions inherit allowReferences.
+	AllowSharedMaterials *bool     `json:"allowSharedMaterials,omitempty"`
+	ApprovedSkills       *[]string `json:"approvedSkills,omitempty"`
+	Avatar               *string   `json:"avatar,omitempty"`
 
 	// ConfirmFullAccess Explicit confirmation of the selected Full Access ceiling in Tutti. Orca files cannot supply it.
-	ConfirmFullAccess   *bool                 `json:"confirmFullAccess,omitempty"`
-	ExpectedRevision    *int                  `json:"expectedRevision,omitempty"`
-	HermesMemory        *bool                 `json:"hermesMemory,omitempty"`
-	Id                  *string               `json:"id,omitempty"`
-	Instructions        *string               `json:"instructions,omitempty"`
-	Model               *string               `json:"model,omitempty"`
-	Name                *string               `json:"name,omitempty"`
-	OrcaFiles           *map[string]string    `json:"orcaFiles,omitempty"`
-	Permission          *BotPermission        `json:"permission,omitempty"`
-	PersonalAgentConfig *string               `json:"personalAgentConfig,omitempty"`
-	PersonalAgentFile   *string               `json:"personalAgentFile,omitempty"`
-	ReasoningEffort     *string               `json:"reasoningEffort,omitempty"`
-	Role                *string               `json:"role,omitempty"`
-	Template            *BotSaveInputTemplate `json:"template,omitempty"`
+	ConfirmFullAccess   *bool              `json:"confirmFullAccess,omitempty"`
+	ExpectedRevision    *int               `json:"expectedRevision,omitempty"`
+	HermesMemory        *bool              `json:"hermesMemory,omitempty"`
+	Id                  *string            `json:"id,omitempty"`
+	Instructions        *string            `json:"instructions,omitempty"`
+	Model               *string            `json:"model,omitempty"`
+	Name                *string            `json:"name,omitempty"`
+	OrcaFiles           *map[string]string `json:"orcaFiles,omitempty"`
+	Permission          *BotPermission     `json:"permission,omitempty"`
+	PersonalAgentConfig *string            `json:"personalAgentConfig,omitempty"`
+	PersonalAgentFile   *string            `json:"personalAgentFile,omitempty"`
+	ReasoningEffort     *string            `json:"reasoningEffort,omitempty"`
+	Role                *string            `json:"role,omitempty"`
+
+	// SkillFiles Replacement set of Bot-owned Markdown Skills. Omit to retain the current set.
+	SkillFiles *map[string]string `json:"skillFiles,omitempty"`
+
+	// Speed Explicit provider speed tier. Omit to inherit the selected Agent's default.
+	Speed    *string               `json:"speed,omitempty"`
+	Template *BotSaveInputTemplate `json:"template,omitempty"`
+
+	// WebSearch Enables cached web search for native Codex on explicitly authorized Full Access calls.
+	WebSearch *bool `json:"webSearch,omitempty"`
 
 	// WorkspaceId Required when saving a named workspace Agent as the Bot runtime.
 	WorkspaceId *string `json:"workspaceId,omitempty"`
@@ -7180,9 +7201,12 @@ type BotTarget struct {
 	Provider    string          `json:"provider"`
 
 	// RequiresExplicitCredentials The runtime needs a Model Plan or explicit API credentials and does not reuse native interactive sign-in.
-	RequiresExplicitCredentials *bool                       `json:"requiresExplicitCredentials,omitempty"`
-	UnavailableReason           *BotTargetUnavailableReason `json:"unavailableReason,omitempty"`
-	WorkspaceWrite              bool                        `json:"workspaceWrite"`
+	RequiresExplicitCredentials *bool `json:"requiresExplicitCredentials,omitempty"`
+
+	// SupportsCachedWebSearch This Agent can expose cached web search when using its native model route.
+	SupportsCachedWebSearch *bool                       `json:"supportsCachedWebSearch,omitempty"`
+	UnavailableReason       *BotTargetUnavailableReason `json:"unavailableReason,omitempty"`
+	WorkspaceWrite          bool                        `json:"workspaceWrite"`
 }
 
 // BotTargetUnavailableReason defines model for BotTarget.UnavailableReason.

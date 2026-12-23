@@ -1,6 +1,9 @@
 import { normalizeTuttidError } from "@tutti-os/client-tuttid-ts";
 
 export function botErrorMessageKey(error: unknown) {
+  if (error instanceof Error && error.message === "bot_skill_file_invalid") {
+    return "bots.invalidSkillFile";
+  }
   const reason = normalizeTuttidError(error)?.reason;
   switch (reason) {
     case "bot_full_access_confirmation_required":
@@ -19,6 +22,8 @@ export function botErrorMessageKey(error: unknown) {
       return "bots.runtimeHelp.setup";
     case "bot_runtime_isolation_unverified":
       return "bots.runtimeHelp.native-memory";
+    case "bot_web_search_unavailable":
+      return "bots.webSearchError";
     case "bot_not_found":
       return "bots.errors.notFound";
     case "bot_conflict":

@@ -159,7 +159,7 @@
     "notify:release:feishu": "node scripts/send-release-feishu-card.mjs",
     "preview": "electron-vite preview",
     "smoke:claude-sdk-sidecar": "node scripts/smoke-claude-sdk-sidecar.mjs",
-    "test": "node --import ./test/register-asset-stub.mjs --test --experimental-strip-types \"./src/**/*.test.ts\"",
+    "test": "node --import ./test/register-asset-stub.mjs --test --experimental-strip-types \"./src/**/*.test.ts\" \"./test/**/*.test.mjs\"",
     "typecheck": "node ../../tools/scripts/run-tsgo-typecheck.mjs"
   },
   "dependencies": {
@@ -200,6 +200,7 @@
     "@tutti-os/workspace-terminal": "workspace:*",
     "@tailwindcss/vite": "^4.1.8",
     "@tanstack/react-virtual": "^3.14.8",
+    "@testing-library/react": "^16.3.0",
     "@types/node": "^24.0.1",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
@@ -214,6 +215,7 @@
     "electron-builder": "^26.8.1",
     "electron-builder-squirrel-windows": "^26.8.1",
     "electron-vite": "^3.1.0",
+    "jsdom": "^27.2.0",
     "qrcode-generator": "2.0.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -224,6 +226,7 @@
     "typescript": "^5.8.3",
     "valtio": "^2.3.2",
     "vite": "^6.3.5",
+    "vitest": "^4.0.13",
     "@tutti-os/workspace-app-center": "workspace:*"
   }
 }
