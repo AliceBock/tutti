@@ -2,6 +2,34 @@
 
 [Agent runtime index](./agent-runtime.md) · [All troubleshooting](./README.md)
 
+### Windows DSH can read a conversation but cannot append to it
+
+When Desktop shows a generic DSH request failure, find the failed ACP method
+and file path in `tuttid.log`. DSH may append `step/end` and `turn/end` during
+`session/resume` to settle an interrupted turn. Once the history is settled,
+resume can succeed and the next `session/prompt` can still fail with `EPERM`
+when DSH opens the same history file for append.
+
+Trace the running Electron, daemon and DSH processes. Check the daemon image
+path and build hash, then compare the **process integrity levels** with the
+mandatory integrity labels on the executable and history file. A daemon image
+that inherited a Low label from its build directory can launch DSH at Low.
+Windows permits reads of a default Medium-integrity history file while denying
+writes, even when the user's ordinary file permissions allow modification.
+
+If confirmed, install the verified daemon build into the application's normal
+per-user executable directory. Have the installer create the new file there
+and verify its hash before selecting it for launch. A same-volume move can
+retain the original label. Preserve the protection on the workspace and session
+history. Restart through the normal desktop entry and confirm which daemon it
+actually launched. A successful probe from a separate shell proves only that
+shell's access.
+
+For end-to-end verification, use a test session or get permission to send a
+short message in the affected conversation. Check that the same turn returns
+a reply, reaches completion, and appends to the original history with the
+previous bytes intact.
+
 ### Reasoning level reverts and sending is disabled
 
 Compare the settings request, its timeout, and the exact Turn's settlement.
@@ -797,6 +825,52 @@ be resent`). The app never opens.
   [controller_report_queue.go](../../../packages/agent/daemon/runtime/controller_report_queue.go),
   [report_coalescer.go](../../../packages/agent/daemon/runtime/report_coalescer.go),
   [controller_report_queue_test.go](../../../packages/agent/daemon/runtime/controller_report_queue_test.go)
+
+### Claude Code cannot save the first Turn on Windows
+
+**Symptom.** A new Session fails with
+`Claude provider turn identity was not persisted before the acceptance deadline`.
+A later attempt to resume it can report
+`Agent provider session could not be restored`. The model picker and even a
+successful streaming API probe can both work while the local transcript stays empty.
+
+**Quick checks.** Match the workspace, Agent Target, Tutti Session ID, provider
+Session ID and Turn ID. In `tuttid.log`, look for `identity_recovery_failed`
+where `reason` is `transcript_absent_at_deadline` and `transcriptMessageCount` is zero.
+Check the SDK transcript for that provider Session and working directory using
+the same Claude configuration root. Verify the effective `CLAUDE_CONFIG_DIR`
+or the default user profile before diagnosing a write failure. Preserve the
+original Session. Reproduce in a disposable Session to separate missing old
+history from a first-write failure.
+
+**Cause and isolation.** Trace the actual desktop launch through the daemon
+and Node sidecar to the Claude child. Check the child process integrity level
+and use `icacls` on its image and the transcript directory. A Low-integrity
+child can fail to write to a normal user directory even when the daemon runs
+at High. A fixture under the same Low-labeled build tree can hide the failure.
+Hold the working directory, normal user test profile and loopback response
+constant. Compare two verified, byte-identical executables with `Get-FileHash`
+and vary only the executable location. An empty transcript alone does not
+establish an integrity mismatch.
+
+**Fix.** For a confirmed mismatch, back up the launcher and set
+`CLAUDE_CODE_EXECUTABLE` in its local environment to the verified compatible
+executable in the normal per-user installation. The sidecar prefers this
+override, then the SDK's native binary, then
+`TUTTI_CLAUDE_CODE_FALLBACK_EXECUTABLE`. Changing only the fallback can leave
+the SDK using its original image. Preserve the history directory's protections.
+Recheck the override after upgrades. Remove it to restore normal resolution.
+
+**Validation.** Restart Desktop and the daemon through the normal entry point
+and confirm the actual child path. In an isolated Session, submit a unique
+marker, verify provider Turn identity, completion and saved messages, then
+close the query and resume the same Session. Confirm the second request retains
+the marker and appends a new exchange exactly once. Report live connectivity,
+local transcript tests and desktop verification separately.
+
+[Executable resolution](../../../packages/agent/claude-sdk-sidecar/src/executablePath.ts) ·
+[Turn acceptance](../../../packages/agent/claude-sdk-sidecar/src/providerTurnAcceptance.ts) ·
+[Session routing](../../../packages/agent/claude-sdk-sidecar/README.md#session-scoped-claude-suppliers)
 
 ### Claude fails before provider Turn identity but AgentGUI keeps thinking
 

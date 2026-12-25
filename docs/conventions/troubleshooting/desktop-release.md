@@ -174,6 +174,20 @@
   [.github/workflows/desktop-release-promote.yml](../../../.github/workflows/desktop-release-promote.yml)
   [desktop-release-config.test.mjs](../../../tools/scripts/desktop-release-config.test.mjs)
 
+### Windows daemon exits during SQLite recovery
+
+If Electron starts but the daemon exits with `unable to open database file (14)`
+while settling stale Agent turns, check the temporary directory used by the
+desktop-launched daemon. SQLite can need temporary files even when the existing
+state database is readable.
+
+Hold the daemon build and state directory fixed. Compare startup with the usual
+environment and with `TEMP`, `TMP`, and `SQLITE_TMPDIR` pointing to a private,
+writable temporary directory for that launch. If only the latter succeeds, set
+those variables in the desktop launcher before it starts Electron. Preserve the
+existing database. Validate through the normal desktop entry by confirming the
+daemon stays up and an existing conversation opens.
+
 ### Desktop dev GUI exits before opening
 
 - Symptom:

@@ -32,6 +32,8 @@ Use the focused runtime index or open one area directly:
   environment, a Tutti-published Claude command shadowing an external CLI,
   repeated Hermes helper downloads in isolated session homes, and CPU spikes.
 - [Agent Sessions And Lifecycle](./agent-session-lifecycle.md): Turn state, activation, planning-mode classification, capability snapshots, Tutti workflow response contracts, loading, cancel, goal controls, restore, file-change undo, rail projection, realtime completion provenance, event updates, imports, and performance.
+  See [Windows DSH can read a conversation but cannot append to it](./agent-session-lifecycle.md#windows-dsh-can-read-a-conversation-but-cannot-append-to-it).
+  See [Claude Code cannot save the first Turn on Windows](./agent-session-lifecycle.md#claude-code-cannot-save-the-first-turn-on-windows).
   Includes [Handoff titles that change after the first reply](./agent-session-lifecycle.md#handoff-title-changes-after-the-first-reply).
   Includes shared-device recovery that looks terminal while the host is still retrying.
   Also covers new or derived conversations that silently fail or lose
@@ -89,6 +91,7 @@ Electron startup, daemon supervision, macOS packaging, updates, and performance 
 - [Desktop stable release alias disappears or is not first on Releases](./desktop-release.md#desktop-stable-release-alias-disappears-or-is-not-first-on-releases)
 - [Desktop release notes exceed GitHub's body limit](./desktop-release.md#desktop-release-notes-exceed-githubs-body-limit)
 - [Desktop release stalls after all packages finish building](./desktop-release.md#desktop-release-stalls-after-all-packages-finish-building)
+- [Windows daemon exits during SQLite recovery](./desktop-release.md#windows-daemon-exits-during-sqlite-recovery)
 - [Desktop dev GUI exits before opening](./desktop-release.md#desktop-dev-gui-exits-before-opening)
 - [Running a development tuttid breaks the production Agent session](./desktop-release.md#running-a-development-tuttid-breaks-the-production-agent-session)
 - [macOS updates fail from a mounted DMG](./desktop-release.md#macos-updates-fail-from-a-mounted-dmg)

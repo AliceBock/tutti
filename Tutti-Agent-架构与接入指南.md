@@ -1,6 +1,6 @@
 # Tutti 会话架构与新 Agent 接入指南
 
-实现依据为本地主干 `a615911`。本文面向维护会话功能和接入新 CLI 的开发者。第一部分说明 Tutti 已采用的方案，第二部分列出接入顺序和验收标准。
+原有架构说明以本地主干 `a615911` 为准，Claude Code 的会话级供应商路由见 `29947ab`。本文面向维护会话功能和接入新 CLI 的开发者。第一部分说明 Tutti 已采用的方案，第二部分列出接入顺序和验收标准。
 
 ## 一、Tutti 会话架构的当前方案
 
@@ -53,5 +53,31 @@ Qoder 和 Antigravity 的原生路径依赖兼容版本、可用的本地终端�
 
 - **覆盖真实入口。** 第一次验证直接调用设置接口，通过了 `off → 中`，漏掉了桌面菜单对请求的处理。回归时从实际快捷方式启动 Tutti Dev，在同一会话用菜单执行 `off → 中 → 高`。核对请求只包含改动字段，界面和运行时都采用新档位，再发一条测试消息。涉及适配器升级时，另外验证旧会话续聊和新会话回撤，按 Agent 支持的路径核对当前会话实际保留的轮次。
 - **点菜单前确认会话身份。** 验收中一度把同样显示「中」的 Antigravity 会话切到了「高」，随后恢复了原值。优先用隔离测试会话。需要在用户现有会话验证时，逐次核对工作区、Agent Target 和已打开的会话 ID，并在操作后按同一会话 ID 查回持久化结果。
+
+### Claude Code 接入多家供应商与 Windows 续聊验收
+
+**用同一个会话验证三件事。** 菜单里能区分供应商，下一轮请求确实发给所选供应商，关闭进程后还能读回第一轮。接入其他 Agent 时也要逐项验证。比如 Ollama Cloud 可以提供 DeepSeek 模型，单看模型名无法判断请求发给了谁。
+
+#### 怎样确认供应商切换生效
+
+1. **区分会话、供应商和模型。** 先核对工作区、Agent Target、Tutti 会话 ID 和供应方会话 ID。同一组里可能有多个同名会话。ACP 已提供 `provider::model` 时沿用原值。Claude Code 的适配器只读 CC Switch 中支持的配置，以 `cc-switch/<供应商 ID>::<模型 ID>` 保存会话选择。菜单和选中按钮都要显示供应商名称。
+2. **检查下一轮实际请求。** 用两个提供同名模型的隔离服务，分别核对目标地址、原生模型 ID 和对应的测试凭据。Claude Code 忙碌时拒绝切换，空闲时退出旧进程，清除旧认证、角色模型和重复的 `--model` 参数。CLI 启动后还会重读设置，显式路由使用 `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1` 防止全局配置覆盖。认证检查只记录是否匹配，日志不写密钥。
+3. **验证隔离与失败处理。** 在会话 A 切换供应商，确认会话 B 和全局默认保持原值。旧会话的历史可能随下次请求发给新供应商，首次跨供应商切换要提示确认，取消后检查原选择和最近使用列表。移除测试配置后，显式选择应报错并允许改选，不能悄悄转发给默认供应商。
+
+#### 能选模型却发不出消息，先看哪一步失败
+
+| 现象 | 下一步检查 |
+| --- | --- |
+| 旧会话报 `Agent provider session could not be restored` | 按供应方会话 ID 和工作目录查原生历史，再查首轮是否成功。保留原会话，用隔离的新会话判断是否也无法写入。 |
+| 新会话报 `Claude provider turn identity was not persisted before the acceptance deadline` | 在 `tuttid.log` 中按同一轮查 `identity_recovery_failed`。若原因为 `transcript_absent_at_deadline` 且 `transcriptMessageCount` 为 0，核对 Claude 的配置目录、实际运行的程序和写入权限。仅凭超时不能判定密钥失效。 |
+| 接口返回 HTTP 200，Tutti 仍失败 | 先确认响应流正常结束，再查本地用户消息、助手回复和轮次完成事件。供应商返回成功后，本地写入仍可能失败。 |
+
+**Windows 对照实验。** 从桌面入口沿 Electron → daemon → Node sidecar → `claude.exe` 找到实际运行的文件。用 `Get-FileHash` 比对程序，用 `icacls` 检查程序和历史目录的完整性标签。即使 daemon 可以写入，低完整性的 Claude 子进程也可能无法写入普通用户目录。如果测试目录也继承了低完整性标签，测试会掩盖这个问题。
+
+本次对照实验中，两份哈希相同的 Claude 程序都收到了成功的模拟回复。开发目录中的程序留下 0 条记录，换用正常安装目录中的程序后，首轮留下 2 条，关闭并恢复后第二轮共 4 条，第二轮请求包含第一轮的测试标记。已确认是完整性问题时，先备份启动器，在其局部环境里用 `CLAUDE_CODE_EXECUTABLE` 指向经核验的同版本程序，保留历史目录原有权限。SDK 自带程序优先于 `TUTTI_CLAUDE_CODE_FALLBACK_EXECUTABLE`，只改后备路径可能无效。升级后重新核对版本、哈希和路径。
+
+**交付前复验。** 通过日常入口完整重启桌面和后台，确认实际子进程路径。用隔离会话发送唯一标记，等首轮完成，关闭并恢复同一会话，再追问标记。核对历史保留且没有重复发送。真实云端探测需先获授权，用固定短句，排除项目文件和历史。验收记录应分别说明云端连通性、本地写入与恢复、桌面重启后实测的结果。
+
+[供应商配置与会话路由](packages/agent/claude-sdk-sidecar/README.md#session-scoped-claude-suppliers) · [Windows 会话写入排障](docs/conventions/troubleshooting/agent-session-lifecycle.md#claude-code-cannot-save-the-first-turn-on-windows)
 
 [Agent 供应方与配置排障](docs/conventions/troubleshooting/agent-provider-setup.md)
