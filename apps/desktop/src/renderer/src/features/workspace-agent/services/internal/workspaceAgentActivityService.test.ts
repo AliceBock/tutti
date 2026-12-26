@@ -144,6 +144,7 @@ for (const priorGroupId of [undefined, "session-1"]) {
     };
     const initialSessions = priorGroupId ? [source, peer] : [source];
     let created = false;
+    const sourceReads: string[] = [];
     const service = new WorkspaceAgentActivityService({
       tuttidClient: {
         listWorkspaceAgentSessions: async () => ({
@@ -163,6 +164,8 @@ for (const priorGroupId of [undefined, "session-1"]) {
               reason: "workspace_agent_session_not_found"
             };
           }
+          if (id === source.id && !created)
+            sourceReads.push(projection ?? "full");
           const session =
             id === target.id
               ? target
@@ -188,11 +191,13 @@ for (const priorGroupId of [undefined, "session-1"]) {
     await service.load(workspaceId);
     const destinationId = await service.resolveHandoffSession({
       agentTargetId: target.agentTargetId,
+      createRequestId: "new-session",
       sourceAgentSessionId: source.id,
       workspaceId
     });
 
     assert.equal(destinationId, target.id);
+    assert.deepEqual(sourceReads, ["messageHydration"]);
     const state = service.getSessionEngine(workspaceId).getSnapshot();
     for (const { id } of [...initialSessions, target]) {
       assert.equal(

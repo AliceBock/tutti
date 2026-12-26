@@ -632,7 +632,13 @@ host's `agent get --view trace` with `--message-id` and `--message-author`. A
 session reference uses `agent get --view conversation` for its exact session.
 The host does not substitute another turn or message for a missing source.
 
-Desktop prepares transfers through `prepareDesktopHandoff`. Batch preflight
+Desktop prepares transfers through `prepareDesktopHandoff`. For a new session
+the source's persisted title and placement come from the lightweight session
+projection, without probing source runtime capabilities. A whole-conversation
+transfer in an existing group overlaps a read-only Git preview with destination
+creation. A first pairing waits for membership. Shared writes and the
+recipient-specific read still require a resolved destination, and the daemon
+revalidates Git before recording a change. Batch preflight
 checks current membership, visible sources, authoritative message identity
 and author, and the destination's local CLI access before resolving the
 destination. A failed preflight preserves the selection. A retry of the

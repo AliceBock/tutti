@@ -943,7 +943,19 @@ export class WorkspaceAgentActivityService
       {
         reserve: (...args) =>
           this.dependencies.tuttidClient.reserveAgentSessionHandoff(...args),
-        getSession: (...args) => this.getSession(...args),
+        // A new destination only inherits the source's persisted placement
+        // and title. Don't probe its provider or replay its turns into the UI.
+        getSession: async (ws, id) =>
+          input.createRequestId && id === input.sourceAgentSessionId
+            ? (
+                await this.fetchActivitySessionDetail(
+                  ws,
+                  id,
+                  "handoff_source",
+                  "messageHydration"
+                )
+              ).session
+            : this.getSession(ws, id),
         createSession: (request) => this.createSession(request)
       },
       input

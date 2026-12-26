@@ -22,6 +22,9 @@ const v3 = {
 
 function serviceFor(input: { target?: unknown; targetError?: boolean }) {
   return {
+    getSnapshot: () => ({
+      sessions: [{ agentSessionId: "source", handoffGroupId: "group" }]
+    }),
     async resolveHandoffSession() {
       return "target-session";
     },
@@ -179,6 +182,89 @@ test("whole-conversation handoff carries no role instruction", async () => {
   assert.equal(prepared.draftPrompt, "BACKGROUND");
   assert.equal(prepared.sharedContextRefresh, "empty");
   assert.equal(prepared.sharedSnapshot, null);
+});
+
+const newConversation = {
+  agentTargetId: "local:target",
+  sourceAgentSessionId: "source",
+  workspaceId: "workspace-1",
+  draftPrompt: "BACKGROUND",
+  createNewHandoffSession: true
+};
+
+test("a whole-session transfer overlaps Git preview with creation but publishes only to a resolved destination", async () => {
+  const calls: string[] = [];
+  const service = {
+    ...serviceFor({ target: v3 }),
+    async resolveHandoffSession() {
+      calls.push("start");
+      await Promise.resolve();
+      calls.push("ready");
+      return "target-session";
+    },
+    async previewHandoffSharedCommit() {
+      calls.push("preview");
+      return { ...v3.commit.commit, sha: "next" };
+    },
+    async recordHandoffSharedCommit() {
+      calls.push("record");
+      return v3;
+    }
+  };
+  const prepared = await prepareDesktopHandoff(newConversation, { service });
+  assert.ok(calls.indexOf("preview") < calls.indexOf("ready"));
+  assert.deepEqual(
+    calls.filter((c) => c !== "start"),
+    ["preview", "ready", "record"]
+  );
+  assert.equal(prepared.agentSessionId, "target-session");
+  assert.equal(prepared.draftPrompt, "BACKGROUND");
+});
+
+test("failed whole-session creation cancels the speculative read without publishing a commit", async () => {
+  let signal: AbortSignal | undefined;
+  const service = {
+    ...serviceFor({}),
+    async resolveHandoffSession(): Promise<string> {
+      throw new Error("create failed");
+    },
+    async previewHandoffSharedCommit(
+      _ws: string,
+      _source: string,
+      abort?: AbortSignal
+    ) {
+      signal = abort;
+      return v3.commit.commit;
+    },
+    async recordHandoffSharedCommit() {
+      return assert.fail("no commit before a destination exists");
+    }
+  };
+  await assert.rejects(
+    prepareDesktopHandoff(newConversation, { service }),
+    /create failed/
+  );
+  assert.ok(signal?.aborted);
+});
+
+test("the first transfer waits for live membership before asking for Git", async () => {
+  let live = false;
+  let previews = 0;
+  const service = {
+    ...serviceFor({ target: v3 }),
+    getSnapshot: () => ({ sessions: [] }),
+    async resolveHandoffSession() {
+      await Promise.resolve();
+      live = true;
+      return "target-session";
+    },
+    async previewHandoffSharedCommit() {
+      if (live) previews++;
+      return v3.commit.commit;
+    }
+  };
+  await prepareDesktopHandoff(newConversation, { service });
+  assert.equal(previews, 1);
 });
 
 test("adding a group tab creates an empty session without synchronizing Git", async () => {

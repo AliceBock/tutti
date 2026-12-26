@@ -20,6 +20,8 @@ export interface DesktopHandoffSharedCommitSyncInput {
   workspaceId: string;
   sourceAgentSessionId: string;
   service: HandoffSharedSyncService;
+  /** Read-only preview started while the destination runtime is launching. */
+  preview?: Promise<HandoffCommit | undefined>;
   /** Upper bound for the whole read/preview/record flow. Never blocks handoff. */
   timeoutMs?: number;
   /** Test seam only; production uses the workspace BroadcastChannel. */
@@ -60,11 +62,13 @@ export async function syncDesktopHandoffSharedCommit(
       controller.signal
     );
     readSnapshot = snapshot;
-    const preview: HandoffCommit = await service.previewHandoffSharedCommit(
-      workspaceId,
-      sourceAgentSessionId,
-      controller.signal
-    );
+    const preview = await (input.preview ??
+      service.previewHandoffSharedCommit(
+        workspaceId,
+        sourceAgentSessionId,
+        controller.signal
+      ));
+    if (!preview) return { status: "skipped", snapshot };
     const current = snapshot.commit ?? null;
     const currentCommit = current?.commit ?? null;
     if (

@@ -10,7 +10,9 @@ import type {
   WorkspaceAgentHandoffBatchValidationInput
 } from "../workspaceAgentActivityService.interface";
 import {
+  DESKTOP_HANDOFF_SHARED_SYNC_TIMEOUT_MS,
   syncDesktopHandoffSharedCommit,
+  type DesktopHandoffSharedCommitSyncInput,
   type DesktopHandoffSharedCommitSyncResult
 } from "./syncDesktopHandoffSharedCommit.ts";
 
@@ -35,7 +37,14 @@ export interface PrepareDesktopHandoffDependencies {
     | "getHandoffShared"
     | "previewHandoffSharedCommit"
     | "recordHandoffSharedCommit"
-  >;
+  > & {
+    getSnapshot(workspaceId: string): {
+      sessions: readonly {
+        agentSessionId: string;
+        handoffGroupId?: string | null;
+      }[];
+    };
+  };
   validateBatch?: (
     input: WorkspaceAgentHandoffBatchValidationInput
   ) => Promise<void>;
@@ -111,6 +120,51 @@ export async function prepareDesktopHandoff(
     });
     requireCurrentHandoffSource(input);
   }
+  const prefetch = startWholeSessionPreview(input, dependencies.service);
+  try {
+    return await resolveHandoffDraft(input, dependencies, prefetch?.preview);
+  } finally {
+    prefetch?.controller.abort();
+  }
+}
+
+function startWholeSessionPreview(
+  input: PrepareDesktopHandoffInput,
+  service: PrepareDesktopHandoffDependencies["service"]
+) {
+  if (
+    !input.createNewHandoffSession ||
+    input.draftQuote ||
+    input.draftQuotes ||
+    !input.draftPrompt.trim()
+  )
+    return;
+  // A pending reservation does not grant membership. Only overlap a read
+  // for a live group. The daemon still validates membership and Git on write.
+  const source = service
+    .getSnapshot(input.workspaceId)
+    .sessions.find((s) => s.agentSessionId === input.sourceAgentSessionId);
+  if (!source?.handoffGroupId) return;
+  const controller = new AbortController();
+  const signal = AbortSignal.any([
+    controller.signal,
+    AbortSignal.timeout(DESKTOP_HANDOFF_SHARED_SYNC_TIMEOUT_MS)
+  ]);
+  const preview = service
+    .previewHandoffSharedCommit(
+      input.workspaceId,
+      input.sourceAgentSessionId,
+      signal
+    )
+    .catch(() => undefined);
+  return { controller, preview };
+}
+
+async function resolveHandoffDraft(
+  input: PrepareDesktopHandoffInput,
+  dependencies: PrepareDesktopHandoffDependencies,
+  preview: DesktopHandoffSharedCommitSyncInput["preview"]
+): Promise<PreparedDesktopHandoff> {
   const agentSessionId = await dependencies.service.resolveHandoffSession({
     agentTargetId: input.agentTargetId,
     destinationSessionId: input.destinationSessionId,
@@ -154,7 +208,8 @@ export async function prepareDesktopHandoff(
   const sharedCommitSync = await syncSharedCommit({
     workspaceId: input.workspaceId,
     sourceAgentSessionId: input.sourceAgentSessionId,
-    service: dependencies.service
+    service: dependencies.service,
+    preview
   });
   const targetSnapshot = await dependencies.service
     .getHandoffShared(
