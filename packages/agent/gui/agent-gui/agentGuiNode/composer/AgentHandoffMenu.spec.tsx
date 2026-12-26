@@ -123,18 +123,23 @@ describe("AgentHandoffMenu", () => {
     );
     const trigger = screen.getByRole("button", { name: "Handoff" });
     const open = () => fireEvent.keyDown(trigger, { key: "Enter" });
-    open();
+    const mouse = { button: 0, pointerType: "mouse", pointerId: 1 };
+    fireEvent.pointerDown(trigger, mouse);
     const existing = await screen.findByRole("menuitem", {
       name: /Research Codex · Study \(1\)/
     });
-    expect(
-      screen.getByRole("menuitem", {
-        name: /^Research Codex · Study From My Mac mini$/
-      })
-    ).toBeVisible();
+    const other = screen.getByRole("menuitem", {
+      name: /^Research Codex · Study From My Mac mini$/
+    });
+    // The list can appear under the pointer before the opening press ends.
+    fireEvent.pointerUp(other, mouse);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(existing).toBeVisible();
     expect(
       screen.queryByRole("menuitem", { name: "Claude Code" })
     ).not.toBeInTheDocument();
+    fireEvent.pointerDown(existing, mouse);
+    fireEvent.pointerUp(existing, mouse);
     fireEvent.click(existing);
     expect(onSelect).toHaveBeenNthCalledWith(
       1,
@@ -149,7 +154,7 @@ describe("AgentHandoffMenu", () => {
     const create = await screen.findByText("Claude Code");
     expect(plus).toHaveAttribute("aria-expanded", "true");
     expect(onSelect).toHaveBeenCalledTimes(1);
-    fireEvent.click(create);
+    fireEvent.keyDown(create, { key: "Enter" });
     expect(onSelect).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({

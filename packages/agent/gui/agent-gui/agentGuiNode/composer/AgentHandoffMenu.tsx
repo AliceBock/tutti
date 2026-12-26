@@ -301,6 +301,9 @@ function HandoffTargetItem({
         .join(" ")}
       className={cn(styles.composerMenuItem, "gap-2 py-1.5")}
       disabled={target.disabled}
+      // Radix synthesizes a click on release after a press elsewhere. A
+      // destination must receive its own click or keyboard activation.
+      onPointerUp={(event) => event.preventDefault()}
       onSelect={() => onSelect(target)}
       data-agent-handoff-session-id={target.destinationSessionId}
       data-agent-handoff-create-target={

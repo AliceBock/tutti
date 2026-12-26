@@ -546,6 +546,10 @@ scroll and highlight target.
 Desktop requests the existing Handoff destinations with `includeSource=true`
 for navigation. The daemon derives live membership and the creation parent
 from stored Handoff links. The transfer menu still excludes the source.
+Opening the transfer menu and choosing a destination are separate gestures.
+Releasing the opening press over a newly loaded session or a create target
+must leave the menu open. Only a click on that item or keyboard activation
+selects it.
 The tab strip and session map select existing sessions through the rail's
 selection action. This keeps drafts and scroll memory owned by each session.
 Grouped rail cards use a two-line layout. The title resumes the last viewed
