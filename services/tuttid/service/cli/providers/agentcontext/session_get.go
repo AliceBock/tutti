@@ -3,7 +3,9 @@ package agentcontext
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	agentactivitybiz "github.com/tutti-os/tutti/packages/agent/store-sqlite"
 	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
@@ -456,47 +458,99 @@ func clipExactMessageText(
 	query string,
 	maxChars *int64,
 ) (string, bool, bool) {
-	trimmedQuery := strings.TrimSpace(query)
-	matched := true
-	if trimmedQuery != "" {
-		matched = false
-		lowerQuery := strings.ToLower(trimmedQuery)
-		blocks := strings.Split(text, "\n\n")
-		selectedBlocks := make([]string, 0, len(blocks))
-		for _, block := range blocks {
-			if strings.Contains(strings.ToLower(block), lowerQuery) {
-				selectedBlocks = append(selectedBlocks, block)
-			}
-		}
-		if len(selectedBlocks) > 0 {
-			text = strings.Join(selectedBlocks, "\n\n")
-			matched = true
-		} else {
-			lines := strings.Split(text, "\n")
-			selectedLines := make([]string, 0, len(lines))
-			for _, line := range lines {
-				if strings.Contains(strings.ToLower(line), lowerQuery) {
-					selectedLines = append(selectedLines, line)
-				}
-			}
-			if len(selectedLines) > 0 {
-				text = strings.Join(selectedLines, "\n")
-				matched = true
-			}
-		}
-		if !matched {
+	query = strings.ToLower(strings.TrimSpace(query))
+	if query != "" {
+		text = exactMessageMatches(text, query)
+		if text == "" {
 			return "", false, false
 		}
 	}
-	truncated := false
-	if maxChars != nil && *maxChars > 0 {
-		runes := []rune(text)
-		if int64(len(runes)) > *maxChars {
-			text = string(runes[:*maxChars]) + "\n…[truncated]"
-			truncated = true
+	if maxChars == nil || *maxChars <= 0 || int64(utf8.RuneCountInString(text)) <= *maxChars {
+		return text, true, false
+	}
+	limit := int(*maxChars)
+	runes := []rune(text)
+	start := 0
+	if query != "" {
+		// A long unbroken paragraph can have its only hit beyond the prefix budget.
+		lower := strings.ToLower(text)
+		if before, _, found := strings.Cut(lower, query); found {
+			hit := utf8.RuneCountInString(before)
+			length := utf8.RuneCountInString(query)
+			if hit+length > limit {
+				start = min(hit-max(0, limit-length)/2, len(runes)-limit)
+			}
 		}
 	}
-	return text, matched, truncated
+	return string(runes[start:start+limit]) + "\n…[truncated]", true, true
+}
+
+var exactMessageParagraphBreak = regexp.MustCompile(`\r?\n(?:[ \t]*\r?\n)+`)
+
+func exactMessageMatches(text, query string) string {
+	// Prefer actual sections over surrounding references and command examples.
+	// Slice the original text so CRLF and Markdown indentation survive retrieval.
+	var matches []string
+	var fence string
+	var offset, start, level int
+	for line := range strings.SplitAfterSeq(text, "\n") {
+		pos := offset
+		offset += len(line)
+		depth := exactMessageHeading(strings.TrimRight(line, "\r\n"), &fence)
+		if depth == 0 {
+			continue
+		}
+		if level != 0 {
+			if depth > level {
+				continue // Nested sections already belong to the current match.
+			}
+			matches = append(matches, strings.TrimRight(text[start:pos], "\r\n"))
+			level = 0
+		}
+		if strings.Contains(strings.ToLower(line), query) {
+			start, level = pos, depth
+		}
+	}
+	if level != 0 {
+		matches = append(matches, strings.TrimRight(text[start:], "\r\n"))
+	}
+	if len(matches) == 0 {
+		for _, paragraph := range exactMessageParagraphBreak.Split(text, -1) {
+			if strings.Contains(strings.ToLower(paragraph), query) {
+				matches = append(matches, paragraph)
+			}
+		}
+	}
+	return strings.Join(matches, "\n\n")
+}
+
+// Recognize ATX headings outside backtick and tilde fences. Four spaces
+// of indentation start code, and a shorter fence cannot close a longer one.
+func exactMessageHeading(line string, fence *string) int {
+	content := strings.TrimLeft(line, " ")
+	if len(line)-len(content) > 3 || content == "" {
+		return 0
+	}
+	if *fence != "" {
+		closing := strings.TrimRight(content, " \t")
+		if strings.HasPrefix(closing, *fence) && strings.TrimLeft(closing, (*fence)[:1]) == "" {
+			*fence = ""
+		}
+		return 0
+	}
+	if strings.HasPrefix(content, "```") || strings.HasPrefix(content, "~~~") {
+		info := strings.TrimLeft(content, content[:1])
+		if content[0] == '~' || !strings.Contains(info, "`") {
+			*fence = content[:len(content)-len(info)]
+		}
+		return 0
+	}
+	rest := strings.TrimLeft(content, "#")
+	depth := len(content) - len(rest)
+	if depth > 6 || (rest != "" && rest[0] != ' ' && rest[0] != '\t') {
+		return 0
+	}
+	return depth
 }
 
 func sessionGetTurnSummaryValues(turns []agentactivitybiz.SessionTurnSummary) []any {

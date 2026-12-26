@@ -28,6 +28,7 @@ import (
 )
 
 type daemonCLIRegistryInput struct {
+	HandoffMaterials     agentcontextcli.HandoffMaterialsStore
 	OrchestratorRoles    tuttimodeplancli.OrchestratorRoles
 	Workspaces           workspaceservice.CatalogService
 	Issues               *workspaceservice.IssueManagerService
@@ -69,7 +70,7 @@ func buildDaemonCLIRegistry(
 			},
 			input.AgentTargets,
 			input.Preferences,
-		).WithAgentTargetSetup(input.AgentTargetSetup),
+		).WithAgentTargetSetup(input.AgentTargetSetup).WithHandoffMaterials(input.HandoffMaterials),
 		tuttimodeplancli.NewProviderWithExecutionSnapshot(
 			input.Workspaces,
 			input.TuttiModePlans,

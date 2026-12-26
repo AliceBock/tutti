@@ -101,6 +101,8 @@ func testCommandCapabilities() []CommandCapability {
 		command("agent-context.agent.cancel-turn", []string{"agent", "cancel-turn"}, []string{"session-id", "turn-id"}, nil),
 		command("agent-context.agent.respond", []string{"agent", "respond"}, []string{"session-id", "request-id", "value"}, nil),
 		command("agent-context.agent.turn-resources", []string{"agent", "turn-resources"}, []string{"session-id", "turn-id"}, nil),
+		command("agent-context.agent.handoff-materials", []string{"agent", "handoff-materials"}, nil, []string{"id"}),
+		command("agent-context.agent.handoff-publish", []string{"agent", "handoff-publish"}, []string{"kind", "title", "text", "evidence"}, nil),
 		command("agent-context.agent.active-peers", []string{"agent", "active-peers"}, nil, nil),
 		command("connector.available", []string{"connector", "available"}, nil, nil),
 		command("browser.open", []string{"browser", "open"}, []string{"url"}, nil),

@@ -50,6 +50,27 @@ const baseDependencies = {
 
 const quote = { id: "quote-1", text: "excerpt", type: "quote" as const };
 
+test("a recipient can receive a group decision without receiving Git again", async () => {
+  const target = {
+    sharedId: "group-1",
+    materialsRevision: 4,
+    materialPreview: "Local commit only"
+  };
+  const prepared = await prepareDesktopHandoff(
+    {
+      agentTargetId: "local:target",
+      sourceAgentSessionId: "source",
+      workspaceId: "workspace-1",
+      draftPrompt: "Review",
+      draftQuote: quote
+    },
+    { ...baseDependencies, service: serviceFor({ target }) }
+  );
+  assert.deepEqual(prepared.sharedSnapshot, target);
+  assert.equal(prepared.sharedContextRefresh, "auto");
+  assert.equal(prepared.draftPrompt, "Review");
+});
+
 test("delivered targets use the trusted sync snapshot and retain the quote", async () => {
   const prepared = await prepareDesktopHandoff(
     {

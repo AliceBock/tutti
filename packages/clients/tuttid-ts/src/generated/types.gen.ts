@@ -2056,6 +2056,10 @@ export type WorkspaceAgentSource = "user" | "legacy_binding";
 export type WorkspaceAgentProvider = string;
 
 export type HandoffCommit = {
+  /**
+   * Bounded summary of committed and tracked working tree paths at preview time.
+   */
+  fileChanges?: string;
   repository: string;
   branch: string;
   sha: string;
@@ -2070,6 +2074,11 @@ export type HandoffSharedCommitRecord = {
 };
 
 export type HandoffSharedSnapshot = {
+  materialsRevision?: number;
+  /**
+   * Recipient-specific shared material changes for the composer preview only.
+   */
+  materialPreview?: string;
   sharedId?: string;
   commit?: HandoffSharedCommitRecord;
   /**
@@ -2080,7 +2089,11 @@ export type HandoffSharedSnapshot = {
 
 export type HandoffSharedContextReference = {
   sharedId: string;
+  /**
+   * Git revision, or zero for a materials-only reference.
+   */
   revision: number;
+  materialsRevision?: number;
   /**
    * An explicit insertion may resend a revision already received by this session.
    */
@@ -5585,6 +5598,10 @@ export type BotHandoffMaterialInput = {
 };
 
 export type BotHandoffMaterial = {
+  /**
+   * Published by an Agent as evidence or an open task, never a user decision.
+   */
+  agentAuthored?: boolean;
   id: string;
   kind: "artifact" | "decision" | "task";
   title: string;

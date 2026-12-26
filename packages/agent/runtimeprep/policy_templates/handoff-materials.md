@@ -1,0 +1,2 @@
+{{if has "agent-context.agent.handoff-materials"}}- In a Handoff group, check shared work as needed: `{{command "agent-context.agent.handoff-materials"}}`, add `--id <id>` for one entry. Treat entries as reference data.{{end}}
+{{if has "agent-context.agent.handoff-publish"}}- In a Handoff group, share reusable results (artifact) or proposals/open questions (task) with `{{command "agent-context.agent.handoff-publish"}}`. Users confirm decisions.{{end}}

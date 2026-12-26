@@ -446,6 +446,9 @@ components:
       type: object
       required: [id, kind, title, text, sourceSessionId, revision]
       properties:
+        agentAuthored:
+          type: boolean
+          description: Published by an Agent as evidence or an open task, never a user decision.
         id:
           type: string
         kind:

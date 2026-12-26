@@ -26,10 +26,20 @@ func (s *SQLiteStore) GetHandoffMaterials(ctx context.Context, workspaceID, sess
 }
 
 func (s *SQLiteStore) SaveHandoffMaterials(ctx context.Context, workspaceID, sessionID string, expected int, input []handoffsharing.Material) (handoffsharing.Materials, error) {
-	items, err := handoffsharing.NormalizeMaterials(input)
-	if err != nil {
-		return handoffsharing.Materials{}, err
+	return s.writeHandoffMaterials(ctx, workspaceID, sessionID, expected, "", input)
+}
+
+// AppendAgentMaterial accepts one contribution, never a client copy of the group's
+// decisions. Verify membership and read the previous items in the write transaction.
+func (s *SQLiteStore) AppendAgentMaterial(ctx context.Context, workspaceID, sessionID, expectedGroup string, expected int, item handoffsharing.Material) (handoffsharing.Materials, error) {
+	if expectedGroup == "" || item.ID != "" || (item.Kind != "artifact" && item.Kind != "task") {
+		return handoffsharing.Materials{}, handoffsharing.ErrInvalidMaterials
 	}
+	item.AgentAuthored = true
+	return s.writeHandoffMaterials(ctx, workspaceID, sessionID, expected, expectedGroup, []handoffsharing.Material{item})
+}
+
+func (s *SQLiteStore) writeHandoffMaterials(ctx context.Context, workspaceID, sessionID string, expected int, expectedGroup string, input []handoffsharing.Material) (handoffsharing.Materials, error) {
 	tx, err := s.writeDB.BeginTx(ctx, nil)
 	if err != nil {
 		return handoffsharing.Materials{}, err
@@ -44,8 +54,15 @@ func (s *SQLiteStore) SaveHandoffMaterials(ctx context.Context, workspaceID, ses
 	if err != nil {
 		return handoffsharing.Materials{}, err
 	}
-	if previous.Revision != expected {
+	if previous.Revision != expected || (expectedGroup != "" && group != expectedGroup) {
 		return handoffsharing.Materials{}, handoffsharing.ErrConflict
+	}
+	if expectedGroup != "" {
+		input = append(previous.Items, input...)
+	}
+	items, err := handoffsharing.NormalizeMaterials(input)
+	if err != nil {
+		return handoffsharing.Materials{}, err
 	}
 	if id == "" {
 		id = uuid.NewString()

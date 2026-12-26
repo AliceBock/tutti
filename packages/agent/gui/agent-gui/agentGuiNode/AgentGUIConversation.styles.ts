@@ -53,6 +53,7 @@ const styles = {
   messageCopyButton: "agent-gui-conversation__message-copy-button",
   userImageGrid: "agent-gui-conversation__user-image-grid",
   userImageThumbnail: "agent-gui-conversation__user-image-thumbnail",
+  userMessageContent: "agent-gui-conversation__user-message-content",
   userMessageBubble: "agent-gui-conversation__user-message-bubble",
   userMessageEditor: "agent-gui-conversation__user-message-editor",
   userMessageEditorTextarea:

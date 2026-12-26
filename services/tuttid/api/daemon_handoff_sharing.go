@@ -12,13 +12,18 @@ import (
 )
 
 func handoffSharedAPICommit(commit handoffsharing.Commit) tuttigenerated.HandoffCommit {
-	return tuttigenerated.HandoffCommit{Repository: commit.Repository, Branch: commit.Branch, Sha: commit.SHA}
+	return tuttigenerated.HandoffCommit{FileChanges: &commit.FileChanges, Repository: commit.Repository, Branch: commit.Branch, Sha: commit.SHA}
 }
 
 func handoffSharedAPISnapshot(snapshot handoffsharing.Snapshot) tuttigenerated.HandoffSharedSnapshot {
 	var response tuttigenerated.HandoffSharedSnapshot
 	if snapshot.ID != "" {
 		response.SharedId = &snapshot.ID
+	}
+	if snapshot.Materials != nil {
+		preview := snapshot.MaterialText()
+		response.MaterialsRevision = &snapshot.Materials.Revision
+		response.MaterialPreview = &preview
 	}
 	if snapshot.Delivered {
 		response.Delivered = &snapshot.Delivered
@@ -98,7 +103,7 @@ func (api DaemonAPI) RecordHandoffSharedCommit(ctx context.Context, request tutt
 	}
 	commit := request.Body.Commit
 	value, err := api.AgentHandoffSharing.RecordCommit(ctx, workspaceID, sessionID,
-		handoffsharing.Commit{Repository: commit.Repository, Branch: commit.Branch, SHA: commit.Sha}, note, request.Body.ExpectedRevision)
+		handoffsharing.Commit{FileChanges: stringPtrValue(commit.FileChanges), Repository: commit.Repository, Branch: commit.Branch, SHA: commit.Sha}, note, request.Body.ExpectedRevision)
 	switch {
 	case err == nil:
 		return tuttigenerated.RecordHandoffSharedCommit200JSONResponse(handoffSharedAPISnapshot(value)), nil

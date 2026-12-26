@@ -76,6 +76,27 @@ func checkHandoffSharedCommit(t *testing.T, separate bool) {
 		t.Fatalf("uncreated destination formed a shared group: %v", err)
 	}
 	seed(target, "local:claude-code", t.TempDir())
+	items := []handoffsharing.Material{
+		{Kind: "decision", Title: "范围", Text: "仅本地提交"},
+		{Kind: "artifact", Title: "Long report", AgentAuthored: true, Text: strings.Repeat("important detail ", 128)},
+	}
+	materials, err := store.SaveHandoffMaterials(ctx, workspace, "source", 0, items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer, err := sharing.ReadContext(ctx, workspace, "source", target)
+	if err != nil || offer.Materials == nil {
+		t.Fatalf("missing materials: %+v %v", offer, err)
+	}
+	block, err := sharing.ResolveContext(ctx, workspace, target, handoffsharing.ContextReference{SharedID: materials.ID, MaterialsRevision: materials.Revision})
+	if err != nil || block == nil || block.Text != offer.MaterialText() || !strings.Contains(block.Text, "仅本地提交") ||
+		strings.Contains(block.Text, "important detail") || !strings.Contains(block.Text, materials.Items[1].ID) || block.Source.Components["materials"] != materials.Revision {
+		t.Fatalf("wrong resolved context: %+v, %v", block, err)
+	}
+	items[0].AgentAuthored = true
+	if _, err := store.SaveHandoffMaterials(ctx, workspace, target, materials.Revision, items); !errors.Is(err, handoffsharing.ErrInvalidMaterials) {
+		t.Fatalf("agent-authored decision accepted: %v", err)
+	}
 	first, err := sharing.PreviewCommit(ctx, workspace, "source")
 	if err != nil {
 		t.Fatal(err)

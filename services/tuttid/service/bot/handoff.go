@@ -60,8 +60,8 @@ func appendHandoffContext(prompt string, state handoffsharing.Materials, cursor 
 		if item.Revision <= cursor-1 {
 			continue
 		}
-		fmt.Fprintf(&context, "\n%q %q (session %q, revision %d):\n%s\n",
-			item.Kind, item.Title, item.SourceSessionID, item.Revision, item.Text)
+		fmt.Fprintf(&context, "\n%s %q %q (session %q, revision %d):\n%s\n",
+			item.Author(), item.Kind, item.Title, item.SourceSessionID, item.Revision, item.Text)
 		revision = max(revision, item.Revision)
 	}
 	if context.Len() == 0 {

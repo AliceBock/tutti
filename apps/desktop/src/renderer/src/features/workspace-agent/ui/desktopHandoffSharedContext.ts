@@ -12,22 +12,39 @@ export function desktopHandoffSharedContext(
   manual = false
 ): DesktopHandoffSharedContext | null {
   const record = snapshot?.commit;
-  if (!snapshot?.sharedId || !record) return null;
+  const materialsRevision =
+    snapshot?.materialPreview && snapshot.materialsRevision;
+  if (!snapshot?.sharedId || (!record && !materialsRevision)) return null;
+  const commitPreview = (
+    record
+      ? [
+          t("workspace.handoffSharing.commitTitle"),
+          `${t("workspace.handoffSharing.repository")} ${record.commit.repository}`,
+          `${t("workspace.handoffSharing.branch")} ${record.commit.branch}`,
+          `${t("workspace.handoffSharing.sha")} ${record.commit.sha}`,
+          ...(record.commit.fileChanges ? [record.commit.fileChanges] : []),
+          ...(record.note
+            ? [`${t("workspace.handoffSharing.note")} ${record.note}`]
+            : [])
+        ]
+      : []
+  ).join("\n");
   return {
     type: "quote",
     id: "group-context",
     text: [
-      t("workspace.handoffSharing.commitTitle"),
-      `${t("workspace.handoffSharing.repository")} ${record.commit.repository}`,
-      `${t("workspace.handoffSharing.branch")} ${record.commit.branch}`,
-      `${t("workspace.handoffSharing.sha")} ${record.commit.sha}`,
-      ...(record.note
-        ? [`${t("workspace.handoffSharing.note")} ${record.note}`]
+      ...(commitPreview ? [commitPreview] : []),
+      ...(materialsRevision
+        ? [t("bots.groupMaterials"), snapshot.materialPreview]
         : [])
     ].join("\n"),
+    ...(commitPreview && materialsRevision
+      ? { sharedCommitPreview: commitPreview }
+      : {}),
     handoffSharedContext: {
       sharedId: snapshot.sharedId,
-      revision: record.revision,
+      revision: record?.revision ?? 0,
+      ...(materialsRevision ? { materialsRevision } : {}),
       ...(manual ? { manual: true } : {})
     }
   };

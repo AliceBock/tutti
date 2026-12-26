@@ -192,7 +192,7 @@ export function DesktopHandoffSharedPanel({
           setOpen(next);
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("workspace.handoffSharing.title")}</DialogTitle>
             <DialogDescription>
@@ -215,6 +215,11 @@ export function DesktopHandoffSharedPanel({
             ) : snapshot ? (
               <p className="text-sm text-muted-foreground">
                 {t("workspace.handoffSharing.empty")}
+              </p>
+            ) : null}
+            {displayedCommit?.fileChanges ? (
+              <p className="text-xs text-muted-foreground whitespace-pre-wrap break-all">
+                {displayedCommit.fileChanges}
               </p>
             ) : null}
             {draft ? (

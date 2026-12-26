@@ -12669,6 +12669,9 @@ components:
       additionalProperties: false
       required: [repository, branch, sha]
       properties:
+        fileChanges:
+          type: string
+          description: Bounded summary of committed and tracked working tree paths at preview time.
         repository:
           type: string
         branch:
@@ -12697,6 +12700,12 @@ components:
       type: object
       additionalProperties: false
       properties:
+        materialsRevision:
+          type: integer
+          minimum: 1
+        materialPreview:
+          type: string
+          description: Recipient-specific shared material changes for the composer preview only.
         sharedId:
           type: string
         commit:
@@ -12713,6 +12722,10 @@ components:
           type: string
           minLength: 1
         revision:
+          type: integer
+          minimum: 0
+          description: Git revision, or zero for a materials-only reference.
+        materialsRevision:
           type: integer
           minimum: 1
         manual:

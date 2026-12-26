@@ -2459,7 +2459,8 @@ func TestGetCommandHandoffMessageReadsExactVisibleAuthor(t *testing.T) {
 }
 
 func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
-	body := "Intro\n\n## R4\nR4 details\n\n## R5\nR5 details"
+	const risks = "## 剩余风险\n\n- 重启会丢失队列\n\n- 离线时无法同步"
+	body := "Intro\n\n示例 --query 剩余风险\n\n" + risks + "\n\n## R4\nR4 details\n\n## R5\nR5 details"
 	sessions := &fakeAgentSessions{
 		turns: []agentactivitybiz.Turn{{
 			TurnID: "turn-1", Phase: agentactivitybiz.TurnPhaseSettled,
@@ -2478,8 +2479,9 @@ func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
 		"query": {
 			"query": "R4", "max-chars": "1000",
 		},
-		"limit": {"max-chars": "12"},
-		"miss":  {"query": "missing"},
+		"section": {"query": "剩余风险"},
+		"limit":   {"max-chars": "12"},
+		"miss":    {"query": "missing"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			args := map[string]any{
@@ -2497,6 +2499,10 @@ func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
 			}
 			message := output.Value["message"].(map[string]any)
 			switch name {
+			case "section":
+				if message["text"] != risks || message["matched"] != true || message["truncated"] != nil {
+					t.Fatalf("expected only the two-risk section, got %#v", message)
+				}
 			case "query":
 				if message["text"] != "## R4\nR4 details" || message["matched"] != true {
 					t.Fatalf("message = %#v", message)
@@ -2514,6 +2520,33 @@ func TestGetCommandMessageIDClipsToQueryAndLimit(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestClipExactMessageTextMarkdown(t *testing.T) {
+	const section = "## Risks\r\n\r\n1. one\r\n### risks in detail\r\n\r\n~~~go\r\n## fake\r\n~~~\r\n2. two"
+	for _, tc := range []struct {
+		name, body, query, want string
+	}{
+		{"nested match and higher boundary", section + "\r\n# End\r\nprivate", "risks", section},
+		{"repeated headings", "# Risks\n\na\n# Other\nx\n# Risks\n\nb", "RISKS", "# Risks\n\na\n\n# Risks\n\nb"},
+		{"fenced example", "```md\n## Risks\n```\n\nexample\n## Risks\n\nreal", "Risks", "## Risks\n\nreal"},
+		{"ordinary keyword", "intro\r\n\r\nSome Detail\r\nmore\r\n\r\nend", "detail", "Some Detail\r\nmore"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text, matched, truncated := clipExactMessageText(tc.body, tc.query, nil)
+			if text != tc.want || !matched || truncated {
+				t.Fatalf("got %q, matched=%t truncated=%t, want %q", text, matched, truncated, tc.want)
+			}
+		})
+	}
+}
+
+func TestClipExactMessageTextPreservesDistantHitWithinRuneLimit(t *testing.T) {
+	limit := int64(5)
+	text, matched, truncated := clipExactMessageText(strings.Repeat("前", 100)+"命中🙂", "命中", &limit)
+	if text != "前前命中🙂\n…[truncated]" || !matched || !truncated {
+		t.Fatalf("got %q, matched=%t truncated=%t", text, matched, truncated)
 	}
 }
 

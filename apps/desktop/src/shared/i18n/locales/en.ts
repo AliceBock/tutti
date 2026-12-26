@@ -44,6 +44,11 @@ export const en = {
       "PersonalAgent config path (optional, instead of export)",
     groupMaterials: "Handoff shared context",
     useCurrentConversation: "Use current conversation",
+    materialAgent: "Agent contribution",
+    materialUser: "User maintained",
+    materialConfirm: "Confirm and share decision",
+    materialScope:
+      "Group handoffs include new materials. Agent suggestions grant no permissions.",
     materialArtifact: "Artifact",
     materialDecision: "Decision",
     materialTask: "Task status",

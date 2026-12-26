@@ -51,6 +51,7 @@ type AgentTargetSetupReader interface {
 }
 
 type Provider struct {
+	handoffMaterials           HandoffMaterialsStore
 	workspaces                 cliservice.WorkspaceCatalog
 	sessions                   AgentSessions
 	launchPublisher            AgentGUILaunchPublisher
@@ -118,6 +119,8 @@ func (p Provider) Commands() []cliservice.Command {
 		p.newSessionSummaryCommand(),
 		p.newTurnResourcesCommand(),
 		p.newActivePeersCommand(),
+		p.newHandoffMaterialsCommand(),
+		p.newHandoffPublishCommand(),
 	}
 }
 

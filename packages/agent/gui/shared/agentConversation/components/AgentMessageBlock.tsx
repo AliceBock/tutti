@@ -416,15 +416,18 @@ export function AgentMessageBlock({
         : undefined;
     const body =
       batchAction?.selecting && messageBatchAction ? (
-        <div className="flex min-w-0 items-start gap-1">
+        <div className="flex w-full min-w-0 items-start gap-1">
           {messageBatchAction}
-          <div className="min-w-0">{messageContent}</div>
+          <div className={isUser ? styles.userMessageContent : "min-w-0"}>
+            {messageContent}
+          </div>
         </div>
       ) : (
         messageContent
       );
     const content = handoffMessageId ? (
       <div
+        className={isUser ? styles.userMessageContent : undefined}
         data-handoff-message={handoffMessageId}
         data-handoff-turn={message.turnId}
       >

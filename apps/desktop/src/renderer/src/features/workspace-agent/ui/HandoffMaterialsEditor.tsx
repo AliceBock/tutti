@@ -19,7 +19,7 @@ export function HandoffMaterialsEditor({
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState<BotHandoffMaterials>();
   const [editingId, setEditingId] = useState<string>();
-  const [kind, setKind] = useState<BotHandoffMaterialInput["kind"]>("decision");
+  const [kind, setKind] = useState<BotHandoffMaterialInput["kind"]>("task");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +85,7 @@ export function HandoffMaterialsEditor({
 
   function resetDraft() {
     setEditingId(undefined);
+    setKind("task");
     setTitle("");
     setMessage("");
   }
@@ -99,6 +100,7 @@ export function HandoffMaterialsEditor({
           {t("bots.materialFailed")}
         </p>
       ) : null}
+      <p className="text-xs text-muted-foreground">{t("bots.materialScope")}</p>
       <ul className="space-y-2">
         {snapshot?.items.map((item) => (
           <li key={item.id} className="rounded-md border p-2 text-sm">
@@ -138,6 +140,12 @@ export function HandoffMaterialsEditor({
                 </Button>
               </div>
             </div>
+            <p className="break-all text-xs text-muted-foreground">
+              {t(
+                item.agentAuthored ? "bots.materialAgent" : "bots.materialUser"
+              )}{" "}
+              · {item.sourceSessionId} · v{item.revision}
+            </p>
             <p className="whitespace-pre-wrap break-words">{item.text}</p>
           </li>
         ))}
@@ -206,7 +214,13 @@ export function HandoffMaterialsEditor({
               disabled={busy || !title.trim() || !message.trim()}
               size="sm"
             >
-              {t(editingId ? "bots.save" : "bots.materialShare")}
+              {t(
+                kind === "decision"
+                  ? "bots.materialConfirm"
+                  : editingId
+                    ? "bots.save"
+                    : "bots.materialShare"
+              )}
             </Button>
             {editingId ? (
               <Button

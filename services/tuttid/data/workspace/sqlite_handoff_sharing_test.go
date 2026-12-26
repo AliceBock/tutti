@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	agentstore "github.com/tutti-os/tutti/packages/agent/store-sqlite"
@@ -17,6 +18,13 @@ func TestHandoffSharedContextFollowsAcceptedEffectiveHistory(t *testing.T) {
 	ids := buildHandoffSharingChain(t, ctx, store, ws)
 	sharedID := saveHandoffFixtureRecord(t, ctx, store, ws, ids[0], "shared commit")
 	target := ids[1]
+	group, err := store.SaveHandoffMaterials(ctx, ws, ids[0], 0, []handoffsharing.Material{
+		{Kind: "decision", Title: "Scope", Text: "Local commit only"},
+		{Kind: "task", Title: "Proposal", Text: "Push to GitHub", AgentAuthored: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	read := func(targetID string) handoffsharing.Snapshot {
 		t.Helper()
 		snapshot, err := store.GetHandoffSharedContext(ctx, ws, ids[0], targetID)
@@ -30,7 +38,7 @@ func TestHandoffSharedContextFollowsAcceptedEffectiveHistory(t *testing.T) {
 	}
 	content, err := json.Marshal([]map[string]any{{
 		"type": "text", "text": "group shared context",
-		"source": map[string]any{"kind": "handoff-shared-context", "id": sharedID, "revision": 1},
+		"source": map[string]any{"kind": "handoff-shared-context", "id": sharedID, "revision": 1, "components": map[string]int{"materials": group.Revision, "epoch": group.Epoch}},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -55,11 +63,33 @@ func TestHandoffSharedContextFollowsAcceptedEffectiveHistory(t *testing.T) {
 	}
 	run(`UPDATE workspace_agent_turns SET root_provider_turn_id = 'provider-turn1'
 	  WHERE workspace_id = ? AND agent_session_id = ? AND turn_id = 'turn1'`, ws, target)
-	if got := read(target); got.Commit != nil || !got.Delivered {
+	if got := read(target); got.Commit != nil || got.Materials != nil || !got.Delivered {
 		t.Fatal("a revision accepted by the provider must not be offered again to its recipient")
 	}
 	if read(ids[2]).Commit == nil {
 		t.Fatal("acceptance in one session must not suppress delivery to another member")
+	}
+	full := read(ids[2]).MaterialText()
+	if !strings.Contains(full, "user decision") || !strings.Contains(full, "agent task") || !strings.Contains(full, "Local commit only") {
+		t.Fatalf("lost authorship: %s", full)
+	}
+	added, err := store.SaveHandoffMaterials(ctx, ws, ids[0], group.Revision, append(group.Items, handoffsharing.Material{Kind: "artifact", Title: "Check", Text: "Tests passed", AgentAuthored: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	delta := read(target)
+	if delta.Commit != nil || delta.Delivered || !strings.Contains(delta.MaterialText(), "Tests passed") || !strings.Contains(delta.MaterialText(), "Local commit only") || strings.Contains(delta.MaterialText(), "Push to GitHub") {
+		t.Fatalf("incorrect delta: %+v %s", delta, delta.MaterialText())
+	}
+	manualDelta, err := store.ResolveHandoffSharedContext(ctx, ws, target, handoffsharing.ContextReference{SharedID: sharedID, Revision: 1, MaterialsRevision: added.Revision, Manual: true})
+	if err != nil || manualDelta.Commit == nil || manualDelta.MaterialText() != delta.MaterialText() {
+		t.Fatalf("manual Git expanded materials: %+v, %v", manualDelta, err)
+	}
+	if _, err := store.SaveHandoffMaterials(ctx, ws, ids[0], added.Revision, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(target); !got.ResetMaterials || got.Materials == nil || len(got.Materials.Items) != 0 {
+		t.Fatalf("withdrawal was not communicated: %+v", got)
 	}
 	ref := handoffsharing.ContextReference{SharedID: sharedID, Revision: 1}
 	auto, err := store.ResolveHandoffSharedContext(ctx, ws, target, ref)

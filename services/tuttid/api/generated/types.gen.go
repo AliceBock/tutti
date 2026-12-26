@@ -7086,6 +7086,8 @@ type BotExperienceList struct {
 
 // BotHandoffMaterial defines model for BotHandoffMaterial.
 type BotHandoffMaterial struct {
+	// AgentAuthored Published by an Agent as evidence or an open task, never a user decision.
+	AgentAuthored   *bool                  `json:"agentAuthored,omitempty"`
 	Id              string                 `json:"id"`
 	Kind            BotHandoffMaterialKind `json:"kind"`
 	Revision        int                    `json:"revision"`
@@ -8641,9 +8643,12 @@ type GlobalAgentActivityTimeBounds struct {
 
 // HandoffCommit defines model for HandoffCommit.
 type HandoffCommit struct {
-	Branch     string `json:"branch"`
-	Repository string `json:"repository"`
-	Sha        string `json:"sha"`
+	Branch string `json:"branch"`
+
+	// FileChanges Bounded summary of committed and tracked working tree paths at preview time.
+	FileChanges *string `json:"fileChanges,omitempty"`
+	Repository  string  `json:"repository"`
+	Sha         string  `json:"sha"`
 }
 
 // HandoffSharedCommitRecord defines model for HandoffSharedCommitRecord.
@@ -8658,7 +8663,10 @@ type HandoffSharedCommitRecord struct {
 // HandoffSharedContextReference defines model for HandoffSharedContextReference.
 type HandoffSharedContextReference struct {
 	// Manual An explicit insertion may resend a revision already received by this session.
-	Manual   *bool  `json:"manual,omitempty"`
+	Manual            *bool `json:"manual,omitempty"`
+	MaterialsRevision *int  `json:"materialsRevision,omitempty"`
+
+	// Revision Git revision, or zero for a materials-only reference.
 	Revision int    `json:"revision"`
 	SharedId string `json:"sharedId"`
 }
@@ -8668,8 +8676,12 @@ type HandoffSharedSnapshot struct {
 	Commit *HandoffSharedCommitRecord `json:"commit,omitempty"`
 
 	// Delivered The target has already received the current revision in its effective history.
-	Delivered *bool   `json:"delivered,omitempty"`
-	SharedId  *string `json:"sharedId,omitempty"`
+	Delivered *bool `json:"delivered,omitempty"`
+
+	// MaterialPreview Recipient-specific shared material changes for the composer preview only.
+	MaterialPreview   *string `json:"materialPreview,omitempty"`
+	MaterialsRevision *int    `json:"materialsRevision,omitempty"`
+	SharedId          *string `json:"sharedId,omitempty"`
 }
 
 // HealthStatusResponse defines model for HealthStatusResponse.

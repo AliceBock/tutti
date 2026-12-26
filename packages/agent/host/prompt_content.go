@@ -15,9 +15,11 @@ type PromptContentBlock struct {
 
 // PromptContentSource identifies trusted, adapter-resolved text in a submission.
 type PromptContentSource struct {
-	Kind     string `json:"kind"`
-	ID       string `json:"id"`
-	Revision int    `json:"revision"`
+	// Components records independent cursors for a composite, adapter-owned source.
+	Components map[string]int `json:"components,omitempty"`
+	Kind       string         `json:"kind"`
+	ID         string         `json:"id"`
+	Revision   int            `json:"revision"`
 }
 
 type preparedPromptContent struct {

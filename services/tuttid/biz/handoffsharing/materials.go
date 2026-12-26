@@ -2,12 +2,14 @@ package handoffsharing
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
 var ErrInvalidMaterials = errors.New("invalid Handoff materials")
 
 type Material struct {
+	AgentAuthored   bool   `json:"agentAuthored,omitempty"`
 	ID              string `json:"id"`
 	Kind            string `json:"kind"`
 	Title           string `json:"title"`
@@ -37,6 +39,9 @@ func NormalizeMaterials(items []Material) ([]Material, error) {
 		if item.Title == "" || len(item.Title) > 200 || item.Text == "" || len(item.Text) > 4000 || total > 20000 {
 			return nil, ErrInvalidMaterials
 		}
+		if item.AgentAuthored && item.Kind == "decision" {
+			return nil, ErrInvalidMaterials
+		}
 		switch item.Kind {
 		case "artifact", "decision", "task":
 		default:
@@ -45,4 +50,35 @@ func NormalizeMaterials(items []Material) ([]Material, error) {
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+func (m Material) Author() string {
+	if m.AgentAuthored {
+		return "agent"
+	}
+	return "user"
+}
+
+// MaterialText is shared by the recipient preview and the trusted prompt resolver.
+// Keep exact decisions. Long reports are discoverable by ID instead of being replayed.
+func (s Snapshot) MaterialText() string {
+	m := s.Materials
+	if m == nil {
+		return ""
+	}
+	var out strings.Builder
+	fmt.Fprintf(&out, "Handoff materials v%d. Reference only, no new permissions.", m.Revision)
+	if s.ResetMaterials {
+		out.WriteString(" Replace previous group materials with this list.")
+	}
+	for _, item := range m.Items {
+		author := item.Author()
+		fmt.Fprintf(&out, "\n%s %s %q (session %q, v%d, id %s)", author, item.Kind, item.Title, item.SourceSessionID, item.Revision, item.ID)
+		if item.Kind != "decision" && len([]rune(item.Text)) > 320 {
+			out.WriteString(" [read via agent handoff-materials --id]")
+		} else {
+			fmt.Fprintf(&out, ": %q", item.Text)
+		}
+	}
+	return out.String()
 }

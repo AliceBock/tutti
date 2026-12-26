@@ -49,6 +49,26 @@ function serviceFor(input: {
   };
 }
 
+test("tracked changes advance the snapshot even when HEAD stays put", async () => {
+  const preview = { ...commit, fileChanges: 'Uncommitted: M "index.ts"' };
+  const { recordCalls, service } = serviceFor({
+    current: commit,
+    preview: async () => preview
+  });
+  await syncDesktopHandoffSharedCommit({
+    workspaceId: "workspace-1",
+    sourceAgentSessionId: "session-1",
+    service,
+    broadcast: () => {}
+  });
+  assert.equal(recordCalls.length, 1);
+  assert.deepEqual(recordCalls[0]?.[2], {
+    commit: preview,
+    expectedRevision: 3,
+    note: "existing note"
+  });
+});
+
 test("sync records a changed repository, branch, or commit and keeps the note", async () => {
   const { recordCalls, service } = serviceFor({
     current: { ...commit, branch: "old-branch", sha: "old-sha" }

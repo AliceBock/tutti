@@ -56,7 +56,7 @@ export interface PreparedDesktopHandoff {
     | "delivered"
     | "empty"
     | "keep";
-  targetSharedState: "commit" | "delivered" | "empty" | "failed";
+  targetSharedState: "commit" | "materials" | "delivered" | "empty" | "failed";
 }
 
 export class DesktopHandoffReferenceError extends Error {
@@ -173,7 +173,7 @@ export async function prepareDesktopHandoff(
   let sharedContextRefresh:
     | PreparedDesktopHandoff["sharedContextRefresh"]
     | undefined;
-  if (targetSharedState === "commit") {
+  if (targetSharedState === "commit" || targetSharedState === "materials") {
     sharedSnapshot = targetSnapshot ?? null;
     sharedContextRefresh = "auto";
   } else if (targetSharedState === "delivered" && sharedCommitSync.snapshot) {

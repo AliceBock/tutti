@@ -34,6 +34,7 @@ import (
 	botservice "github.com/tutti-os/tutti/services/tuttid/service/bot"
 	browsersvc "github.com/tutti-os/tutti/services/tuttid/service/browser"
 	appclicli "github.com/tutti-os/tutti/services/tuttid/service/cli/appcli"
+	agentcontextcli "github.com/tutti-os/tutti/services/tuttid/service/cli/providers/agentcontext"
 	collabrunservice "github.com/tutti-os/tutti/services/tuttid/service/collabrun"
 	computersvc "github.com/tutti-os/tutti/services/tuttid/service/computer"
 	eventstreamservice "github.com/tutti-os/tutti/services/tuttid/service/eventstream"
@@ -771,6 +772,7 @@ func buildDaemonAPI(
 		StateDir:              tuttitypes.DefaultStateDir(),
 		Publisher:             eventstreamservice.WorkspaceAppFactoryPublisher{Service: events},
 	}
+	handoffMaterials, _ := store.(agentcontextcli.HandoffMaterialsStore)
 	var bots *botservice.Service
 	if botStore, ok := store.(botservice.Store); ok {
 		bots = botservice.New(ctx, botStore, botservice.DaemonAgent{
@@ -846,7 +848,8 @@ func buildDaemonAPI(
 		installTuttiModeWatchdog(tuttiModeWatchdogWorker)
 	}
 	cliRegistry, err := buildDaemonCLIRegistry(daemonCLIRegistryInput{
-		Workspaces: workspaceService, Issues: &issueService,
+		HandoffMaterials: handoffMaterials,
+		Workspaces:       workspaceService, Issues: &issueService,
 		Apps: appCenterService, Events: events,
 		ManagedCredentials: managedCredentials,
 		AgentSessions:      agentSessionService, AgentTargets: agentTargets,

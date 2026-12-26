@@ -130,7 +130,7 @@ export async function syncDesktopHandoffSharedCommit(
 }
 
 function handoffCommitKey(commit: HandoffCommit): string {
-  return [commit.repository, commit.branch, commit.sha]
+  return [commit.repository, commit.branch, commit.sha, commit.fileChanges]
     .map((value) => value?.trim() ?? "")
     .join("\u0000");
 }

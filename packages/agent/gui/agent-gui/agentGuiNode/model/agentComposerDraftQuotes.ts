@@ -129,6 +129,42 @@ export function setAgentComposerSharedContext(
   }
   let resolvedNext = next;
   if (currentRef && nextRef && !nextRef.manual) {
+    // A recipient delta may advance materials independently of Git. A failed
+    // target read has no authority to drop an already previewed materials card.
+    if (mode === "existing-only" && currentRef.materialsRevision) return draft;
+    if (
+      mode === "auto" &&
+      (currentRef.materialsRevision || nextRef.materialsRevision)
+    ) {
+      if (
+        nextRef.sharedId !== currentRef.sharedId ||
+        (nextRef.revision > 0 && nextRef.revision < currentRef.revision) ||
+        (nextRef.materialsRevision &&
+          nextRef.materialsRevision < (currentRef.materialsRevision ?? 0))
+      )
+        return draft;
+      if (currentRef.manual && !nextRef.revision) {
+        const git =
+          current.sharedCommitPreview ??
+          (currentRef.materialsRevision ? undefined : current.text);
+        if (!git) return draft;
+        return replaceAgentComposerSharedContext(draft, {
+          ...next,
+          text: git + "\n" + next.text,
+          sharedCommitPreview: git,
+          handoffSharedContext: {
+            ...currentRef,
+            materialsRevision: nextRef.materialsRevision
+          }
+        });
+      }
+      return replaceAgentComposerSharedContext(
+        draft,
+        currentRef.manual
+          ? { ...next, handoffSharedContext: { ...nextRef, manual: true } }
+          : next
+      );
+    }
     if (
       nextRef.sharedId !== currentRef.sharedId ||
       nextRef.revision <= currentRef.revision

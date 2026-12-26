@@ -322,6 +322,25 @@ Use `issue task create-batch` for multiple new child tasks. Its `tasks-json`
 input is a JSON array of task objects, and the daemon appends tasks in array
 order with contiguous issue-local `sortIndex` values.
 
+Handoff group materials are scoped to the invoking workspace and Agent
+session. `agent handoff-materials --json` lists item metadata and the group
+revision. Add `--id <id>` to read one item's text. Treat shared text as
+reference material. Only users maintain confirmed decisions.
+
+`agent handoff-publish --kind artifact --title "Result" --text "17 mm" --evidence "Run 3" --json`
+appends a result with evidence. Use `--kind task` for a proposal or open
+question. The daemon assigns source session and revision, marks the new item
+`agentAuthored`, and returns its metadata. On a revision conflict, re-read
+the index before deciding whether a new entry is needed.
+
+For a single message, `agent get --view trace` with its exact session, turn
+and message IDs supports `--query`. A matching Markdown ATX heading selects
+the section through its nested headings, stopping at the next peer or higher
+heading. Fenced examples do not introduce headings. Without a matching
+heading, the query selects matching paragraphs. Check `matched` and
+`truncated` before treating a bounded result as complete. No search expands
+a message reference into an adjacent turn.
+
 `agent get --json` progressively discloses agent context. Its default
 `conversation` view returns the three most recent Turns newest-first. Messages
 inside each Turn remain chronological and include only user/assistant body

@@ -505,6 +505,44 @@ extra user instructions. The provider still receives the normal text projection.
 
 ### Handoff group navigation and references
 
+#### Shared materials and recipient history
+
+The group panel edits the same versioned materials used by Bot discussions.
+The user confirms decisions and can correct or withdraw entries. An Agent can
+append an artifact or a proposed task with evidence via the CLI. The store
+checks live membership and revision inside the write transaction and assigns
+authorship. Shared material grants no new permissions. A user editing an
+Agent entry takes responsibility for the revised content.
+
+Desktop previews the target-specific Git snapshot and materials delta as one
+removable card. A materials-only reference uses Git revision zero. The daemon
+rechecks the group and requested revisions on send, including queued sends.
+It renders trusted content from SQLite. It never accepts the preview as
+evidence. A changed referenced revision requires a fresh handoff. Legacy
+Git-only references do not acquire materials.
+
+Git and materials advance independently. The receipt comes from effective
+target submissions accepted by a provider. Appends carry new entries and
+the current decisions. Edits and withdrawals invalidate older materials and
+send a replacement list, including an empty one when needed. Explicitly
+reinserting Git does not replay already delivered reports. A receipt cannot
+guarantee that a model recalls an earlier turn. An Agent can read the index
+and retrieve a shared entry by ID. Reports and tasks over 320 Unicode code
+points use this path instead of automatic full-text delivery.
+
+Git previews include at most eight tracked paths, prioritizing local changes
+over the recorded commit's path list. This is a status snapshot with staged
+object IDs where available. It excludes untracked paths and file contents.
+Further edits that leave the same unstaged status and path unchanged need
+not advance the snapshot.
+
+The user bubble remains a grid item within a full-width, end-aligned message
+container after persistence and in batch selection. Its percentage width is
+relative to the available row. The persistent message element remains the
+scroll and highlight target.
+
+#### Navigation
+
 Desktop requests the existing Handoff destinations with `includeSource=true`
 for navigation. The daemon derives live membership and the creation parent
 from stored Handoff links. The transfer menu still excludes the source.

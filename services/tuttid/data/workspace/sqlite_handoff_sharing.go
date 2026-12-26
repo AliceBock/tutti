@@ -60,6 +60,14 @@ BEGIN
   ON CONFLICT (workspace_id, session_id) DO NOTHING;
 END;
 `)
+	if err != nil {
+		return err
+	}
+	hasFiles, err := s.hasColumn(ctx, "agent_handoff_shared_commits", "file_changes")
+	if err != nil || hasFiles {
+		return err
+	}
+	_, err = s.writeDB.ExecContext(ctx, `ALTER TABLE agent_handoff_shared_commits ADD COLUMN file_changes TEXT NOT NULL DEFAULT ''`)
 	return err
 }
 
@@ -98,25 +106,39 @@ func (s *SQLiteStore) readHandoffContext(ctx context.Context, workspaceID, sourc
 	if !slices.Contains(members, targetID) {
 		return handoffsharing.Snapshot{}, handoffsharing.ErrGroupNotFound
 	}
-	snapshot, err := readHandoffShared(ctx, tx, workspaceID, id)
+	state, err := readHandoffMaterials(ctx, tx, workspaceID, id)
 	if err != nil {
 		return handoffsharing.Snapshot{}, err
 	}
+	commit := state.Commit
 	if ref != nil {
-		if snapshot.Commit == nil || snapshot.ID != ref.SharedID || snapshot.Commit.Revision != ref.Revision {
+		if id == "" || id != ref.SharedID ||
+			(ref.Revision != 0 && (commit == nil || commit.Revision != ref.Revision)) ||
+			(ref.MaterialsRevision != 0 && state.Revision != ref.MaterialsRevision) {
 			return handoffsharing.Snapshot{}, handoffsharing.ErrConflict
 		}
-		if ref.Manual {
-			return snapshot, nil
+		// Never expand a queued or legacy Git-only reference.
+		if ref.Revision == 0 {
+			commit = nil
+		}
+		if ref.MaterialsRevision == 0 {
+			state.Revision = 0
 		}
 	}
-	if snapshot.Commit == nil {
+	snapshot := handoffsharing.Snapshot{ID: id, Commit: commit}
+	if commit == nil && state.Revision == 0 {
 		return snapshot, nil
 	}
-	var delivered bool
-	err = tx.QueryRowContext(ctx, `
-SELECT EXISTS (
-  SELECT 1 FROM workspace_agent_turn_submissions AS submission
+	var gitRevision, cursor, epoch int
+	// Manual insertion applies to Git only. A merged material delta still
+	// respects this recipient's effective history and any prior withdrawals.
+	manualGit := ref != nil && ref.Manual
+	if !manualGit || state.Revision > 0 {
+		err = tx.QueryRowContext(ctx, `
+SELECT coalesce(max(json_extract(block.value,'$.source.revision')),0),
+       coalesce(max(json_extract(block.value,'$.source.components.materials')),0),
+       coalesce(max(json_extract(block.value,'$.source.components.epoch')),0)
+  FROM workspace_agent_turn_submissions AS submission
   JOIN workspace_agent_turn_history AS history
     USING (workspace_id, agent_session_id, turn_id)
   JOIN workspace_agent_turns AS turn USING (workspace_id, agent_session_id, turn_id)
@@ -127,14 +149,29 @@ SELECT EXISTS (
     AND block.type = 'object'
     AND json_extract(block.value, '$.source.kind') = ?
     AND json_extract(block.value, '$.source.id') = ?
-    AND json_extract(block.value, '$.source.revision') = ?
-)`, workspaceID, targetID, handoffsharing.ContextSourceKind, snapshot.ID, snapshot.Commit.Revision).Scan(&delivered)
-	if err != nil {
-		return handoffsharing.Snapshot{}, err
+`, workspaceID, targetID, handoffsharing.ContextSourceKind, id).Scan(&gitRevision, &cursor, &epoch)
+		if err != nil {
+			return handoffsharing.Snapshot{}, err
+		}
 	}
-	if delivered {
-		return handoffsharing.Snapshot{ID: snapshot.ID, Delivered: true}, nil
+	if !manualGit && commit != nil && gitRevision == commit.Revision {
+		snapshot.Commit = nil
 	}
+	if state.Revision > cursor {
+		// Replacing or withdrawing items invalidates the earlier snapshot,
+		// even when no current items remain.
+		snapshot.ResetMaterials = cursor > 0 && epoch != state.Epoch
+		if snapshot.ResetMaterials {
+			cursor = 0
+		}
+		state.Items = slices.DeleteFunc(state.Items, func(item handoffsharing.Material) bool {
+			return item.Revision <= cursor && item.Kind != "decision"
+		})
+		if len(state.Items) > 0 || snapshot.ResetMaterials {
+			snapshot.Materials = &state
+		}
+	}
+	snapshot.Delivered = snapshot.Commit == nil && snapshot.Materials == nil && (cursor > 0 || gitRevision > 0)
 	return snapshot, nil
 }
 
@@ -174,13 +211,13 @@ ON CONFLICT (workspace_id, session_id) DO NOTHING`, workspaceID, member, id); er
 	record.UpdatedAtUnixMS = time.Now().UnixMilli()
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO agent_handoff_shared_commits
-  (workspace_id, shared_id, repository, branch, sha, note, source_session_id, updated_at_unix_ms, revision)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  (workspace_id, shared_id, repository, branch, sha, note, source_session_id, updated_at_unix_ms, revision, file_changes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (workspace_id, shared_id) DO UPDATE SET
   repository = excluded.repository, branch = excluded.branch, sha = excluded.sha,
   note = excluded.note, source_session_id = excluded.source_session_id,
-  updated_at_unix_ms = excluded.updated_at_unix_ms, revision = excluded.revision
-`, workspaceID, id, record.Repository, record.Branch, record.SHA, record.Note, record.SourceSessionID, record.UpdatedAtUnixMS, record.Revision); err != nil {
+  updated_at_unix_ms = excluded.updated_at_unix_ms, revision = excluded.revision, file_changes = excluded.file_changes
+`, workspaceID, id, record.Repository, record.Branch, record.SHA, record.Note, record.SourceSessionID, record.UpdatedAtUnixMS, record.Revision, record.FileChanges); err != nil {
 		return handoffsharing.Snapshot{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -196,9 +233,9 @@ func readHandoffShared(ctx context.Context, tx *sql.Tx, workspaceID, id string) 
 	}
 	record := new(handoffsharing.CommitRecord)
 	err := tx.QueryRowContext(ctx, `
-SELECT repository, branch, sha, note, source_session_id, updated_at_unix_ms, revision
+SELECT repository, branch, sha, note, source_session_id, updated_at_unix_ms, revision, file_changes
 FROM agent_handoff_shared_commits WHERE workspace_id = ? AND shared_id = ?
-`, workspaceID, id).Scan(&record.Repository, &record.Branch, &record.SHA, &record.Note, &record.SourceSessionID, &record.UpdatedAtUnixMS, &record.Revision)
+`, workspaceID, id).Scan(&record.Repository, &record.Branch, &record.SHA, &record.Note, &record.SourceSessionID, &record.UpdatedAtUnixMS, &record.Revision, &record.FileChanges)
 	if errors.Is(err, sql.ErrNoRows) {
 		return snapshot, nil
 	}

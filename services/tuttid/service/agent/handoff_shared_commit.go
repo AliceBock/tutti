@@ -33,19 +33,28 @@ func (s HandoffSharing) ResolveContext(ctx context.Context, workspaceID, session
 		return nil, fmt.Errorf("handoff shared context store is unavailable")
 	}
 	snapshot, err := s.Store.ResolveHandoffSharedContext(ctx, workspaceID, sessionID, ref)
-	if err != nil || snapshot.Commit == nil {
+	if err != nil || (snapshot.Commit == nil && snapshot.Materials == nil) {
 		return nil, err
 	}
-	record := snapshot.Commit
-	text := fmt.Sprintf("Group shared Git commit\nRepository: %s\nBranch: %s\nCommit SHA: %s",
-		record.Repository, record.Branch, record.SHA)
-	if record.Note != "" {
-		text += "\nNote: " + record.Note
+	source := &agenthost.PromptContentSource{Kind: handoffsharing.ContextSourceKind, ID: snapshot.ID}
+	var parts []string
+	if record := snapshot.Commit; record != nil {
+		source.Revision = record.Revision
+		text := fmt.Sprintf("Group shared Git commit\nRepository: %s\nBranch: %s\nCommit SHA: %s",
+			record.Repository, record.Branch, record.SHA)
+		if record.FileChanges != "" {
+			text += "\n" + record.FileChanges
+		}
+		if record.Note != "" {
+			text += "\nNote: " + record.Note
+		}
+		parts = append(parts, text)
 	}
-	return &agenthost.PromptContentBlock{
-		Type: "text", Text: text,
-		Source: &agenthost.PromptContentSource{Kind: handoffsharing.ContextSourceKind, ID: snapshot.ID, Revision: record.Revision},
-	}, nil
+	if m := snapshot.Materials; m != nil {
+		source.Components = map[string]int{"materials": m.Revision, "epoch": m.Epoch}
+		parts = append(parts, snapshot.MaterialText())
+	}
+	return &agenthost.PromptContentBlock{Type: "text", Text: strings.Join(parts, "\n\n"), Source: source}, nil
 }
 
 func (s HandoffSharing) Read(ctx context.Context, workspaceID, sessionID string) (handoffsharing.Snapshot, error) {
@@ -85,12 +94,14 @@ func (s HandoffSharing) PreviewCommit(ctx context.Context, workspaceID, sessionI
 		}
 		root = filepath.Clean(strings.TrimSpace(checkoutRoot))
 	}
-	status, err := runGit(ctx, session.Cwd, "--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=no")
+	status, err := runGit(ctx, session.Cwd, "--no-optional-locks", "-c", "core.fsmonitor=false",
+		"status", "--porcelain=v2", "-z", "--branch", "--no-ahead-behind", "--untracked-files=no", "--no-renames", "--ignore-submodules=dirty")
 	if err != nil {
 		return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
 	}
 	commit := handoffsharing.Commit{Repository: filepath.Base(root)}
-	for _, line := range strings.Split(status, "\n") {
+	entries := strings.Split(status, "\x00")
+	for _, line := range entries {
 		if value, ok := strings.CutPrefix(line, "# branch.oid "); ok {
 			commit.SHA = strings.TrimSpace(value)
 		}
@@ -101,6 +112,7 @@ func (s HandoffSharing) PreviewCommit(ctx context.Context, workspaceID, sessionI
 	if !handoffCommitSHA.MatchString(commit.SHA) || commit.Branch == "" {
 		return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
 	}
+	commit.FileChanges = handoffFileChanges(ctx, session.Cwd, commit.SHA, entries)
 	return commit, nil
 }
 

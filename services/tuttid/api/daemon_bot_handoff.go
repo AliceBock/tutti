@@ -50,7 +50,7 @@ func botHandoffMaterials(materials handoffsharing.Materials) generated.BotHandof
 	result := generated.BotHandoffMaterials{Revision: materials.Revision, Items: make([]generated.BotHandoffMaterial, 0, len(materials.Items))}
 	for _, item := range materials.Items {
 		result.Items = append(result.Items, generated.BotHandoffMaterial{Id: item.ID, Kind: generated.BotHandoffMaterialKind(item.Kind),
-			Title: item.Title, Text: item.Text, SourceSessionId: item.SourceSessionID, Revision: item.Revision})
+			AgentAuthored: &item.AgentAuthored, Title: item.Title, Text: item.Text, SourceSessionId: item.SourceSessionID, Revision: item.Revision})
 	}
 	return result
 }

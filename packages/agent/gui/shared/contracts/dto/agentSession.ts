@@ -111,6 +111,7 @@ export interface AgentPromptContentBlock {
   type: "text" | "image" | "file" | "skill" | "mention" | "connector";
   text?: string;
   handoffSharedContext?: {
+    materialsRevision?: number;
     sharedId: string;
     revision: number;
     manual?: boolean;

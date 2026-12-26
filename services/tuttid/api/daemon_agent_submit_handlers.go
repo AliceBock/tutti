@@ -269,7 +269,10 @@ func (api DaemonAPI) SendWorkspaceAgentSessionInput(ctx context.Context, request
 			SharedID: strings.TrimSpace(shared.SharedId), Revision: shared.Revision, Manual: shared.Manual != nil && *shared.Manual,
 		}
 		_, goal := agenthost.ParseTypedGoalControl(content, guidance)
-		if ref.SharedID == "" || ref.Revision < 1 || guidance || goal {
+		if shared.MaterialsRevision != nil {
+			ref.MaterialsRevision = *shared.MaterialsRevision
+		}
+		if ref.SharedID == "" || ref.Revision < 0 || (shared.MaterialsRevision != nil && ref.MaterialsRevision < 1) || (ref.Revision == 0 && ref.MaterialsRevision == 0) || guidance || goal {
 			return tuttigenerated.SendWorkspaceAgentSessionInput400JSONResponse{
 				InvalidRequestErrorJSONResponse: invalidRequestError(apierrors.InvalidRequest("handoff_shared_context_requires_new_turn")),
 			}, nil

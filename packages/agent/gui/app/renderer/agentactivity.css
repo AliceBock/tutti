@@ -4351,6 +4351,14 @@ aside.workspace-agents-status-panel
   margin-top: -12px;
 }
 
+/* Keep percentage bubble limits relative to the row through jump and selection wrappers. */
+.agent-gui-conversation__user-message-content {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: end;
+}
+
 .agent-gui-conversation__user-message-bubble {
   align-self: flex-end;
 }

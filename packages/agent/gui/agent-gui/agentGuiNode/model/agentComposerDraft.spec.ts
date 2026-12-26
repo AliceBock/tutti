@@ -26,6 +26,45 @@ import { setAgentComposerSharedContext } from "./agentComposerDraftQuotes";
 import { createAgentComposerFileMentionMarkdown } from "../agentRichText/agentMentionMarkdown";
 
 describe("agentComposerDraft", () => {
+  it("advances a material-only delta without losing a manually selected Git commit", () => {
+    const manual = {
+      type: "quote" as const,
+      id: "group-context",
+      text: "Git baseline",
+      handoffSharedContext: { sharedId: "group", revision: 3, manual: true }
+    };
+    const draft = appendAgentComposerDraftQuote(
+      buildAgentComposerDraft({ prompt: "Check scope" }),
+      manual
+    );
+    const change = (materialsRevision: number) => ({
+      type: "quote" as const,
+      id: "group-context",
+      text: "Scope v" + materialsRevision,
+      handoffSharedContext: {
+        sharedId: "group",
+        revision: 0,
+        materialsRevision
+      }
+    });
+    const latest = setAgentComposerSharedContext(
+      setAgentComposerSharedContext(draft, change(1)),
+      change(2)
+    );
+    expect(agentComposerDraftQuotes(latest)[0]?.text).toBe(
+      "Git baseline\nScope v2"
+    );
+    const submission = projectAgentComposerDraftSubmission({
+      draft: latest,
+      skills: []
+    });
+    expect(submission.content[1]?.handoffSharedContext).toEqual({
+      ...manual.handoffSharedContext,
+      materialsRevision: 2
+    });
+    expect(setAgentComposerSharedContext(latest, change(1))).toBe(latest);
+  });
+
   it("retains the latest shared revision as a removable block through queue editing", () => {
     const first = {
       type: "quote" as const,

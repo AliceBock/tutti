@@ -11,9 +11,10 @@ var (
 )
 
 type Commit struct {
-	Repository string
-	Branch     string
-	SHA        string
+	FileChanges string
+	Repository  string
+	Branch      string
+	SHA         string
 }
 
 type CommitRecord struct {
@@ -25,13 +26,16 @@ type CommitRecord struct {
 }
 
 type Snapshot struct {
-	ID        string
-	Commit    *CommitRecord
-	Delivered bool
+	Materials      *Materials
+	ResetMaterials bool
+	ID             string
+	Commit         *CommitRecord
+	Delivered      bool
 }
 
 type ContextReference struct {
-	SharedID string
-	Revision int
-	Manual   bool
+	MaterialsRevision int
+	SharedID          string
+	Revision          int
+	Manual            bool
 }

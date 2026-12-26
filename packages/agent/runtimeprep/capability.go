@@ -196,7 +196,15 @@ func CoreSkillsPack() CapabilityPack {
 			SkillSpec{ID: "tutti/workspace-app", Name: workspaceAppSkillName, Files: map[string]string{"SKILL.md": workspaceApp}},
 			SkillSpec{ID: "tutti/reference", Name: referenceSkillName, Files: map[string]string{"SKILL.md": reference}},
 		)
-		return CapabilityContribution{Enabled: true, Skills: skills}, nil
+		materials, err := renderPolicyTemplate("policy_templates/handoff-materials.md", input)
+		if err != nil {
+			return CapabilityContribution{}, err
+		}
+		result := CapabilityContribution{Enabled: true, Skills: skills}
+		if materials != "" {
+			result.PolicySections = []PolicySection{{Anchor: PolicyAnchorTools, Key: "handoff-materials", Body: materials}}
+		}
+		return result, nil
 	}}
 }
 

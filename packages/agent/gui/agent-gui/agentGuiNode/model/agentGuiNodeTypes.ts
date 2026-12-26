@@ -235,7 +235,10 @@ export interface AgentComposerQuoteBlock {
   /** Whole-session locator. The text is a local preview of the source. */
   sessionReference?: true;
   handoffBatchId?: string;
+  /** Keep the manual Git preview separate while refreshing material deltas. */
+  sharedCommitPreview?: string;
   handoffSharedContext?: {
+    materialsRevision?: number;
     sharedId: string;
     revision: number;
     manual?: boolean;
