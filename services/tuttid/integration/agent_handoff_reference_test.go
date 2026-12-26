@@ -16,6 +16,8 @@ import (
 	tuttigenerated "github.com/tutti-os/tutti/services/tuttid/api/generated"
 	workspacebiz "github.com/tutti-os/tutti/services/tuttid/biz/workspace"
 	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
+	cli "github.com/tutti-os/tutti/services/tuttid/service/cli"
+	"github.com/tutti-os/tutti/services/tuttid/service/cli/providers/agentcontext"
 )
 
 func TestAgentHandoffReferenceHTTPReadsOnlyExactPersistedVisibleMessage(t *testing.T) {
@@ -78,9 +80,34 @@ func TestAgentHandoffReferenceHTTPReadsOnlyExactPersistedVisibleMessage(t *testi
 	config.Host = agentservice.ServiceHostConfig{
 		ApplicationHost: host, Components: agentservice.NewServiceComponents(runtime, config, canonicalStore),
 	}
+	sessions := agentservice.NewService(runtime, config)
+	t.Run("search and read exact source", func(t *testing.T) {
+		registry, err := cli.NewRegistryFromProviders(agentcontext.NewProviderWithLaunchPublisher(handoffWorkspace{store}, sessions, nil).WithConversationSearch(store))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := cli.InvokeRequest{CommandID: "agent-context.agent.search", Context: cli.InvokeContext{WorkspaceID: workspace}, Input: map[string]any{"query": "source"}}
+		found, err := registry.Invoke(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hits := found.Value["items"].([]any)
+		if len(hits) != 2 || found.Value["hasMore"] != false {
+			t.Fatalf("unexpected matches %#v", found.Value)
+		}
+		for _, item := range hits {
+			hit := item.(map[string]any)
+			request.CommandID = "agent-context.agent.get"
+			request.Input = map[string]any{"view": "trace", "session-id": hit["sessionId"], "turn-id": hit["turnId"], "message-id": hit["messageId"], "message-author": hit["author"]}
+			read, err := registry.Invoke(ctx, request)
+			if err != nil || read.Value["message"].(map[string]any)["text"] != hit["snippet"] {
+				t.Fatalf("source mismatch %#v / %#v %v", hit, read, err)
+			}
+		}
+	})
 	mux := http.NewServeMux()
 	api.RegisterRoutes(mux, api.NewRoutes(api.DaemonAPI{
-		AgentSessionService: agentservice.NewService(runtime, config),
+		AgentSessionService: sessions,
 	}))
 
 	for _, tc := range []struct {

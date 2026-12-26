@@ -27,6 +27,24 @@ type Materials struct {
 	Commit   *CommitRecord
 }
 
+// MaterialIndex is a read-only projection. Activity never advances material
+// revisions or delivery cursors. Only the caller's checkout can be inspected.
+type MaterialIndex struct {
+	Materials
+	CallerCwd        string `json:"-"`
+	Members          []MemberActivity
+	MembersTruncated bool
+}
+
+type MemberActivity struct {
+	SessionID                 string `json:"sessionId"`
+	AgentTargetID             string `json:"agentTargetId"`
+	ActiveTurnPhase           string `json:"activeTurnPhase,omitempty"`
+	LatestTurnPhase           string `json:"latestTurnPhase,omitempty"`
+	LatestTurnOutcome         string `json:"latestTurnOutcome,omitempty"`
+	LatestTurnUpdatedAtUnixMS int64  `json:"latestTurnUpdatedAtUnixMs,omitempty"`
+}
+
 func NormalizeMaterials(items []Material) ([]Material, error) {
 	if len(items) > 16 {
 		return nil, ErrInvalidMaterials

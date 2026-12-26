@@ -119,6 +119,9 @@ func TestTuttiCLIPolicyUsesPreparedCLIAndProviderRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
+		"tutti-dev agent search --query <query> --json",
+		"tutti-dev agent test-evidence --json",
+		"tutti-dev agent test-record",
 		"tutti-dev agent handoff-materials --json",
 		"tutti-dev agent handoff-publish --kind <kind> --title <title> --text <text> --evidence <evidence> --json",
 		"tutti-dev agent list --json",

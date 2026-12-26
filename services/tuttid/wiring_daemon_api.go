@@ -772,6 +772,8 @@ func buildDaemonAPI(
 		StateDir:              tuttitypes.DefaultStateDir(),
 		Publisher:             eventstreamservice.WorkspaceAppFactoryPublisher{Service: events},
 	}
+	testEvidence, _ := store.(agentcontextcli.TestEvidenceStore)
+	conversationSearch, _ := store.(agentcontextcli.ConversationSearchStore)
 	handoffMaterials, _ := store.(agentcontextcli.HandoffMaterialsStore)
 	var bots *botservice.Service
 	if botStore, ok := store.(botservice.Store); ok {
@@ -848,8 +850,10 @@ func buildDaemonAPI(
 		installTuttiModeWatchdog(tuttiModeWatchdogWorker)
 	}
 	cliRegistry, err := buildDaemonCLIRegistry(daemonCLIRegistryInput{
-		HandoffMaterials: handoffMaterials,
-		Workspaces:       workspaceService, Issues: &issueService,
+		TestEvidence:       testEvidence,
+		ConversationSearch: conversationSearch,
+		HandoffMaterials:   handoffMaterials,
+		Workspaces:         workspaceService, Issues: &issueService,
 		Apps: appCenterService, Events: events,
 		ManagedCredentials: managedCredentials,
 		AgentSessions:      agentSessionService, AgentTargets: agentTargets,

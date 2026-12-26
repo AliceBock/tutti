@@ -257,6 +257,10 @@ func (s *SQLiteStore) ListSessionMessages(ctx context.Context, input agentactivi
 	return s.agentReadStore().ListSessionMessages(ctx, input)
 }
 
+func (s *SQLiteStore) VisitConversationMessages(ctx context.Context, input agentactivitybiz.ConversationSearchInput, visit func(agentactivitybiz.Message, string) bool) error {
+	return s.agentReadStore().VisitConversationMessages(ctx, input, visit)
+}
+
 func (s *SQLiteStore) ListWorkspaceGeneratedFileTurns(ctx context.Context, input agentactivitybiz.ListWorkspaceGeneratedFileTurnsInput) (agentactivitybiz.GeneratedFileTurnList, bool, error) {
 	return s.agentReadStore().ListWorkspaceGeneratedFileTurns(ctx, input)
 }

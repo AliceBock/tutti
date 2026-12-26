@@ -25,6 +25,11 @@ func (s *handoffFixture) GetHandoffMaterials(_ context.Context, workspace, sessi
 	return snapshot, nil
 }
 
+func (s *handoffFixture) GetHandoffMaterialIndex(ctx context.Context, workspace, session string) (handoffsharing.MaterialIndex, error) {
+	state, err := s.GetHandoffMaterials(ctx, workspace, session)
+	return handoffsharing.MaterialIndex{Materials: state}, err
+}
+
 func (s *handoffFixture) AppendAgentMaterial(_ context.Context, workspace, session, group string, expected int, item handoffsharing.Material) (handoffsharing.Materials, error) {
 	s.writes++
 	if s.conflict || expected != s.state.Revision {

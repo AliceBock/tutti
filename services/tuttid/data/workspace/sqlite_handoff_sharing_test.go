@@ -106,6 +106,10 @@ func TestHandoffSharedContextFollowsAcceptedEffectiveHistory(t *testing.T) {
 	if read(target).Commit == nil {
 		t.Fatal("a retracted submission must not suppress the revision")
 	}
+	index, err := store.GetHandoffMaterialIndex(ctx, ws, target)
+	if err != nil || len(index.Members) == 0 || index.Members[0].SessionID != target || index.Members[0].LatestTurnOutcome != "" || index.Members[0].LatestTurnPhase != "" {
+		t.Fatalf("retracted turn appeared as recent activity: %+v %v", index.Members, err)
+	}
 	updated, err := store.SaveHandoffSharedCommit(ctx, ws, ids[0], handoffsharing.CommitRecord{Note: "updated"}, 1)
 	if err != nil || updated.Commit == nil || updated.Commit.Revision != 2 {
 		t.Fatalf("updated revision = %+v, %v", updated, err)
@@ -137,6 +141,9 @@ func TestSQLiteStoreHandoffSharedRecordAfterGroupSplit(t *testing.T) {
 			}
 			if recorded {
 				for _, id := range []string{ids[0], ids[3]} {
+					if _, err := store.GetHandoffMaterialIndex(ctx, ws, id); !errors.Is(err, handoffsharing.ErrConflict) {
+						t.Fatalf("ambiguous index read: %v", err)
+					}
 					if _, err := store.GetHandoffShared(ctx, ws, id); !errors.Is(err, handoffsharing.ErrConflict) {
 						t.Fatalf("a shared record spanning both active groups must remain conflicted: %v", err)
 					}
@@ -226,4 +233,19 @@ func saveHandoffFixtureRecord(t *testing.T, ctx context.Context, store *SQLiteSt
 		t.Fatalf("save %q = %+v, %v", note, result, err)
 	}
 	return result.ID
+}
+
+func TestHandoffActivityPrioritizesCallerAndActiveMembersWhenTruncated(t *testing.T) {
+	ctx, store := openHandoffSharingFixture(t)
+	const ws = "handoff"
+	ids := buildHandoffSharingChain(t, ctx, store, ws)
+	for len(ids) < 14 {
+		ids = append(ids, addHandoffSharingMember(t, ctx, store, ws, ids[len(ids)-1], "local:codex"))
+	}
+	seedTerminalAnalyticsTurn(t, store, ws, ids[0], "started", agentstore.TurnOriginUserPrompt, 20)
+	last := ids[len(ids)-1]
+	index, err := store.GetHandoffMaterialIndex(ctx, ws, last)
+	if err != nil || !index.MembersTruncated || len(index.Members) != 12 || index.Members[0].SessionID != last || index.Members[1].SessionID != ids[0] {
+		t.Fatalf("bounded membership: %+v %v", index.Members, err)
+	}
 }

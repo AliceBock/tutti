@@ -28,6 +28,8 @@ import (
 )
 
 type daemonCLIRegistryInput struct {
+	ConversationSearch   agentcontextcli.ConversationSearchStore
+	TestEvidence         agentcontextcli.TestEvidenceStore
 	HandoffMaterials     agentcontextcli.HandoffMaterialsStore
 	OrchestratorRoles    tuttimodeplancli.OrchestratorRoles
 	Workspaces           workspaceservice.CatalogService
@@ -70,7 +72,10 @@ func buildDaemonCLIRegistry(
 			},
 			input.AgentTargets,
 			input.Preferences,
-		).WithAgentTargetSetup(input.AgentTargetSetup).WithHandoffMaterials(input.HandoffMaterials),
+		).WithAgentTargetSetup(input.AgentTargetSetup).
+			WithHandoffMaterials(input.HandoffMaterials).
+			WithConversationSearch(input.ConversationSearch).
+			WithTestEvidence(input.TestEvidence),
 		tuttimodeplancli.NewProviderWithExecutionSnapshot(
 			input.Workspaces,
 			input.TuttiModePlans,

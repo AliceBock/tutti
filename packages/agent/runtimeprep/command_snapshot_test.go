@@ -21,6 +21,8 @@ func TestRenderSkillBundleUsesOneHostCommandSnapshot(t *testing.T) {
 	filtered := make([]CommandCapability, 0, len(capabilities))
 	for _, capability := range capabilities {
 		if capability.ID == "issue-manager.issue.task.create-batch" ||
+			capability.ID == "agent-context.agent.search" ||
+			strings.HasPrefix(capability.ID, "agent-context.agent.test-") ||
 			strings.HasPrefix(capability.ID, "computer.") {
 			continue
 		}
@@ -69,6 +71,13 @@ func TestRenderSkillBundleUsesOneHostCommandSnapshot(t *testing.T) {
 	}
 
 	guide := bundleSkillFileContent(t, bundle, "tutti/tutti-cli", commandGuideReferencePath)
+	for _, body := range []string{guide, bundleSkillContent(t, bundle, "tutti/tutti-cli"), bundle.RecommendedSystemPrompt.Content} {
+		for _, command := range []string{"agent search", "agent test-evidence", "agent test-record"} {
+			if strings.Contains(body, command) {
+				t.Fatalf("unavailable command %q advertised", command)
+			}
+		}
+	}
 	if strings.Contains(guide, "browser navigate") ||
 		strings.Contains(guide, "computer screenshot") ||
 		strings.Contains(guide, "--room-id") {

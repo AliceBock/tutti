@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -74,8 +77,131 @@ func TestHandoffPublicationReachesRecipientWithoutCopyingLongReport(t *testing.T
 		t.Fatalf("resolved block: %+v %v", block, err)
 	}
 	detail, err := registry.Invoke(ctx, cli.InvokeRequest{CommandID: "agent-context.agent.handoff-materials", Context: cli.InvokeContext{WorkspaceID: ws, AgentSessionID: target}, Input: map[string]any{"id": published.Value["id"]}})
-	if err != nil || detail.Value["text"] != report+"\n\nEvidence: revision 42" || detail.Value["agentAuthored"] != true || detail.Value["sourceSessionId"] != "source" {
+	if err != nil || detail.Value["members"] != nil || detail.Value["currentGit"] != nil || detail.Value["text"] != report+"\n\nEvidence: revision 42" || detail.Value["agentAuthored"] != true || detail.Value["sourceSessionId"] != "source" {
 		t.Fatalf("wrong evidence or author: %v %v", detail.Value, err)
 	}
 	t.Logf("preview %d bytes, report %d bytes (UTF-8)", len(block.Text), len(report))
+}
+
+func TestHandoffIndexReflectsLiveGroupAndInvokingCheckout(t *testing.T) {
+	ctx := t.Context()
+	const ws = "handoff"
+	store := openIntegrationSQLiteStore(t)
+	if err := store.Create(ctx, workspacebiz.Summary{ID: ws, Name: "Handoff"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("Git is required")
+	}
+	dir := filepath.Join(t.TempDir(), "Session Checkout")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git: %s %v", out, err)
+		}
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	git("init", "-q", "-b", "review")
+	git("-c", "user.name=Handoff", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "first")
+	seed := func(id, target, cwd string) {
+		t.Helper()
+		_, err := store.ReportSessionState(ctx, agentstore.SessionStateReport{WorkspaceID: ws, AgentSessionID: id, AgentTargetID: target, Cwd: cwd, Origin: "runtime", Provider: "codex", Status: "active", OccurredAtUnixMS: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("source", "local:codex", t.TempDir())
+	seed("unrelated", "local:codex", dir)
+	target, err := store.ReserveAgentSessionHandoff(ctx, ws, "source", "local:claude-code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed(target, "local:claude-code", dir)
+	catalog := handoffWorkspace{store}
+	registry, err := cli.NewRegistryFromProviders(agentcontext.NewProviderWithLaunchPublisher(catalog, nil, nil).WithHandoffMaterials(store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry.AgentSessionCapabilities = catalog
+	read := func(id string) map[string]any {
+		t.Helper()
+		result, err := registry.Invoke(ctx, cli.InvokeRequest{CommandID: "agent-context.agent.handoff-materials", Context: cli.InvokeContext{WorkspaceID: ws, AgentSessionID: id}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(result.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "private") || strings.Contains(string(raw), "unrelated") || strings.Contains(string(raw), filepath.ToSlash(dir)) || strings.Contains(string(raw), strings.ReplaceAll(dir, `\`, `\\`)) {
+			t.Fatalf("private data in index: %s", raw)
+		}
+		var index map[string]any
+		if err := json.Unmarshal(raw, &index); err != nil {
+			t.Fatal(err)
+		}
+		return index
+	}
+	empty := read(target)
+	if empty["sharedGit"] != nil || empty["members"] == nil || empty["currentGit"] == nil {
+		t.Fatalf("automatic facts before publication: %v", empty)
+	}
+	members := empty["members"].([]any)
+	if len(members) != 2 || members[0].(map[string]any)["sessionId"] != target || members[0].(map[string]any)["activeTurnPhase"] != nil {
+		t.Fatalf("unexpected membership or activity: %v", members)
+	}
+	current := empty["currentGit"].(map[string]any)
+	if current["available"] != true || current["branch"] != "review" || current["trackedChanges"] != float64(0) || current["sourceSessionId"] != target {
+		t.Fatalf("current checkout: %v", current)
+	}
+	if _, err := store.SaveHandoffSharedCommit(ctx, ws, "source", handoffsharing.CommitRecord{Commit: handoffsharing.Commit{Repository: "shared", Branch: "main", SHA: strings.Repeat("a", 40), FileChanges: "private paths"}, Note: "private note"}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "private.txt"), []byte("private contents"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "private.txt")
+	turn := func(phase, outcome string, ts int64) {
+		t.Helper()
+		input := agentstore.TurnTransition{WorkspaceID: ws, AgentSessionID: "source", TurnID: "one", Phase: phase, Outcome: outcome, Origin: agentstore.TurnOriginUserPrompt, OccurredAtUnixMS: ts}
+		if outcome != "" {
+			input.SettledAtUnixMS = ts
+		}
+		if _, ok, err := store.AgentCanonicalStore().RecordTurnTransition(ctx, input); err != nil || !ok {
+			t.Fatalf("transition %s: %v %v", phase, ok, err)
+		}
+	}
+	turn("submitted", "", 10)
+	turn("running", "", 11)
+	active := read(target)
+	if active["revision"] != float64(0) || active["currentGit"].(map[string]any)["trackedChanges"] != float64(1) || active["members"].([]any)[1].(map[string]any)["activeTurnPhase"] != "running" {
+		t.Fatalf("running index: %v", active)
+	}
+	shared := active["sharedGit"].(map[string]any)
+	if shared["sourceSessionId"] != "source" || shared["revision"] != float64(1) || shared["branch"] != "main" || shared["sha"] != strings.Repeat("a", 40) {
+		t.Fatalf("saved snapshot: %v", shared)
+	}
+	turn("waiting", "", 12)
+	if peer := read(target)["members"].([]any)[1].(map[string]any); peer["activeTurnPhase"] != "waiting" {
+		t.Fatalf("waiting: %v", peer)
+	}
+	turn("settled", "failed", 13)
+	if peer := read(target)["members"].([]any)[1].(map[string]any); peer["activeTurnPhase"] != nil || peer["latestTurnPhase"] != "settled" || peer["latestTurnOutcome"] != "failed" {
+		t.Fatalf("settled: %v", peer)
+	}
+	if other := read("source"); other["currentGit"].(map[string]any)["available"] != false || other["sharedGit"] == nil {
+		t.Fatalf("non-Git caller: %v", other)
+	}
+	if deleted, err := store.DeleteSession(ctx, ws, target); err != nil || !deleted {
+		t.Fatalf("delete member: %t %v", deleted, err)
+	}
+	if _, err := registry.Invoke(ctx, cli.InvokeRequest{CommandID: "agent-context.agent.handoff-materials", Context: cli.InvokeContext{WorkspaceID: ws, AgentSessionID: "source"}}); err == nil {
+		t.Fatal("dissolved group still accessible")
+	}
 }

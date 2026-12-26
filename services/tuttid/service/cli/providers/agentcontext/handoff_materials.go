@@ -7,11 +7,13 @@ import (
 	"strings"
 
 	"github.com/tutti-os/tutti/services/tuttid/biz/handoffsharing"
+	agentservice "github.com/tutti-os/tutti/services/tuttid/service/agent"
 	cliservice "github.com/tutti-os/tutti/services/tuttid/service/cli"
 	"github.com/tutti-os/tutti/services/tuttid/service/cli/framework"
 )
 
 type HandoffMaterialsStore interface {
+	GetHandoffMaterialIndex(context.Context, string, string) (handoffsharing.MaterialIndex, error)
 	GetHandoffMaterials(context.Context, string, string) (handoffsharing.Materials, error)
 	AppendAgentMaterial(context.Context, string, string, string, int, handoffsharing.Material) (handoffsharing.Materials, error)
 }
@@ -37,7 +39,7 @@ func (p Provider) newHandoffMaterialsCommand() cliservice.Command {
 		ID:          appID + ".agent.handoff-materials",
 		Path:        []string{"agent", "handoff-materials"},
 		Summary:     "Read current Handoff group materials",
-		Description: "List titles and sources in the invoking session's Handoff group. Supply --id for one body.",
+		Description: "List titles, member activity, shared Git and current tracked changes. Supply --id for one body.",
 		Kind:        framework.KindGet,
 		Workspace:   framework.WorkspaceRequired,
 		Inputs:      framework.FromStruct[handoffReadInput](),
@@ -66,22 +68,28 @@ func handoffJSON(result any) map[string]any {
 	return result.(map[string]any)
 }
 
-func (p Provider) currentHandoff(ctx context.Context, invoke framework.InvokeContext, allowed ...string) (handoffsharing.Materials, error) {
+func (p Provider) currentHandoff(ctx context.Context, invoke framework.InvokeContext, list bool, allowed ...string) (handoffsharing.MaterialIndex, error) {
 	for key := range invoke.Request.Input {
 		if !slices.Contains(allowed, key) {
-			return handoffsharing.Materials{}, cliservice.InvalidInputKeyError(key)
+			return handoffsharing.MaterialIndex{}, cliservice.InvalidInputKeyError(key)
 		}
 	}
 	if p.handoffMaterials == nil {
-		return handoffsharing.Materials{}, cliservice.ServiceUnavailableError("Handoff materials unavailable", nil)
+		return handoffsharing.MaterialIndex{}, cliservice.ServiceUnavailableError("Handoff materials unavailable", nil)
 	}
 	session := strings.TrimSpace(invoke.Request.Context.AgentSessionID)
 	if strings.TrimSpace(invoke.Request.Context.WorkspaceID) == "" || session == "" {
-		return handoffsharing.Materials{}, cliservice.InvalidInputReasonError("handoff_session_required", "Run inside a Handoff group session", nil)
+		return handoffsharing.MaterialIndex{}, cliservice.InvalidInputReasonError("handoff_session_required", "Run inside a Handoff group session", nil)
 	}
-	state, err := p.handoffMaterials.GetHandoffMaterials(ctx, invoke.WorkspaceID, session)
+	var state handoffsharing.MaterialIndex
+	var err error
+	if list {
+		state, err = p.handoffMaterials.GetHandoffMaterialIndex(ctx, invoke.WorkspaceID, session)
+	} else {
+		state.Materials, err = p.handoffMaterials.GetHandoffMaterials(ctx, invoke.WorkspaceID, session)
+	}
 	if err != nil {
-		return handoffsharing.Materials{}, cliservice.WorkspaceOperationError("Cannot read current Handoff group", err)
+		return handoffsharing.MaterialIndex{}, cliservice.WorkspaceOperationError("Cannot read current Handoff group", err)
 	}
 	return state, nil
 }
@@ -91,7 +99,7 @@ func handoffEntry(item handoffsharing.Material) map[string]any {
 }
 
 func (p Provider) runHandoffMaterials(ctx context.Context, invoke framework.InvokeContext, input handoffReadInput) (any, error) {
-	state, err := p.currentHandoff(ctx, invoke, "id")
+	state, err := p.currentHandoff(ctx, invoke, input.ID == "", "id")
 	if err != nil {
 		return nil, err
 	}
@@ -110,14 +118,33 @@ func (p Provider) runHandoffMaterials(ctx context.Context, invoke framework.Invo
 	if input.ID != "" {
 		return nil, cliservice.InvalidInputReasonError("handoff_material_not_found", "No such material in the current Handoff group", nil)
 	}
-	return map[string]any{"revision": state.Revision, "items": index}, nil
+	result := map[string]any{"revision": state.Revision, "items": index, "members": state.Members}
+	if state.MembersTruncated {
+		result["membersTruncated"] = true
+	}
+	if shared := state.Commit; shared != nil {
+		result["sharedGit"] = map[string]any{
+			"sourceSessionId": shared.SourceSessionID, "revision": shared.Revision, "updatedAtUnixMs": shared.UpdatedAtUnixMS,
+			"repository": shared.Repository, "branch": shared.Branch, "sha": shared.SHA,
+		}
+	}
+	current, changed, gitErr := agentservice.HandoffWorkingTree(ctx, state.CallerCwd)
+	git := map[string]any{"sourceSessionId": strings.TrimSpace(invoke.Request.Context.AgentSessionID), "available": gitErr == nil}
+	if gitErr == nil {
+		git["repository"] = current.Repository
+		git["branch"] = current.Branch
+		git["sha"] = current.SHA
+		git["trackedChanges"] = changed
+	}
+	result["currentGit"] = git
+	return result, nil
 }
 
 func (p Provider) runHandoffPublish(ctx context.Context, invoke framework.InvokeContext, input handoffPublishInput) (any, error) {
 	if mode := invoke.Request.OutputMode; mode != "" && mode != cliservice.OutputModeJSON {
 		return nil, cliservice.InvalidInputReasonError("handoff_json_required", "Use --json for Handoff publication", nil)
 	}
-	state, err := p.currentHandoff(ctx, invoke, "kind", "title", "text", "evidence")
+	state, err := p.currentHandoff(ctx, invoke, false, "kind", "title", "text", "evidence")
 	if err != nil {
 		return nil, err
 	}

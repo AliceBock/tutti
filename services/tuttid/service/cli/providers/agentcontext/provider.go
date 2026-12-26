@@ -51,6 +51,8 @@ type AgentTargetSetupReader interface {
 }
 
 type Provider struct {
+	conversationSearch         ConversationSearchStore
+	testEvidence               TestEvidenceStore
 	handoffMaterials           HandoffMaterialsStore
 	workspaces                 cliservice.WorkspaceCatalog
 	sessions                   AgentSessions
@@ -109,6 +111,7 @@ func (p Provider) Commands() []cliservice.Command {
 		p.newLegacyClaudeStartCommand(),
 		p.newStartCommand(),
 		p.newGetCommand(),
+		p.newSearchCommand(),
 		p.newOpenCommand(),
 		p.newSendCommand(),
 		p.newRespondCommand(),
@@ -121,6 +124,8 @@ func (p Provider) Commands() []cliservice.Command {
 		p.newActivePeersCommand(),
 		p.newHandoffMaterialsCommand(),
 		p.newHandoffPublishCommand(),
+		p.newTestEvidenceCommand(),
+		p.newTestRecordCommand(),
 	}
 }
 

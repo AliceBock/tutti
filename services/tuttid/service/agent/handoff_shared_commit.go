@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	agenthost "github.com/tutti-os/tutti/packages/agent/host"
 	agentstore "github.com/tutti-os/tutti/packages/agent/store-sqlite"
@@ -80,24 +81,51 @@ func (s HandoffSharing) PreviewCommit(ctx context.Context, workspaceID, sessionI
 
 	ctx, cancel := context.WithTimeout(ctx, gitBranchListTimeout)
 	defer cancel()
-	commonDir, err := runGit(ctx, session.Cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	commit, entries, err := readHandoffStatus(ctx, session.Cwd)
 	if err != nil {
-		return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
+		return handoffsharing.Commit{}, err
+	}
+	commit.FileChanges = handoffFileChanges(ctx, session.Cwd, commit.SHA, entries)
+	return commit, nil
+}
+
+// HandoffWorkingTree reads the caller's tracked status only. No filenames,
+// notes or commit diffs are needed to list group activity.
+func HandoffWorkingTree(ctx context.Context, cwd string) (handoffsharing.Commit, int, error) {
+	if !filepath.IsAbs(cwd) {
+		return handoffsharing.Commit{}, 0, handoffsharing.ErrCommitUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	commit, entries, err := readHandoffStatus(ctx, cwd)
+	changed := 0
+	for _, line := range entries {
+		if strings.HasPrefix(line, "1 ") || strings.HasPrefix(line, "u ") {
+			changed++
+		}
+	}
+	return commit, changed, err
+}
+
+func readHandoffStatus(ctx context.Context, cwd string) (handoffsharing.Commit, []string, error) {
+	commonDir, err := runGit(ctx, cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return handoffsharing.Commit{}, nil, handoffsharing.ErrCommitUnavailable
 	}
 	root := filepath.Clean(strings.TrimSpace(commonDir))
 	if filepath.Base(root) == ".git" {
 		root = filepath.Dir(root)
 	} else {
-		checkoutRoot, err := runGit(ctx, session.Cwd, "rev-parse", "--show-toplevel")
+		checkoutRoot, err := runGit(ctx, cwd, "rev-parse", "--show-toplevel")
 		if err != nil {
-			return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
+			return handoffsharing.Commit{}, nil, handoffsharing.ErrCommitUnavailable
 		}
 		root = filepath.Clean(strings.TrimSpace(checkoutRoot))
 	}
-	status, err := runGit(ctx, session.Cwd, "--no-optional-locks", "-c", "core.fsmonitor=false",
+	status, err := runGit(ctx, cwd, "--no-optional-locks", "-c", "core.fsmonitor=false",
 		"status", "--porcelain=v2", "-z", "--branch", "--no-ahead-behind", "--untracked-files=no", "--no-renames", "--ignore-submodules=dirty")
 	if err != nil {
-		return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
+		return handoffsharing.Commit{}, nil, handoffsharing.ErrCommitUnavailable
 	}
 	commit := handoffsharing.Commit{Repository: filepath.Base(root)}
 	entries := strings.Split(status, "\x00")
@@ -110,10 +138,9 @@ func (s HandoffSharing) PreviewCommit(ctx context.Context, workspaceID, sessionI
 		}
 	}
 	if !handoffCommitSHA.MatchString(commit.SHA) || commit.Branch == "" {
-		return handoffsharing.Commit{}, handoffsharing.ErrCommitUnavailable
+		return handoffsharing.Commit{}, nil, handoffsharing.ErrCommitUnavailable
 	}
-	commit.FileChanges = handoffFileChanges(ctx, session.Cwd, commit.SHA, entries)
-	return commit, nil
+	return commit, entries, nil
 }
 
 func (s HandoffSharing) RecordCommit(ctx context.Context, workspaceID, sessionID string, expected handoffsharing.Commit, note string, revision int) (handoffsharing.Snapshot, error) {
