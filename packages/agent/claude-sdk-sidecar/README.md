@@ -179,8 +179,19 @@ in a terminal session.
 ### Session-scoped Claude suppliers
 
 When available, the sidecar opens `~/.cc-switch/cc-switch.db` read-only and
-projects the Claude profiles `deepseek` and `ollama` at their respective HTTPS
-endpoints. Only configured model IDs and supplier names enter the catalog.
+discovers Claude profiles at SDK query creation. A profile needs a native
+Anthropic endpoint (HTTPS or loopback HTTP), a token or API key and at least
+one configured model. Profiles that specify a different API format are skipped.
+The original `deepseek` and `ollama` routes retain their endpoint checks.
+The menu shows supplier names next to model IDs. Profiles sharing a name get
+distinct labels. No credentials enter the catalog.
+
+Choose **Default** to inherit Claude settings, including the active CC Switch
+endpoint. The label identifies the matching profile when unambiguous.
+An explicit supplier selection overrides those settings and can be remembered
+for new sessions. Switching CC Switch alone does not reset that preference.
+Open a fresh Claude session to pick up new profiles after editing CC Switch.
+
 An explicit `cc-switch/<profile>::<model>` selection belongs to the session.
 The sidecar validates it against the current profile at selection and query
 creation, retires an idle process before switching, and gives the next SDK
