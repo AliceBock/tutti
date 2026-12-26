@@ -3,6 +3,7 @@ package agentruntime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestClaudeCodeSDKAdapterGuideActiveTurnSendsSidecarGuide(t *testing.T) {
 	}()
 
 	request := waitForClaudeSDKSentRequest(t, conn, "guide")
-	if _, ok := request.Payload["turnId"]; ok || request.Payload["prompt"] != "guide current turn" {
+	if request.Payload["targetTurnId"] != "turn-guidance" || request.Payload["prompt"] != "guide current turn" {
 		t.Fatalf("guide payload = %#v", request.Payload)
 	}
 	content, _ := request.Payload["content"].([]any)
@@ -123,6 +124,46 @@ func TestClaudeCodeSDKAdapterGuidancePreflightFailureIsNotDispatched(t *testing.
 	}
 	if dispatch := <-dispatches; dispatch.Disposition != DispatchDispositionNotDispatched {
 		t.Fatalf("guidance dispatch = %#v, want not dispatched", dispatch)
+	}
+}
+
+func TestClaudeCodeSDKAdapterGuidanceNegativeReceiptIsNotDispatched(t *testing.T) {
+	adapter := NewClaudeCodeSDKAdapter(nil)
+	session := standardTestSession(ProviderClaudeCode)
+	conn := newBlockingClaudeSDKConnection()
+	defer func() { _ = conn.Close() }()
+	adapter.storeSession(session.AgentSessionID, &claudeSDKAdapterSession{
+		conn:             conn,
+		reader:           &claudeSDKLineReader{conn: conn},
+		pendingRequests:  make(map[string]*pendingInteractiveRequest),
+		pendingResponses: make(map[string]chan claudeSDKSidecarEvent),
+		liveState:        newClaudeSDKLiveState(),
+	})
+	for index, disposition := range []string{"not_started", ""} {
+		prompt := fmt.Sprintf("guide %d", index)
+		dispatches := make(chan ProviderDispatchResult, 1)
+		done := make(chan error, 1)
+		go func() {
+			_, err := adapter.GuideActiveTurnWithProviderDispatch(
+				t.Context(), session, textPrompt(prompt), "", "turn-guidance", nil, nil,
+				func(result ProviderDispatchResult) { dispatches <- result },
+			)
+			done <- err
+		}()
+		request := waitForClaudeSDKSentRequestMatching(t, conn, "guide", prompt)
+		conn.pushEvent(claudeSDKSidecarEvent{ID: request.ID, Type: "error", Payload: map[string]any{
+			"error": "Claude SDK guidance requires an active turn", "deliveryDisposition": disposition,
+		}})
+		if err := <-done; err == nil {
+			t.Fatal("expected guidance rejection")
+		}
+		want := DispatchDispositionOutcomeUnknown
+		if disposition == "not_started" {
+			want = DispatchDispositionNotDispatched
+		}
+		if dispatch := <-dispatches; dispatch.Disposition != want {
+			t.Fatalf("receipt %q dispatch = %#v, want %v", disposition, dispatch, want)
+		}
 	}
 }
 

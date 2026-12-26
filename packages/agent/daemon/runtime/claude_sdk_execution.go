@@ -563,16 +563,22 @@ func (a *ClaudeCodeSDKAdapter) GuideActiveTurnWithProviderDispatch(
 	}
 	ctx, cancel := context.WithTimeout(ctx, claudeSDKGoalCommandTimeout)
 	defer cancel()
-	if err := a.roundTripClaudeSDK(ctx, session.AgentSessionID, adapterSession, claudeSDKSidecarRequest{
+	response, err := a.roundTripClaudeSDKResponse(ctx, session.AgentSessionID, adapterSession, claudeSDKSidecarRequest{
 		ID:   newID(),
 		Type: "guide",
 		Payload: map[string]any{
 			"agentSessionId": session.AgentSessionID,
+			"targetTurnId":   turnID,
 			"prompt":         promptTextForClaudeSDK(providerContent, visibleText),
 			"content":        promptContentForClaudeSDK(providerContent, visibleText),
 		},
-	}); err != nil {
-		if reportDispatch != nil {
+	})
+	if err != nil {
+		// Only an explicit negative receipt proves the prompt never entered
+		// the SDK queue. A lost acknowledgement must retain the submit fence.
+		if response.Type == "error" && payloadString(response.Payload, "deliveryDisposition") == "not_started" {
+			reportNotDispatched()
+		} else if reportDispatch != nil {
 			reportDispatch(ProviderDispatchResult{
 				Disposition: DispatchDispositionOutcomeUnknown,
 			})

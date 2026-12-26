@@ -580,16 +580,21 @@ export class SessionRuntime {
       });
   }
 
-  async guide(prompt: string, content?: unknown): Promise<void> {
+  async guide(
+    prompt: string,
+    content?: unknown,
+    targetTurnId = ""
+  ): Promise<void> {
     if (this.driver) {
       this.driver.guide(prompt);
       return;
     }
-    if (this.sessionClosed) {
-      throw new Error("Claude SDK query is closed");
-    }
+    let enqueued = false;
     const executionEpoch = this.executionEpoch;
     try {
+      if (this.sessionClosed) {
+        throw new Error("Claude SDK query is closed");
+      }
       const generation = this.queryGeneration;
       if (
         !generation ||
@@ -598,77 +603,104 @@ export class SessionRuntime {
       ) {
         throw new Error("Claude SDK query changed before guidance preemption");
       }
-      const turnId = this.turns.activeId.trim();
-      if (!turnId) {
+      const target = targetTurnId.trim();
+      if (target && !generation.ownsTurn(target)) {
+        throw new Error("Claude SDK guidance target changed");
+      }
+      const active = this.turns.activeTurn;
+      if (active?.canceling || this.turns.cancelled) {
         throw new Error("Claude SDK guidance requires an active turn");
       }
-      const interrupt = generation.query?.interrupt;
-      if (typeof interrupt !== "function") {
-        throw new Error(
-          "Claude SDK query does not support guidance preemption"
-        );
-      }
-      // Preempt in-flight tool work before enqueueing guidance. Without
-      // interrupt, Bash/etc. finish first and the model often ignores the
-      // inserted prompt while the old response remains active.
-      // Mark the interrupt so the following error_during_execution result
-      // keeps this turn alive for the guided prompt (see messageRouter).
-      this.pendingGuidanceInterrupt = true;
-      try {
-        // Calling the SDK method happens before this async function first
-        // yields. Guidance must not wait behind query setup or configuration
-        // work while the current provider response keeps running.
-        await interrupt.call(generation.query);
-      } catch (error) {
-        this.pendingGuidanceInterrupt = false;
-        this.diagnostics.logAuthRefresh("guide.interrupt_failed", {
-          error: errorPayload(error)
-        });
-        throw new Error(
-          `Claude SDK guidance preemption failed: ${errorMessage(error)}`,
-          { cause: error }
-        );
+      // A delegated task keeps the canonical turn alive across multiple
+      // synthetic provider results. Interrupting this shared Query can abort
+      // its children, including when another guide arrives mid-reply.
+      const delegatesRunning = this.activities.runningDelegatedTurnId((id) =>
+        generation.ownsTurn(id)
+      );
+      if (!active && (!delegatesRunning || this.turns.queue.length > 0)) {
+        throw new Error("Claude SDK guidance requires an active turn");
       }
       if (
-        !this.isQueryGenerationActive(generation) ||
-        executionEpoch !== this.executionEpoch
+        active &&
+        !delegatesRunning &&
+        !active.awaitingContinuation &&
+        !this.activities.hasPendingBackgroundContinuation()
       ) {
-        this.pendingGuidanceInterrupt = false;
-        throw new Error("Claude SDK query changed during guidance preemption");
+        await this.preemptForGuidance(
+          generation,
+          executionEpoch,
+          active.turnId
+        );
       }
-      // Publish the response boundary as soon as the SDK confirms the
-      // interrupt, before the guided prompt is enqueued. The later
-      // error_during_execution result is only a provider bookkeeping event.
-      emit({
-        type: "guidance_interrupted",
-        payload: { turnId }
-      });
       const sdkContent = sdkContentFromPromptBlocks(
         content,
         prompt
       ) as unknown as SDKUserMessage["message"]["content"];
-      try {
-        generation.promptQueue.push({
-          uuid: crypto.randomUUID(),
-          type: "user",
-          session_id: this.providerSessionId,
-          parent_tool_use_id: null,
-          message: {
-            role: "user",
-            content: sdkContent
-          }
-        } as SDKUserMessage);
-        this.consume(generation);
-      } catch (error) {
-        this.pendingGuidanceInterrupt = false;
-        throw error;
+      generation.promptQueue.push({
+        uuid: crypto.randomUUID(),
+        type: "user",
+        session_id: this.providerSessionId,
+        parent_tool_use_id: null,
+        message: {
+          role: "user",
+          content: sdkContent
+        }
+      } as SDKUserMessage);
+      enqueued = true;
+      // No await between admission and reservation: even a stream event
+      // before the user echo must project onto the original root.
+      if (!active) {
+        this.turns.activateSynthetic();
       }
+      this.consume(generation);
     } catch (error) {
       this.diagnostics.logAuthRefresh("guide.failed", {
         error: errorPayload(error)
       });
+      if (!enqueued) {
+        this.pendingGuidanceInterrupt = false;
+        throw Object.assign(new Error(errorMessage(error), { cause: error }), {
+          deliveryDisposition: "not_started"
+        });
+      }
       throw error;
     }
+  }
+
+  private async preemptForGuidance(
+    generation: QueryGeneration,
+    executionEpoch: number,
+    turnId: string
+  ): Promise<void> {
+    const interrupt = generation.query?.interrupt;
+    if (typeof interrupt !== "function") {
+      throw new Error("Claude SDK query does not support guidance preemption");
+    }
+    // In-flight root tool work must be preempted immediately. The router
+    // consumes the subsequent abort result without ending the guided turn.
+    this.pendingGuidanceInterrupt = true;
+    try {
+      await interrupt.call(generation.query);
+    } catch (error) {
+      this.diagnostics.logAuthRefresh("guide.interrupt_failed", {
+        error: errorPayload(error)
+      });
+      throw new Error(
+        `Claude SDK guidance preemption failed: ${errorMessage(error)}`,
+        { cause: error }
+      );
+    }
+    if (
+      !this.isQueryGenerationActive(generation) ||
+      executionEpoch !== this.executionEpoch ||
+      this.turns.activeId !== turnId
+    ) {
+      throw new Error("Claude SDK query changed during guidance preemption");
+    }
+    emit({
+      type: "guidance_interrupted",
+      payload: { turnId }
+    });
   }
 
   async cancel(

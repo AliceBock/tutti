@@ -131,7 +131,8 @@ export async function handleRequest(
         await session.guide(
           // Prefer structured content; prompt is the legacy text fallback.
           stringValue(payload.prompt),
-          payload.content
+          payload.content,
+          stringValue(payload.targetTurnId)
         );
         emit({ id, type: "ok" });
         return;

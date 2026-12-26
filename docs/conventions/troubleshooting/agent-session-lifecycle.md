@@ -1820,6 +1820,8 @@ inline data URL instead`. Claude or standard ACP may instead receive no
   Sending a prompt with the composer guidance shortcut or choosing “send now”
   on a queued prompt fails for ACP-backed agents, reports a turn-scoped
   cancellation/guidance error, or cancels the turn without sending the prompt.
+  Claude may also report that guidance requires an active turn while its
+  delegated agents are still running.
 - Quick checks:
   Inspect the canonical session capabilities and engine commands. Codex and
   Claude sessions should advertise `activeTurnGuidance`; standard ACP sessions
@@ -1831,15 +1833,17 @@ inline data URL instead`. Claude or standard ACP may instead receive no
   standard ACP protocol does not define. Treating every provider as
   cancel-then-send discards the same-Turn semantics offered by Codex and the
   Claude SDK. Native guidance semantics are provider-specific: Codex steering
-  deliberately leaves the current response running, while the Claude SDK must
-  interrupt its active Query before it can reliably enqueue guidance.
+  deliberately leaves the current response running. Claude normally preempts
+  in-flight root work, but the root SDK response can finish before its
+  delegated agents. An interrupt on that shared Query can abort child work.
 - Fix:
   Keep the prompt queue in the workspace `AgentSessionEngine`. Resolve send-now
   from typed runtime capabilities: use native guidance when
   `activeTurnGuidance` is true, with no canonical Turn cancel. The provider
   adapter must preserve its native semantics on the same canonical Turn.
-  Claude uses its SDK interrupt before enqueueing the prompt and closes the old
-  response projections. Codex/Tutti Agent sends `turn/steer` with the exact
+  For ordinary active root work, Claude uses its SDK interrupt before
+  enqueueing the prompt and closes the old response projections.
+  Codex/Tutti Agent sends `turn/steer` with the exact
   active provider Turn ID and does not interrupt or start a replacement Turn.
   If no provider response remains but the canonical Turn is still active for
   child work, Codex may start a provider continuation through `turn/start`.
@@ -1848,12 +1852,21 @@ inline data URL instead`. Claude or standard ACP may instead receive no
   queue, and send it normally only after validated cancellation or authoritative
   turn settlement. Route both the composer shortcut and queued-item action
   through the same atomic engine transition.
+  For Claude, check the canonical target and running delegates against the
+  live Query generation. Enqueue directly on that Query while children run.
+  If the provider response has settled, reserve a synthetic response under
+  the same canonical Turn. Only a sidecar rejection with
+  `deliveryDisposition: "not_started"` proves that an attempted sidecar call
+  never queued the prompt. Keep the submit claim on lost acknowledgements.
 - Validation:
   Cover both entry points and both capability combinations. Native guidance must
   emit a guidance send with no cancel. ACP fallback must emit cancel with no
   prompt send, then emit one normal prompt send after cancellation settles. At
   the Claude provider boundary, assert that the old response terminal and all
-  old thinking-stream terminals precede guided output. For Codex, assert that
+  old thinking-stream terminals precede guided output after a preemption.
+  With running delegates, verify repeated prompts reach one Query without
+  interrupts and child completions retain their parent Turn.
+  For Codex, assert that
   active-response guidance sends exactly one `turn/steer` with the expected
   provider Turn ID and sends neither `turn/interrupt` nor another `turn/start`.
 - References:

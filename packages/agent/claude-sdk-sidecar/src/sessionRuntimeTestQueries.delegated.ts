@@ -718,6 +718,82 @@ export function fakeStoppableDelegatedTaskQuery(
   };
 }
 
+export function fakeGuidedWaitingParentQuery(
+  prompt: AsyncIterable<SDKUserMessage>,
+  received: SDKUserMessage[],
+  onInterrupt: () => void
+) {
+  return {
+    async *[Symbol.asyncIterator]() {
+      const prompts = prompt[Symbol.asyncIterator]();
+      const root = await prompts.next();
+      yield { ...root.value, parent_tool_use_id: null } as SDKMessage;
+      for (const index of [1, 2]) {
+        yield delegatedAgentToolUse(`toolu-agent-${index}`, `Task ${index}`);
+        yield delegatedAgentToolResult(
+          `toolu-agent-${index}`,
+          `agent-${index}`
+        );
+        yield {
+          type: "system",
+          subtype: "task_started",
+          task_id: `task-${index}`,
+          agent_id: `agent-${index}`,
+          description: `Task ${index}`
+        } as unknown as SDKMessage;
+      }
+      const success = { type: "result", subtype: "success" } as SDKMessage;
+      yield success;
+      // Peer responses can settle several synthetic turns while the original
+      // children keep working. No background_tasks_changed is required.
+      for (const index of [1, 2]) {
+        yield waitingParentReply(`peer-${index}`);
+        yield success;
+      }
+      for (const index of [1, 2, 3]) {
+        const next = await prompts.next();
+        if (next.done) return;
+        received.push(next.value);
+        yield { ...next.value, parent_tool_use_id: null } as SDKMessage;
+        yield waitingParentReply(`guided-${index}`);
+        yield success;
+        yield {
+          type: "system",
+          subtype: "task_progress",
+          task_id: "task-2",
+          description: `progress-${index}`
+        } as unknown as SDKMessage;
+      }
+      for (const index of [1, 2]) {
+        yield {
+          type: "system",
+          subtype: "task_notification",
+          task_id: `task-${index}`,
+          status: "completed",
+          summary: `Result ${index}`
+        } as unknown as SDKMessage;
+      }
+      yield waitingParentReply("all done");
+      yield success;
+      await prompts.next();
+    },
+    async interrupt() {
+      onInterrupt();
+    },
+    close() {}
+  };
+}
+
+function waitingParentReply(text: string): SDKMessage {
+  return {
+    type: "assistant",
+    uuid: crypto.randomUUID(),
+    parent_tool_use_id: null,
+    session_id: "provider-session-1",
+    message: { role: "assistant", content: [{ type: "text", text }] }
+  } as unknown as SDKMessage;
+}
+
 export function fakeGuidedDelegatedContinuationQuery(
   prompt: AsyncIterable<SDKUserMessage>
 ): AsyncIterable<SDKMessage> & {

@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { handleRequest, withSidecarSessionForTest } from "./main.ts";
+import {
+  parseClaudeSDKSidecarRequest,
+  CLAUDE_SDK_SIDECAR_PROTOCOL_VERSION
+} from "./protocol.ts";
 import { withSidecarEventSinkForTest } from "./eventSink.ts";
 import { SessionRuntime } from "./sessionRuntime.ts";
 import { sidecarClaudeOptionsFromPayload } from "./options.ts";
@@ -13,6 +19,7 @@ import {
   fakeFailedBackgroundTaskSignalQuery,
   fakeLongRunningBackgroundBashQuery,
   fakeGuidedDelegatedContinuationQuery,
+  fakeGuidedWaitingParentQuery,
   fakeParallelDelegatedTaskContinuationQuery,
   fakeRacedDelegatedTaskAliasQuery,
   fakeStoppableDelegatedTaskQuery,
@@ -856,6 +863,142 @@ for (const lateSignal of ["empty-level", "task-notification"] as const) {
     }
   });
 }
+
+test("waiting parent accepts repeated guidance while original delegates keep working", async () => {
+  const events: Array<{
+    id?: string;
+    type: string;
+    payload?: Record<string, unknown>;
+  }> = [];
+  const received: SDKUserMessage[] = [];
+  let interrupts = 0;
+  let queries = 0;
+  const restoreSink = withSidecarEventSinkForTest((event) =>
+    events.push(event)
+  );
+  const session = new SessionRuntime(
+    "provider-session-1",
+    "/repo",
+    {},
+    false,
+    false,
+    {
+      model: "",
+      permissionModeId: "default",
+      planMode: false,
+      effort: "",
+      speed: ""
+    },
+    sidecarClaudeOptionsFromPayload({}),
+    undefined,
+    ({ prompt }) => {
+      queries++;
+      return fakeGuidedWaitingParentQuery(prompt, received, () => interrupts++);
+    }
+  );
+  const completed = () =>
+    events.filter((event) => event.type === "turn_completed");
+  const restoreSession = withSidecarSessionForTest("test-parent", session);
+  async function guide(id: string, targetTurnId = "turn-1") {
+    await handleRequest(
+      parseClaudeSDKSidecarRequest({
+        id,
+        version: CLAUDE_SDK_SIDECAR_PROTOCOL_VERSION,
+        type: "guide",
+        payload: {
+          agentSessionId: "test-parent",
+          targetTurnId,
+          prompt: id,
+          content:
+            id === "first"
+              ? [{ type: "text", text: "first with reference" }]
+              : undefined
+        }
+      })
+    );
+    return events.find((event) => event.id === id);
+  }
+  try {
+    await session.start();
+    session.exec("turn-1", "delegate two tasks");
+    await waitForMatchingEvent(
+      events,
+      () => completed().length === 3,
+      "peer results"
+    );
+    assert.equal(session.activeTurnId, "");
+    assert.equal(
+      (await guide("stale", "turn-old"))?.payload?.deliveryDisposition,
+      "not_started"
+    );
+    assert.equal((await guide("first"))?.type, "ok");
+    assert.equal((await guide("second"))?.type, "ok");
+    await waitForMatchingEvent(
+      events,
+      () => completed().length === 5,
+      "two replies"
+    );
+    assert.equal((await guide("third"))?.type, "ok");
+    await waitForMatchingEvent(
+      events,
+      () => completed().length === 7,
+      "final reply"
+    );
+    assert.equal(queries, 1);
+    assert.equal(interrupts, 0);
+    assert.deepEqual(
+      received.map((item) => item.message.content),
+      [
+        [{ type: "text", text: "first with reference" }],
+        [{ type: "text", text: "second" }],
+        [{ type: "text", text: "third" }]
+      ]
+    );
+    const children = events.filter((event) => event.type === "task_completed");
+    assert.deepEqual(
+      children.map((event) => event.payload?.taskId),
+      ["task-1", "task-2"]
+    );
+    assert.deepEqual(
+      children.map((event) => event.payload?.turnId),
+      ["turn-1", "turn-1"]
+    );
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === "task_progress" &&
+          event.payload?.taskId === "task-2" &&
+          event.payload?.turnId === "turn-1" &&
+          events.indexOf(event) > events.indexOf(completed()[3]!)
+      )
+    );
+    assert.ok(events.indexOf(children[0]!) > events.indexOf(completed()[5]!));
+    assert.equal(
+      events.some((event) => event.type === "guidance_interrupted"),
+      false
+    );
+    assert.equal(
+      events.some((event) => event.type === "turn_failed"),
+      false
+    );
+    const starts = events.filter((event) => event.type === "turn_started");
+    assert.equal(starts.length, 6);
+    assert.ok(starts.every((event) => event.payload?.synthetic === true));
+    assert.deepEqual(
+      starts.map((event) => event.payload?.turnId),
+      completed()
+        .slice(1)
+        .map((event) => event.payload?.turnId)
+    );
+    const late = await guide("late");
+    assert.equal(late?.type, "error");
+    assert.equal(late?.payload?.deliveryDisposition, "not_started");
+  } finally {
+    restoreSession();
+    await session.close();
+    restoreSink();
+  }
+});
 
 test("guidance during delegated continuation wait stays on reserved synthetic turn", async () => {
   const events: Array<{ type: string; payload?: Record<string, unknown> }> = [];

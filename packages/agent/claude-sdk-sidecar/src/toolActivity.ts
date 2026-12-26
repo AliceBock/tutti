@@ -123,9 +123,11 @@ export class ToolActivityProjector {
       : "";
   }
 
-  runningDelegatedTurnId(): string {
+  runningDelegatedTurnId(
+    ownsTurn: (turnId: string) => boolean = () => true
+  ): string {
     for (const task of this.delegatedTasksByParentToolUseID.values()) {
-      if (task.status === "running" && task.turnId) {
+      if (task.status === "running" && task.turnId && ownsTurn(task.turnId)) {
         return task.turnId;
       }
     }
